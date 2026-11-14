@@ -1,0 +1,6 @@
+rules:
+- id: kp.fixture.test
+  message: fixture
+  severity: INFO
+  languages: [go]
+  pattern: foo()

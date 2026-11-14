@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "limpo-test",
+  "repo": "databoar/example",
+  "pr": "1",
+  "base_ref": null,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "ok",
+  "counters": {
+    "files_reviewed": 2,
+    "claims": 0,
+    "confirmed": 0,
+    "refuted": 0,
+    "unverified": 0,
+    "skipped_by_cap": 0
+  },
+  "tiers_used": ["ladder"],
+  "claims": []
+}

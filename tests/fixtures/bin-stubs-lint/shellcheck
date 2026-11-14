@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Hermetic shellcheck stub for bats lint-only / pre-commit.
+set -euo pipefail
+exit 0

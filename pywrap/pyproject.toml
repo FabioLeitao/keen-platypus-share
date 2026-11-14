@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "keen-platypus"
+version = "0.0.1"
+description = "Keen Platypus (KP) — sidecar local de DevSecOps. Pacote pipx fino: detecta o OS e despacha o binário nativo (Go/Rust/FPC). Sem lógica de missão (ADR-0008)."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "proprietary" }
+authors = [{ name = "Data Boar" }]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+]
+
+[project.scripts]
+kp = "keen_platypus.dispatch:main_kp"
+kp-tui = "keen_platypus.dispatch:entry_tui"
+kp-recon = "keen_platypus.dispatch:entry_recon"
+kp-layer-c = "keen_platypus.dispatch:entry_layer_c"
+kp-redact = "keen_platypus.dispatch:entry_redact"
+kp-notify-webhook = "keen_platypus.dispatch:entry_notify_webhook"
+kp-notify-signal = "keen_platypus.dispatch:entry_notify_signal"
+kp-otel = "keen_platypus.dispatch:entry_otel"
+kp-health = "keen_platypus.dispatch:entry_health"
+kp-doctor = "keen_platypus.dispatch:entry_doctor"
+kp-status = "keen_platypus.dispatch:entry_status"
+kp-harness-setup = "keen_platypus.dispatch:entry_harness_setup"
+zero-review = "keen_platypus.dispatch:entry_zero_review"
+kp-layer-a = "keen_platypus.dispatch:entry_layer_a"
+kp-stage45 = "keen_platypus.dispatch:entry_stage45"
+kp-passive-recon = "keen_platypus.dispatch:entry_passive_recon"
+kp-deep-test = "keen_platypus.dispatch:entry_deep_test"
+kp-sage-triage = "keen_platypus.dispatch:entry_sage_triage"
+kp-lynx-query = "keen_platypus.dispatch:entry_lynx_query"
+kp-review = "keen_platypus.dispatch:entry_review"
+kp-review-clj-tier0 = "keen_platypus.dispatch:entry_review_clj_tier0"
+kp-review-phased = "keen_platypus.dispatch:entry_review_phased"
+kp-issue-triage = "keen_platypus.dispatch:entry_issue_triage"
+kp-inventory = "keen_platypus.dispatch:entry_inventory"
+kp-baseline = "keen_platypus.dispatch:entry_baseline"
+kp-config-guard = "keen_platypus.dispatch:entry_config_guard"
+kp-code-security = "keen_platypus.dispatch:entry_code_security"
+kp-recon-export = "keen_platypus.dispatch:entry_recon_export"
+kp-recon-export-audience = "keen_platypus.dispatch:entry_recon_export_audience"
+kp-code-review = "keen_platypus.dispatch:entry_code_review"
+kp-code-review-pr-comment = "keen_platypus.dispatch:entry_code_review_pr_comment"
+kp-cred-check = "keen_platypus.dispatch:entry_cred_check"
+kp-publish = "keen_platypus.dispatch:entry_publish"
+kp-validate = "keen_platypus.dispatch:entry_validate"
+kp-validate-phased = "keen_platypus.dispatch:entry_validate_phased"
+kp-vuln-scan = "keen_platypus.dispatch:entry_vuln_scan"
+kp-template-scan = "keen_platypus.dispatch:entry_template_scan"
+kp-cve-lookup = "keen_platypus.dispatch:entry_cve_lookup"
+kp-stage4 = "keen_platypus.dispatch:entry_stage4"
+kp-license-check = "keen_platypus.dispatch:entry_license_check"
+kp-receipt-validate = "keen_platypus.dispatch:entry_receipt_validate"
+kp-release-verify = "keen_platypus.dispatch:entry_release_verify"
+
+[project.urls]
+Repository = "https://github.com/DataBoar/keen-platypus"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/keen_platypus"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src/keen_platypus" = "keen_platypus"
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/keen_platypus/payloads" = "keen_platypus/payloads"
+

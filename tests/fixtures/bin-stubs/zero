@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "--version" ]]; then
+  echo "zero stub ${KP_ZERO_STUB_VERSION:-0.8.0+hdrtimeout.acpusage}"
+  exit 0
+fi
+if [[ "${1:-}" == "exec" && "${2:-}" == "--plan" && "${3:-}" == "--list-tools" ]]; then
+  if [[ -n "${KP_ZERO_STUB_NO_SKILL_TOOL:-}" ]]; then
+    printf '%s\n' 'read_file' 'grep' 'glob'
+  else
+    printf '%s\n' 'read_file' 'grep' 'glob' 'skill'
+  fi
+  exit 0
+fi
+if [[ "${1:-}" == "providers" && "${2:-}" == "list" && "${3:-}" == "--json" ]]; then
+  case "${KP_ZERO_STUB_PROVIDERS:-local}" in
+    local)
+      printf '%s\n' '{"providers":[{"name":"local-ollama","providerKind":"ollama","baseUrl":"http://127.0.0.1:11434/v1","model":"stub-model:latest","apiModel":"","active":true,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
+      ;;
+    local-missing)
+      printf '%s\n' '{"providers":[{"name":"code-review-granite","providerKind":"ollama","baseUrl":"http://127.0.0.1:11434/v1","model":"gone:tag","apiModel":"","active":true,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
+      ;;
+    local-present-idle)
+      printf '%s\n' '{"providers":[{"name":"local-ollama","providerKind":"ollama","baseUrl":"http://127.0.0.1:11434/v1","model":"stub-model:latest","apiModel":"","active":false,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
+      ;;
+    local-missing-idle)
+      printf '%s\n' '{"providers":[{"name":"code-review-granite","providerKind":"ollama","baseUrl":"http://127.0.0.1:11434/v1","model":"gone:tag","apiModel":"","active":false,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
+      ;;
+    external)
+      printf '%s\n' '{"providers":[{"name":"openrouter","providerKind":"openai-compatible","baseUrl":"https://openrouter.ai/api/v1","model":"free-model","apiModel":"","active":true,"apiKeySet":true,"oauthLogin":false,"status":"ok"}]}'
+      ;;
+    broken)
+      printf '%s\n' 'not-json'
+      ;;
+    missing)
+      exit 2
+      ;;
+    *)
+      printf '%s\n' '{"providers":[]}'
+      ;;
+  esac
+  exit 0
+fi
+if [[ -n "${KP_TEST_ZERO_PROMPT_COPY:-}" ]]; then
+  i=1
+  while [[ $i -le $# ]]; do
+    if [[ "${!i}" == "-f" ]]; then
+      j=$((i + 1))
+      if [[ $j -le $# ]]; then
+        cp -- "${!j}" "${KP_TEST_ZERO_PROMPT_COPY}"
+      fi
+      break
+    fi
+    i=$((i + 1))
+  done
+fi
+if [[ -n "${KP_ZERO_STUB_LOG:-}" ]]; then
+  cwd=""
+  i=1
+  while [[ $i -le $# ]]; do
+    if [[ "${!i}" == "-C" ]]; then
+      j=$((i + 1))
+      if [[ $j -le $# ]]; then
+        cwd="${!j}"
+      fi
+      break
+    fi
+    i=$((i + 1))
+  done
+  printf '{"cwd":"%s"}\n' "$cwd" >>"$KP_ZERO_STUB_LOG"
+fi
+if [[ -n "${KP_ZERO_STUB_ANSWER+x}" ]]; then
+  printf '%s\n' "$KP_ZERO_STUB_ANSWER"
+fi
+exit 0

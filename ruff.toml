@@ -1,0 +1,6 @@
+# Mirrors DataBoar/data-boar pyproject [tool.ruff] floor (E4/E7/E9/F); see issue #253.
+target-version = "py39"
+extend-exclude = ["**/*.md"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]

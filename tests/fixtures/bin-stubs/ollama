@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -n "${KP_OLLAMA_STUB_LOG:-}" ]]; then
+  printf '%s\n' "$*" >>"$KP_OLLAMA_STUB_LOG"
+fi
+if [[ "${1:-}" == "list" ]]; then
+  echo "NAME"
+  echo "stub-model:latest"
+  exit 0
+fi
+if [[ "${1:-}" == "show" ]]; then
+  if [[ -n "${KP_OLLAMA_STUB_SHOW_FAIL:-}" ]]; then
+    echo "ollama show failed" >&2
+    exit 1
+  fi
+  echo "Model"
+  echo "    stub"
+  echo "Capabilities"
+  echo "    completion"
+  if [[ "${KP_OLLAMA_STUB_NO_TOOLS:-}" != "${2:-}" ]]; then
+    echo "    tools"
+  fi
+  exit 0
+fi
+exit 1

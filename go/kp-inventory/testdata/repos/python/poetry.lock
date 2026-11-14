@@ -1,0 +1,4 @@
+# Minimal poetry.lock stub for inventory detection (not a real lock resolution).
+[[package]]
+name = "kp-fixture-lib-a"
+version = "0.0.1"

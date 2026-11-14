@@ -1,0 +1,52 @@
+.\" kp-deep-test.1 — Keen Platypus public CLI (issue #199)
+.TH KP-DEEP-TEST 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-deep-test \- Opt-in Stage 5 Strix wrapper
+.SH SYNOPSIS
+.B kp-deep-test --target ALVO --scope diff|full --budget-usd USD --max-turns N [--instruction TEXT]
+.SH DESCRIPTION
+Opt-in Stage 5 Strix wrapper. Existing local path uses -t (white-box); host/URL uses -n.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH TARGET
+Authorized host/URL, or an existing local path. Missing path-shaped values are errors, not hosts.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-target
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-scope
+Option. Requires a value. One of: diff, full.
+.TP
+.B \-\-budget\-usd
+Option. Requires a value.
+.TP
+.B \-\-max\-turns
+Option. Requires a value.
+.TP
+.B \-\-instruction
+Option. Requires a value.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-deep-test --target ALVO --scope diff|full --budget-usd USD --max-turns N [--instruction TEXT]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

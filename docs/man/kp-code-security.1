@@ -1,0 +1,54 @@
+.\" kp-code-security.1 — Keen Platypus public CLI (issue #199)
+.TH KP-CODE-SECURITY 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-code-security \- Pre-PR code-security: inventory, scanner adapters, run receipt, Markdown report, and SARIF 2
+.SH SYNOPSIS
+.B kp-code-security run --root R --out DIR [--base REF] | report --receipt F [--out DIR]
+.SH DESCRIPTION
+Pre-PR code-security: inventory, scanner adapters, run receipt, Markdown report, and SARIF 2.1.0. Policy file .kp/code-security/policy.json (advisory default).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-root
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-out
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-base
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-receipt
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-include\-ignored
+Boolean flag. No silent default that widens scope.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 when advisory policy allows the run outcome (including findings under advisory mode).
+1 when findings exceed gate threshold.
+2 on usage errors.
+3 when receipt input is invalid (report subcommand).
+4 when the run is incomplete because a tool failed, is not installed, is not authorized, or did not run. Never treated as clean.
+5 when the only coverage gap is not_configured (semgrep has no operator rules bundle). Complete it with --offline-bundle. A verified MANIFEST.sha256 bundle is the standard path. Rules shipped in the target repository are not equivalent.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-code-security run --root R --out DIR [--base REF] | report --receipt F [--out DIR]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

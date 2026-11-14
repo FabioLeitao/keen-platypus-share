@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "pass-test",
+  "repo": "databoar/data-boar",
+  "pr": "2002",
+  "base_ref": null,
+  "head_sha": "abcdef0123456789abcdef0123456789abcdef01",
+  "status": "ok",
+  "counters": {
+    "files_reviewed": 3,
+    "claims": 1,
+    "confirmed": 1,
+    "refuted": 0,
+    "unverified": 0,
+    "skipped_by_cap": 0
+  },
+  "tiers_used": ["granite-local", "openrouter", "validate"],
+  "claims": [
+    {
+      "id": "claim-1",
+      "severity": "HIGH",
+      "file": "pkg/foo.go",
+      "line": "42",
+      "in_diff": true,
+      "verdict": "confirmed",
+      "claim": "possible leak",
+      "evidence": "evidence line",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "granite-local"
+    }
+  ]
+}

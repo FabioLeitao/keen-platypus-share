@@ -1,0 +1,256 @@
+# Bash completion for Keen Platypus public CLI (issue #199).
+# Source:  source contrib/bash-completion/keen-platypus
+# Install: copy to /etc/bash_completion.d/ or ~/.local/share/bash-completion/completions/
+# Never completes target hostnames/IPs/CIDR. File completion only on documented path flags.
+
+_kp_tools='kp kp-tui kp-recon kp-layer-c kp-redact kp-notify-webhook kp-notify-signal kp-otel kp-health kp-doctor kp-status kp-harness-setup zero-review kp-layer-a kp-stage45 kp-passive-recon kp-deep-test kp-sage-triage kp-lynx-query kp-review kp-review-clj-tier0 kp-review-phased kp-issue-triage kp-inventory kp-baseline kp-config-guard kp-code-security kp-recon-export kp-recon-export-audience kp-code-review kp-code-review-pr-comment kp-cred-check kp-publish kp-validate kp-validate-phased kp-vuln-scan kp-template-scan kp-cve-lookup kp-stage4 kp-license-check kp-receipt-validate kp-release-verify'
+
+_kp_comp_from_words() {
+  local cur
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  COMPREPLY=( $(compgen -W "$1" -- "$cur") )
+}
+
+_kp_file_or_flag() {
+  local cur prev flags
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  flags="$1"
+  files="$2"
+  case "$prev" in
+    $files) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
+  esac
+  COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
+}
+
+_kp_umbrella() {
+  if [[ ${COMP_CWORD} -eq 1 ]]; then
+    _kp_comp_from_words "$_kp_tools"
+    return
+  fi
+  local tool="${COMP_WORDS[1]}"
+  if declare -F "_${tool//-/_}" >/dev/null; then
+    "_${tool//-/_}"
+  fi
+}
+
+_kp_tui() {
+  _kp_comp_from_words "--help"
+}
+
+_kp_recon() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_vuln_scan() {
+  _kp_file_or_flag "-h --help --nmap-output --tshark-tls-verify" "--nmap-output"
+}
+
+_kp_cve_lookup() {
+  _kp_comp_from_words "-h --help --product --version --vendor --update --cpe23 --keyword --json --limit --batch"
+}
+
+_kp_stage4() {
+  _kp_file_or_flag "-h --help --cve --evidence --recon --vuln --snapshot-sha --schema --confirm-escalate --target" "--cve|--recon|--vuln|--schema"
+}
+
+_kp_code_review() {
+  _kp_comp_from_words "-h --help --issue --repo"
+}
+
+_zero_review() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_deep_test() {
+  local cur prev
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  case "$prev" in
+    --scope) COMPREPLY=( $(compgen -W 'diff full' -- "$cur") ); return ;;
+    --target) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
+  esac
+  COMPREPLY=( $(compgen -W "-h --help --target --scope --budget-usd --max-turns --instruction" -- "$cur") )
+}
+
+_kp_layer_c() {
+  _kp_file_or_flag "-h --help --target --fingerprint" "--fingerprint"
+}
+
+_kp_redact() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_notify_webhook() {
+  _kp_comp_from_words "-h --help --stage"
+}
+
+_kp_notify_signal() {
+  _kp_comp_from_words "-h --help --stage"
+}
+
+_kp_otel() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_health() {
+  _kp_comp_from_words "-h --help --json --target --port --http --https --mark-scan-ok --install-missing --yes --dry-run"
+}
+
+_kp_doctor() {
+  _kp_comp_from_words "-h --help --json"
+}
+
+_kp_status() {
+  _kp_comp_from_words "-h --help --json"
+}
+
+_kp_harness_setup() {
+  _kp_comp_from_words "-h --help --dry-run --json --install-deps --yes"
+}
+
+_kp_layer_a() {
+  _kp_file_or_flag "-h --help --from-layer-c --target --model --dry-run" "--from-layer-c"
+}
+
+_kp_stage45() {
+  _kp_file_or_flag "-h --help --findings --target --fingerprint --layer-c-only --model --dry-run" "--findings|--fingerprint"
+}
+
+_kp_passive_recon() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_sage_triage() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_lynx_query() {
+  _kp_comp_from_words "-h --help --query --top-k --reindex"
+}
+
+_kp_review() {
+  _kp_file_or_flag "-h --help --repo --pr --base --provider --allow-external-tier --diff-only --json-out" "--json-out"
+}
+
+_kp_review_clj_tier0() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_review_phased() {
+  _kp_file_or_flag "-h --help --repo --pr --base --provider --model --pass-id --baseline-report --allow-external-tier --diff-only --json-out --receipt" "--baseline-report|--json-out|--receipt"
+}
+
+_kp_issue_triage() {
+  _kp_file_or_flag "-h --help --repo --issue --scan-path --provider --model --pass-id --baseline-report --allow-external-tier --diff-only" "--scan-path|--baseline-report"
+}
+
+_kp_recon_export() {
+  _kp_file_or_flag "-h --help --target --file --duration --tool" "--file"
+}
+
+_kp_recon_export_audience() {
+  local cur prev
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  case "$prev" in
+    --format) COMPREPLY=( $(compgen -W 'md' -- "$cur") ); return ;;
+    --file|--out-dir) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
+  esac
+  COMPREPLY=( $(compgen -W "-h --help --target --file --out-dir --format" -- "$cur") )
+}
+
+_kp_code_review_pr_comment() {
+  _kp_file_or_flag "-h --help --pr --repo --path --line --target --from-report --finding --summary --dry-run" "--path|--target|--from-report"
+}
+
+_kp_cred_check() {
+  _kp_comp_from_words "-h --help --target"
+}
+
+_kp_publish() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_validate() {
+  _kp_comp_from_words "-h --help --model"
+}
+
+_kp_validate_phased() {
+  _kp_comp_from_words "-h --help --provider --model --pass-id --allow-external-tier"
+}
+
+_kp_template_scan() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_license_check() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_receipt_validate() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_release_verify() {
+  _kp_file_or_flag "-h --help --install-dir --provenance" "--install-dir|--provenance"
+}
+
+_kp_inventory() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_baseline() {
+  _kp_comp_from_words "-h --help"
+}
+
+_kp_config_guard() {
+  _kp_file_or_flag "-h --help --diff-json --out" "--out"
+}
+
+_kp_code_security() {
+  _kp_file_or_flag "-h --help --root --out --base --receipt --include-ignored" "--out|--receipt"
+}
+
+complete -F _kp_umbrella kp
+complete -F _kp_tui kp-tui
+complete -F _kp_recon kp-recon
+complete -F _kp_layer_c kp-layer-c
+complete -F _kp_redact kp-redact
+complete -F _kp_notify_webhook kp-notify-webhook
+complete -F _kp_notify_signal kp-notify-signal
+complete -F _kp_otel kp-otel
+complete -F _kp_health kp-health
+complete -F _kp_doctor kp-doctor
+complete -F _kp_status kp-status
+complete -F _kp_harness_setup kp-harness-setup
+complete -F _zero_review zero-review
+complete -F _kp_layer_a kp-layer-a
+complete -F _kp_stage45 kp-stage45
+complete -F _kp_passive_recon kp-passive-recon
+complete -F _kp_deep_test kp-deep-test
+complete -F _kp_sage_triage kp-sage-triage
+complete -F _kp_lynx_query kp-lynx-query
+complete -F _kp_review kp-review
+complete -F _kp_review_clj_tier0 kp-review-clj-tier0
+complete -F _kp_review_phased kp-review-phased
+complete -F _kp_issue_triage kp-issue-triage
+complete -F _kp_inventory kp-inventory
+complete -F _kp_baseline kp-baseline
+complete -F _kp_config_guard kp-config-guard
+complete -F _kp_code_security kp-code-security
+complete -F _kp_recon_export kp-recon-export
+complete -F _kp_recon_export_audience kp-recon-export-audience
+complete -F _kp_code_review kp-code-review
+complete -F _kp_code_review_pr_comment kp-code-review-pr-comment
+complete -F _kp_cred_check kp-cred-check
+complete -F _kp_publish kp-publish
+complete -F _kp_validate kp-validate
+complete -F _kp_validate_phased kp-validate-phased
+complete -F _kp_vuln_scan kp-vuln-scan
+complete -F _kp_template_scan kp-template-scan
+complete -F _kp_cve_lookup kp-cve-lookup
+complete -F _kp_stage4 kp-stage4
+complete -F _kp_license_check kp-license-check
+complete -F _kp_receipt_validate kp-receipt-validate
+complete -F _kp_release_verify kp-release-verify

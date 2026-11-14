@@ -1,0 +1,55 @@
+.\" kp-receipt-validate.1 — Keen Platypus public CLI (issue #199)
+.TH KP-RECEIPT-VALIDATE 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-receipt-validate \- Validate a code-security run receipt JSON file (schema v1) and print a one-line summary
+.SH SYNOPSIS
+.B kp-receipt-validate <file|->
+.SH DESCRIPTION
+Validate a code-security run receipt JSON file (schema v1) and print a one-line summary.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+On success, stdout is one JSON object with
+.BR valid ,
+.BR verdict ,
+.B no_tool_failed
+(same boolean as library
+.BR Complete ()
+; vacuous when every tool is
+.BR not_applicable ),
+.BR has_findings ,
+.BR active_findings ,
+and
+.BR total_findings
+(includes dismissed rows). Gate automation on
+.BR verdict ,
+not on
+.B no_tool_failed
+alone. See docs/RECEIPT_SCHEMA.md.
+.P
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success (valid receipt JSON on stdout).
+1 on invalid receipt input (schema, semantics, or unknown fields at a supported version).
+2 on usage errors.
+3 when schema_version is newer_minor or unsupported_major (see docs/RECEIPT_SCHEMA.md).
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-receipt-validate <file|->
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

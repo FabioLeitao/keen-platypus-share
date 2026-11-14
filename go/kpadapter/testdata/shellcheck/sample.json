@@ -1,0 +1,12 @@
+[
+  {
+    "file": "scripts/build.sh",
+    "line": 3,
+    "endLine": 3,
+    "column": 1,
+    "endColumn": 5,
+    "level": "warning",
+    "code": 2086,
+    "message": "Double quote to prevent globbing and word splitting."
+  }
+]

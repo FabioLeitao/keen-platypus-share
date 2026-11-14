@@ -1,0 +1,16 @@
+{
+  "findings": [
+    {
+      "rule_id": "go.lang.security.unsafe",
+      "tool": "semgrep",
+      "location": {
+        "path": "pkg/only-in-run.go",
+        "start_line": 10,
+        "end_line": 12,
+        "snapshot_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "tool_severity": "ERROR",
+      "candidate_state": "confirmed"
+    }
+  ]
+}

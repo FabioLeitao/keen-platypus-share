@@ -1,0 +1,4 @@
+{
+  // Quiets LazyVim / markdownlint in the editor only. Repo gate: tests/test_markdown_lint.py.
+  "MD013": false
+}

@@ -1,0 +1,6 @@
+before
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA0secretmaterial
+moresecretlines
+-----END RSA PRIVATE KEY-----
+after key

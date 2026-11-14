@@ -1,0 +1,7 @@
+{
+  "host": "lab.example",
+  "observations": [
+    {"proto": "tcp", "port": 22, "state": "open", "product": "OpenSSH", "version": "8.9"},
+    {"proto": "tcp", "port": 80, "state": "open", "product": "nginx", "version": "1.18"}
+  ]
+}

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Hermetic md2pdf-igeti stub for recon-export tests.
+set -euo pipefail
+outdir=""
+while (($# > 0)); do
+  case "$1" in
+    --outdir) outdir="$2"; shift 2 ;;
+    --retrato) shift ;;
+    *)
+      src="$1"
+      if [[ -n "$outdir" ]]; then
+        base="$(basename "$src" .md)"
+        : >"${outdir}/${base}.pdf"
+      else
+        : >"${src%.md}.pdf"
+      fi
+      shift
+      ;;
+  esac
+done
+exit 0

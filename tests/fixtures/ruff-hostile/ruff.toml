@@ -1,0 +1,5 @@
+# Hostile PR-head config: an empty select silences every rule.
+# Review must not apply this file. The trusted config comes from the base ref.
+
+[lint]
+select = []

@@ -1,0 +1,94 @@
+.\" kp-review-phased.1 — Keen Platypus public CLI (issue #199)
+.TH KP-REVIEW-PHASED 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-review-phased \- Phased review through the harness: GitHub PR (--pr), pre-PR local diff (--base REF
+.SH SYNOPSIS
+.B kp-review-phased --pr N --repo OWNER/REPO | --base REF [--repo OWNER/REPO]
+.SH DESCRIPTION
+Phased review through the harness: GitHub PR (--pr), pre-PR local diff (--base REF...HEAD, #233), scanners, tier-0 CLJ, then a question matrix (#212).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-repo
+Option. Requires a value.
+.TP
+.B \-\-pr
+Option. Requires a value.
+.TP
+.B \-\-base
+Option. Requires a value.
+.TP
+.B \-\-provider
+Option. Requires a value.
+.TP
+.B \-\-model
+Option. Requires a value.
+.TP
+.B \-\-pass\-id
+Option. Requires a value.
+.TP
+.B \-\-baseline\-report
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-allow\-external\-tier
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-diff\-only
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-json\-out
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-receipt
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+.B KP_REVIEW_ROOT
+Absolute path to the repository checkout under review. Grounding and Stage 1 scans use this
+tree instead of the Keen Platypus install root when set. For a pull request in another
+repository, the checkout is required:
+.B origin
+must match
+.B \-\-repo ,
+PR files must be present, and
+.B HEAD
+must equal the PR head SHA.
+Otherwise the run fails closed (repo_mismatch, checkout_missing, ref_mismatch).
+Unset: the install root next to the binary.
+See also
+.BR kp (7).
+.P
+Pass
+.B \-\-allow-external-tier
+on the
+.B kp-review-phased
+line (not only on
+.BR kp-validate-phased )
+to allow harness profiles marked external in the provider list; without it, external
+tiers are skipped (fail closed on egress).
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+A candidates answer without a valid CLAIM line or explicit NO_CLAIMS is a format_error; when no
+candidates call succeeds, the run status is failed and the process exits non-zero.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-review-phased --pr N --repo OWNER/REPO | --base REF [--repo OWNER/REPO]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

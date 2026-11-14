@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-inventory.v1.schema.json",
+  "title": "KP repository inventory v1",
+  "description": "Read-only code-security inventory for a target repository checkout. Distinct from network kp-recon.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tree",
+    "signals",
+    "host_tools",
+    "limits",
+    "digest_tree_signals",
+    "digest_host_tools"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1"
+    },
+    "tree": {
+      "$ref": "#/$defs/tree_section"
+    },
+    "signals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/signal"
+      }
+    },
+    "host_tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/host_tool"
+      }
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    },
+    "digest_tree_signals": {
+      "$ref": "#/$defs/sha256_hex"
+    },
+    "digest_host_tools": {
+      "$ref": "#/$defs/sha256_hex"
+    }
+  },
+  "$defs": {
+    "sha256_hex": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "host_tool_name": {
+      "type": "string",
+      "enum": [
+        "antq",
+        "bandit",
+        "data-boar",
+        "gitleaks",
+        "gosec",
+        "govulncheck",
+        "grype",
+        "hadolint",
+        "kics",
+        "lynis",
+        "oscap",
+        "osv-scanner",
+        "ruff",
+        "semgrep",
+        "shellcheck",
+        "trivy",
+        "zizmor"
+      ]
+    },
+    "signal_category": {
+      "type": "string",
+      "enum": [
+        "boundary",
+        "build",
+        "ci",
+        "data",
+        "framework",
+        "iac",
+        "language",
+        "lockfile",
+        "manifest"
+      ]
+    },
+    "host_tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "available", "version"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/host_tool_name"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "kind"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "paths"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "$ref": "#/$defs/signal_category"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_file_bytes", "max_files", "skipped_symlinks"],
+      "properties": {
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "skipped_symlinks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "scan_section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files_seen", "dirs_seen", "bytes_read", "truncated"],
+      "properties": {
+        "files_seen": { "type": "integer", "minimum": 0 },
+        "dirs_seen": { "type": "integer", "minimum": 0 },
+        "bytes_read": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "truncation_reasons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["file_bytes", "file_count"] }
+        }
+      }
+    },
+    "tree_section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root_label",
+        "languages",
+        "manifests",
+        "lockfiles",
+        "build_systems",
+        "boundaries",
+        "scan"
+      ],
+      "properties": {
+        "root_label": { "type": "string" },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "evidence"],
+            "properties": {
+              "id": { "type": "string" },
+              "evidence": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/evidence" }
+              }
+            }
+          }
+        },
+        "manifests": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "lockfiles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "evidence"],
+            "properties": {
+              "id": { "type": "string" },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "match"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "match": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "build_systems": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "iac": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "ci": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "data_files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidence" }
+        },
+        "scan": {
+          "$ref": "#/$defs/scan_section"
+        }
+      }
+    }
+  }
+}

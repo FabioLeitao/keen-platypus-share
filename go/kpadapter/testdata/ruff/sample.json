@@ -1,0 +1,10 @@
+[
+  {
+    "code": "F401",
+    "message": "unused import",
+    "filename": "app.py",
+    "location": { "row": 2, "column": 8 },
+    "end_location": { "row": 2, "column": 15 },
+    "url": "https://docs.astral.sh/ruff/rules/unused-import"
+  }
+]

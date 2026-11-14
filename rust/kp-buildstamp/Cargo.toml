@@ -1,0 +1,9 @@
+[package]
+name = "kp-buildstamp"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../LICENSE"
+publish = false
+description = "Commit stamp printed by a bare --version"
+
+[dependencies]

@@ -1,0 +1,8 @@
+# Mirrors DataBoar/data-boar [tool.bandit] (issue #253). Scans pywrap/src + scripts only via check-all.
+exclude_dirs:
+  - tests
+  - pywrap/tests
+  - .venv
+skips: []
+level: MEDIUM
+confidence: MEDIUM

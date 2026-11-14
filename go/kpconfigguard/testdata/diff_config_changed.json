@@ -1,0 +1,11 @@
+{
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "changed_files": [
+    {"status": "modified", "filename": ".gitleaks.toml"},
+    {"status": "modified", "filename": "src/main.go"},
+    {"status": "removed", "filename": ".kp/code-security/suppressions.json"},
+    {"status": "added", "filename": ".semgrep/rules/custom.yml"}
+  ],
+  "added_lines": []
+}

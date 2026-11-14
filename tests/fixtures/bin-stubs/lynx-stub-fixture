@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Prints LYNX_STUB_JSON on --query. Index still touches the DB (same as lynx-stub).
+set -euo pipefail
+DB=""
+QUERY=""
+INPUT=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --db) DB="$2"; shift 2 ;;
+    --query) QUERY="$2"; shift 2 ;;
+    --input) INPUT="$2"; shift 2 ;;
+    --top-k|--embedder) shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+if [[ -n "$QUERY" ]]; then
+  cat "${LYNX_STUB_JSON:?LYNX_STUB_JSON unset}"
+  printf '\n'
+  exit 0
+fi
+
+if [[ -n "$INPUT" && -n "$DB" ]]; then
+  mkdir -p "$(dirname "$DB")"
+  : >"$DB"
+  exit 0
+fi
+
+if [[ -n "$DB" ]]; then
+  mkdir -p "$(dirname "$DB")"
+  : >"$DB"
+  exit 0
+fi
+
+echo "lynx-stub-fixture: uso inesperado" >&2
+exit 1

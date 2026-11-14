@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Hermetic pwsh stub — runs -File script with remaining args (issue #151).
+set -euo pipefail
+script=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -NoProfile) shift ;;
+    -File) script="${2:?-File exige caminho}"; shift 2 ;;
+    *) break ;;
+  esac
+done
+[[ -n "$script" ]] || { echo "pwsh-stub: -File ausente" >&2; exit 1; }
+exec bash "$script" "$@"

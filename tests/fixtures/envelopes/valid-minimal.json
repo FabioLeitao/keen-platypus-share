@@ -1,0 +1,23 @@
+{
+  "contract_version": "1.0",
+  "kind": "security-finding",
+  "sarif_version": "2.1.0",
+  "producer": {
+    "bestial": "keen-platypus",
+    "tool": "kp-test-fixture",
+    "pipeline_stage": "4"
+  },
+  "findings": [
+    {
+      "finding_id": "KP-TEST-001",
+      "rule_id": "KP-TEST-RULE",
+      "level": "warning",
+      "message": "Hermetic suite positive-path finding.",
+      "locations": [{"uri": "127.0.0.1:80"}],
+      "evidence": {
+        "tool": "test-fixture",
+        "port_observed": "80/tcp open"
+      }
+    }
+  ]
+}

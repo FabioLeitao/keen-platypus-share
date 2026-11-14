@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "mission": "code-security",
+  "updated_at": "2026-09-26T12:00:00Z",
+  "findings": [
+    {
+      "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rule_id": "go.lang.security.unsafe",
+      "tool": "semgrep",
+      "path": "pkg/example.go",
+      "note": "accepted after triage"
+    }
+  ]
+}

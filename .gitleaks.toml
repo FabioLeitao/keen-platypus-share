@@ -1,0 +1,23 @@
+title = "Keen Platypus gitleaks config"
+
+# A file that only has an allowlist replaces the default rules with none.
+# [extend] useDefault = true keeps those rules. Without it the secret scan
+# is a no-op (keen-platypus#441).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic secret fixtures for kp-redact hermetic tests (issue #80)"
+paths = ['''tests/fixtures/redact/.*''']
+
+[[allowlists]]
+description = "License JWT test vectors. Not a live credential (keen-platypus#441)."
+targetRules = ["jwt"]
+paths = ['''go/kp-license-check/testdata/.*\.jwt''']
+
+[[allowlists]]
+description = "TestKnownPrefixes synthetic Stripe value only: sk_live_abc123def plus 19 digits. A different token still fails the scan (keen-platypus#441)."
+targetRules = ["stripe-access-token"]
+# Class, not the fixture literal. The value is 28 characters after sk_live_.
+regexes = ['''sk_live_abc123def[0-9]{19}''']

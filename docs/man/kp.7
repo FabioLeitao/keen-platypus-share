@@ -1,0 +1,209 @@
+.\" kp.7 — transversal environment (environ(7) style)
+.TH KP 7 "September 2026" "Keen Platypus" "Conventions"
+.SH NAME
+kp \- Keen Platypus environment conventions
+.SH DESCRIPTION
+Command pages
+.BR kp-* (1)
+document only
+.B KP_NATIVE_BIN
+plus this pointer.
+File layout for the license JWT is
+.BR kp-license (5).
+This page is the shared environment list.
+Unset means the tool default, not a silent widening of scan scope.
+.SH DISPATCH AND LAYOUT
+.TP
+.B KP_NATIVE_BIN
+Absolute path of the native binary the Python shim execs for that command.
+The path must be a regular file. Unset: the shim searches the checkout candidates
+for that tool.
+.TP
+.B KP_BIN
+Directory that holds the
+.B kp-*
+wrappers (usually
+.I <repo>/bin\fR).
+Review and validate tools treat its parent as the Keen Platypus install root
+(skills and sibling binaries). The TUI resolves allowlisted tool names under this
+directory. Unset: derive the root from the running binary.
+.TP
+.B KP_REVIEW_ROOT
+Checkout under review. Grounding and Stage 1 scans use this tree, not the
+Keen Platypus install, when the variable is set (cross-repo review).
+Full grounding still requires that checkout's
+.B origin
+to match
+.B \-\-repo
+and, for a pull request, HEAD to match the PR head.
+Unset: the install root next to the binary.
+.SH ZERO-REVIEW
+.BR zero-review (1)
+is retired. It prints the phased command and exits 2. It does not start a
+session and there is no single-prompt review (keen-platypus#390). Review is
+.BR kp-review (1)
+or
+.BR kp-review-phased (1).
+.B zero
+still keeps exactly one active provider. Keen Platypus does not switch providers
+and does not fall back from one to another.
+.TP
+.B KP_ZERO_REVIEW_ALLOW_SKILL_INSTALL
+The retired command does not install skills. Prefer
+.BR kp-harness-setup (1)
+for an explicit install.
+.SH REVIEW LADDER
+.TP
+.B KP_REVIEW_LADDER_ALLOW_EXTERNAL
+Set to 1 to allow the strong PR review ladder to leave the local Ollama tier
+(same consent as
+.B \-\-allow\-external\-tier\fR).
+Unset: external tiers fail closed.
+.SH RECON AND SCANNERS
+.TP
+.B KP_RECON_NMAP_TIMEOUT
+Seconds for nmap in kp-recon. Default 60.
+.TP
+.B KP_RECON_RDAP_TIMEOUT
+Seconds for RDAP. Default 15.
+.TP
+.B KP_RECON_RDAP
+Set to 0 to disable RDAP.
+.TP
+.B KP_RECON_BIN
+Absolute path of the
+.B kp-recon
+binary when FPC tools spawn it
+(\fBkp-validate\fR,
+.B kp-validate-phased
+without
+.B \-\-finding\fR).
+Unset: repo native under
+.I go/kp-recon/kp-recon\fR
+(not a same-named file on
+.BR PATH ).
+Relative values are rejected.
+.TP
+.B KP_CODE_REVIEW_BIN
+Absolute path of the
+.B kp-code-review
+binary when FPC review tools spawn it in Stage 1
+(\fBkp-review\fR,
+.B kp-review-phased,
+.B kp-issue-triage).
+Unset: repo native under
+.I fpc/kp-code-review/kp_code_review\fR
+(not a same-named file on
+.BR PATH ).
+Relative values are rejected.
+.TP
+.B KP_ZERO_RECON_NMAP_TIMEOUT
+Deprecated alias of
+.BR KP_RECON_NMAP_TIMEOUT .
+kp-recon warns when it is set.
+.TP
+.B KP_VULN_SCAN_WHATWEB_TIMEOUT
+Seconds for whatweb in kp-vuln-scan. Default 20.
+.TP
+.B KP_VULN_SCAN_CURL_TIMEOUT
+Seconds for curl in kp-vuln-scan. Default 8.
+.TP
+.B KP_VULN_SCAN_NIKTO_TIMEOUT
+Seconds for nikto in kp-vuln-scan. Default 120.
+.TP
+.B KP_VULN_SCAN_PANEL_TIMEOUT
+Seconds for the panel probe in kp-vuln-scan.
+.TP
+.B KP_VULN_SCAN_TLS_TIMEOUT
+Seconds for the TLS probe in kp-vuln-scan.
+.TP
+.B KP_VULN_SCAN_TSHARK
+Set to 1 to opt in to the tshark TLS check on kp-vuln-scan.
+.TP
+.B KP_ZERO_VULN_SCAN_CURL_TIMEOUT
+Deprecated alias. kp-vuln-scan warns when it is set.
+.TP
+.B KP_TSHARK_BIN
+tshark binary for kp-passive-recon.
+.TP
+.B KP_PASSIVE_RECON_TIMEOUT_MS
+Capture timeout for kp-passive-recon, in milliseconds.
+.TP
+.B KP_CRED_CHECK_CONFIRM
+Set to 1 to confirm the single POST (same as \-\-confirmo\-teste\-unico).
+.TP
+.B KP_TEMPLATE_SCAN_TEMPLATES
+Template catalog directory. Empty catalog fails closed; the tool does not download templates.
+.TP
+.B KP_TEMPLATE_SCAN_TSHARK_EXFIL
+Set to 1 to capture DNS during kp-template-scan.
+.TP
+.B KP_TEMPLATE_SCAN_TSHARK_IFACE
+Capture interface. Default: try any, then lo.
+.TP
+.B KP_TEMPLATE_SCAN_TSHARK_DURATION_SEC
+Capture duration. Default 20.
+.SH SAGE, LYNX, DEEP-TEST
+.TP
+.B KP_SAGE_ENDPOINT
+Sage endpoint. Empty = Sage off.
+.TP
+.B KP_SAGE_LICENSE_JWT_FILE
+Path to a license file. Empty or missing file = Sage off.
+Overrides the default path in
+.BR kp-license (5).
+.TP
+.B KP_SAGE_BIN
+Sage binary. Default sage.
+.TP
+.B KP_SAGE_TIMEOUT
+Seconds. Default 10.
+Measured 2026-10-06 after sage-remora 83a21a8 released the agent pool: five cold runs, max 2.576s.
+Default is twice that max, rounded up to the next multiple of 10.
+A timeout escalates; it does not approve.
+.TP
+.B KP_LYNX_BIN
+latent-lynx binary for kp-lynx-query.
+.TP
+.B KP_LYNX_DB
+SQLite path for the Lynx index. Not a KP-owned schema.
+.TP
+.B KP_DEEP_TEST_STRIX_BIN
+strix binary for kp-deep-test. Unset: PATH.
+.SH HARNESS, NOTIFY, OTEL
+.TP
+.B KP_HARNESS_CMD
+Harness binary for Layer A. Default zero.
+.TP
+.B KP_HARNESS_EXEC_SUBCOMMAND
+Subcommand. Default exec.
+.TP
+.B KP_LAYER_A_HARNESS_EXTRA_ARGS
+Optional space-separated arguments appended after \-m. Opaque passthrough.
+.TP
+.B KP_RECON_AUDIENCE_OUT_DIR
+Output directory for kp-recon-export-audience.
+.TP
+.B KP_INSTALL_CONFIRM
+Set to 1 so kp-health \-\-install\-missing proceeds in CI (same role as \-\-yes).
+.TP
+.B KP_WEBHOOK_URLS
+Comma-separated webhook URLs for kp-notify-webhook. Example hosts only in docs.
+.TP
+.B KP_WEBHOOK_URLS_FILE
+File of webhook URLs, one per line.
+.TP
+.B KP_WEBHOOK_TIMEOUT
+Seconds. Default 15. Missing URL is exit 3, not a silent skip.
+.TP
+.B OTEL_EXPORTER_OTLP_ENDPOINT
+OTLP endpoint for kp-otel. Missing endpoint is exit 3.
+.TP
+.B OTEL_EXPORTER_OTLP_CERTIFICATE
+Path to a PEM CA file for HTTPS collectors with a private CA (OpenTelemetry standard).
+Invalid or missing file logs a warning; the wrapped command still runs.
+.SH SEE ALSO
+.BR kp (1),
+.BR zero-review (1),
+.BR kp-license (5),
+docs/USAGE.md

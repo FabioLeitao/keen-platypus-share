@@ -1,0 +1,12 @@
+[
+  {
+    "RuleID": "generic-api-key",
+    "Description": "test fixture",
+    "StartLine": 10,
+    "EndLine": 10,
+    "Secret": "sk-SUPERSECRETVALUE1234567890",
+    "Match": "api_key = \"sk-SUPERSECRETVALUE1234567890\"",
+    "File": "config/leak.env",
+    "Fingerprint": "deadbeef:config/leak.env:generic-api-key:10"
+  }
+]

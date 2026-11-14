@@ -1,0 +1,2 @@
+{"config":{"scanner_name":"govulncheck"}}
+{"finding":{"osv":"GO-2024-TEST","fixed_version":"v1.0.1","trace":[{"position":{"filename":"cmd/app/main.go","line":12}}]}}

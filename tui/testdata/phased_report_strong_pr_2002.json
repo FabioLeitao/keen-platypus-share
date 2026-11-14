@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "20260929T222555Z",
+  "repo": "databoar/data-boar",
+  "pr": "2002",
+  "base_ref": null,
+  "head_sha": "c0ffee0000000000000000000000000000000000",
+  "status": "partial",
+  "counters": {
+    "files_reviewed": 6,
+    "claims": 4,
+    "confirmed": 2,
+    "refuted": 1,
+    "unverified": 1,
+    "skipped_by_cap": 0
+  },
+  "tiers_used": ["openrouter", "validate", "granite-local"],
+  "claims": [
+    {
+      "id": "claim-1",
+      "severity": "HIGH",
+      "file": "scripts/gate_change_tripwire.py",
+      "line": "88",
+      "in_diff": true,
+      "verdict": "confirmed",
+      "claim": "Bypass path when operator flag set without audit trail",
+      "evidence": "confirmed in diff hunk",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "openrouter"
+    },
+    {
+      "id": "claim-2",
+      "severity": "MEDIUM",
+      "file": "tests/test_maestro_scripts.py",
+      "line": "1671",
+      "in_diff": false,
+      "verdict": "confirmed",
+      "claim": "Assert used in security-sensitive test without message",
+      "evidence": "bandit B101 in stage-1 output",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "granite-local"
+    },
+    {
+      "id": "claim-3",
+      "severity": "LOW",
+      "file": "docs/adr/README.md",
+      "line": "12",
+      "in_diff": true,
+      "verdict": "refuted",
+      "claim": "Stale ADR index entry",
+      "evidence": "",
+      "refutation": "index matches INVENTORY",
+      "tier": "validate",
+      "profile": "openrouter"
+    },
+    {
+      "id": "claim-4",
+      "severity": "HIGH",
+      "file": "internal/foo.go",
+      "line": "9",
+      "in_diff": true,
+      "verdict": "unverified",
+      "claim": "Race in handler",
+      "evidence": "",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "openrouter"
+    }
+  ]
+}

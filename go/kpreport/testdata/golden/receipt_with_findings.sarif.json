@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "keen-platypus-code-security",
+          "version": "0.0.0-dev",
+          "informationUri": "https://github.com/DataBoar/keen-platypus",
+          "rules": [
+            {
+              "id": "python.lang.security.audit.insecure-hash-algorithm",
+              "name": "python.lang.security.audit.insecure-hash-algorithm",
+              "shortDescription": {
+                "text": "python.lang.security.audit.insecure-hash-algorithm"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "properties": {
+            "kp_coverage": "completed",
+            "kp_tool": "semgrep",
+            "kp_tool_version": "1.72.0"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "python.lang.security.audit.insecure-hash-algorithm",
+          "level": "warning",
+          "message": {
+            "text": "semgrep reported python.lang.security.audit.insecure-hash-algorithm"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go/kpreceipt/validate.go",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 10,
+                  "endLine": 12
+                }
+              }
+            }
+          ],
+          "properties": {
+            "kp_candidate_state": "suspected",
+            "kp_tool": "semgrep"
+          }
+        }
+      ],
+      "properties": {
+        "kp_complete": true,
+        "kp_verdict": "findings"
+      }
+    }
+  ]
+}

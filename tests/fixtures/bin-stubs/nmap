@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Hermetic nmap stub — sleeps KP_TEST_STUB_SLEEP then prints canned output.
+set -euo pipefail
+sleep "${KP_TEST_STUB_SLEEP:-0}"
+cat "${KP_TEST_FIXTURE_ROOT}/nmap/open-ports-sample.txt"

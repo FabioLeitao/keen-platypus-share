@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Hermetic Sage stub for kp_sage_triage.bats. Sage Remora after PR #74
+# refuses SAGE_LICENSE_ED25519_PUB / SAGE_LICENSE_MLDSA_PUB
+# (LICENSE: untrusted_key_override, exit 4). This stub only accepts a bridged
+# SAGE_LICENSE_JWT_FILE. A public-key var may be present only when the test
+# set EXPECT_SAGE_LICENSE_ED25519_PUB to that exact path (caller preset,
+# which KP must leave untouched).
+set -euo pipefail
+cat >/dev/null
+if [ -z "${SAGE_LICENSE_JWT_FILE:-}" ]; then
+  echo '{"error":"SAGE_LICENSE_JWT_FILE not bridged into env"}' >&2
+  exit 1
+fi
+if [ "$SAGE_LICENSE_JWT_FILE" != "${EXPECT_SAGE_LICENSE_JWT_FILE:-}" ]; then
+  echo "{\"error\":\"SAGE_LICENSE_JWT_FILE mismatch: got $SAGE_LICENSE_JWT_FILE\"}" >&2
+  exit 1
+fi
+if [ -n "${EXPECT_SAGE_LICENSE_ED25519_PUB:-}" ]; then
+  if [ "${SAGE_LICENSE_ED25519_PUB:-}" != "${EXPECT_SAGE_LICENSE_ED25519_PUB}" ]; then
+    echo "{\"error\":\"SAGE_LICENSE_ED25519_PUB mismatch: got ${SAGE_LICENSE_ED25519_PUB:-}\"}" >&2
+    exit 1
+  fi
+elif [ -n "${SAGE_LICENSE_ED25519_PUB:-}" ] || [ -n "${SAGE_LICENSE_MLDSA_PUB:-}" ]; then
+  echo '{"error":"LICENSE: untrusted_key_override"}' >&2
+  exit 4
+fi
+cat <<'EOF'
+{
+  "contract_version": "1.0.0",
+  "kind": "decisions",
+  "plane": "L2",
+  "decided_by": "sage-remora/clojure-cognition",
+  "persona": "security-recon",
+  "persona_description": "Keen Platypus (KP) security-recon triage",
+  "lenses": ["escalation-risk"],
+  "confirm_requests": [],
+  "decisions": [
+    {
+      "finding_id": "KP-001",
+      "pattern": "cve-match",
+      "vuln_class": "confirmed-cve",
+      "verdict": "escalate",
+      "recommend_deep_test": true,
+      "reason": "Sage stub: env bridge verified -- confirmed CVE match",
+      "rationale": "high cve-match (confirmed-cve) -> escalate",
+      "because": ["Sage stub: env bridge verified -- confirmed CVE match"]
+    }
+  ]
+}
+EOF

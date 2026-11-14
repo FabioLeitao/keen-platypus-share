@@ -1,0 +1,17 @@
+# KP periodic code-security timer. Not enabled by default.
+# Install: systemctl --user daemon-reload
+# Enable:  systemctl --user enable --now 'kp-code-security-periodic@home-user-projects-myrepo.timer'
+#
+# Instance name must match the companion @.service (escaped repo path).
+
+[Unit]
+Description=KP code-security periodic timer (%I)
+Documentation=https://github.com/DataBoar/keen-platypus/blob/main/docs/USAGE.md
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=kp-code-security-periodic@%i.service
+
+[Install]
+WantedBy=timers.target

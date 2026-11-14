@@ -1,0 +1,70 @@
+.\" kp-health.1 — Keen Platypus public CLI (issue #199)
+.TH KP-HEALTH 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-health \- Lab health checks (harness, inference, native binaries)
+.SH SYNOPSIS
+.B kp-health [--json] [--target HOST [--port N] [--http|--https]] [--mark-scan-ok] [--install-missing [--yes] [--dry-run]]
+.SH DESCRIPTION
+Lab health checks (harness, inference, native binaries). Skill hash lives in kp-doctor. With --target, adds DNS/TCP and optional HTTP(S) probes for one authorized host. --mark-scan-ok writes the current UTC timestamp (ISO-8601 Z) to the last-scan-ok state file under KP_HEALTH_STATE_DIR (default ~/.local/share/kp-health/last-scan-ok), replacing any prior marker. --install-missing installs missing host deps (zero, then ollama, then grype) via kpinstall; lynis, oscap, and SCAP content are offered only when KP_HOST_POSTURE=1. on a TTY you must confirm (s/N) unless --yes or KP_INSTALL_CONFIRM=1; --dry-run prints planned install commands without running them. No downloaded script for the posture tools.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-json
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-target
+Option. Requires a value.
+.TP
+.B \-\-port
+Option. Requires a value.
+.TP
+.B \-\-http
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-https
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-mark\-scan\-ok
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-install\-missing
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-yes
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-dry\-run
+Boolean flag. No silent default that widens scope.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+.B KP_OLLAMA_URL
+.BR OLLAMA_URL ,
+.B KP_OPENAI_BASE_URL ,
+.B KP_INFERENCE_BACKEND
+(auto, ollama, openai-compat, llama-server) and
+.B \-\-json
+inference object (local endpoints only; non-local bases are not probed).
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-health [--json] [--target HOST [--port N] [--http|--https]] [--mark-scan-ok] [--install-missing [--yes] [--dry-run]]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

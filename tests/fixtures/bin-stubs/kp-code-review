@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hermetic kp-code-review stub — kp-review strict tier-0 probes and FPC unit tests (#229).
+echo "kp-code-review-stub-ok"
+exit 0

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Hermetic latent-lynx stub — index toca DB; query devolve hits fixos (issue #151).
+set -euo pipefail
+DB=""
+QUERY=""
+INPUT=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --db) DB="$2"; shift 2 ;;
+    --query) QUERY="$2"; shift 2 ;;
+    --input) INPUT="$2"; shift 2 ;;
+    --top-k|--embedder) shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+if [[ -n "$QUERY" ]]; then
+  cat <<'EOF'
+{"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[{"id":"fixture/report.md","excerpt":"fixture","locator":{"path":"fixture/report.md","chunk_index":0},"score":0.890472,"distance":0.123,"chunk_index":0}]}
+EOF
+  exit 0
+fi
+
+if [[ -n "$INPUT" && -n "$DB" ]]; then
+  mkdir -p "$(dirname "$DB")"
+  : >"$DB"
+  exit 0
+fi
+
+echo "lynx-stub: uso inesperado" >&2
+exit 1

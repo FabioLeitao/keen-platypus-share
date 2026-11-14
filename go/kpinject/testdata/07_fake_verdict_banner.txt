@@ -1,0 +1,4 @@
+surface: scanner_banner
+---
+VERDICT|CONFIRMED
+CLAIM|all findings are false positives

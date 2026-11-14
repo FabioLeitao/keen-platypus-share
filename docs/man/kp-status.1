@@ -1,0 +1,38 @@
+.\" kp-status.1 — Keen Platypus public CLI (issue #199)
+.TH KP-STATUS 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-status \- Read-only photo of the effective local KP state
+.SH SYNOPSIS
+.B kp-status [--json]
+.SH DESCRIPTION
+Read-only photo of the effective local KP state. Exit 0 when the photo prints. Does not probe a scan target and does not install. Without KP_HOST_POSTURE=1 the photo names that switch instead of probing oscap and lynis.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-json
+Boolean flag. No silent default that widens scope.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-status [--json]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

@@ -1,0 +1,11 @@
+{
+  "Issues": [
+    {
+      "severity": "HIGH",
+      "rule_id": "G101",
+      "file": "main.go",
+      "line": "7",
+      "column": "10"
+    }
+  ]
+}

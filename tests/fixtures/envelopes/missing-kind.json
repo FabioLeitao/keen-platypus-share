@@ -1,0 +1,13 @@
+{
+  "contract_version": "1.0",
+  "sarif_version": "2.1.0",
+  "producer": {"bestial": "keen-platypus", "tool": "kp-test-fixture", "pipeline_stage": "4"},
+  "findings": [
+    {
+      "finding_id": "KP-TEST-001",
+      "rule_id": "KP-TEST-RULE",
+      "level": "warning",
+      "message": "Missing kind key on purpose."
+    }
+  ]
+}

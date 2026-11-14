@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.4",
+  "repo": "org/repo",
+  "mission": "code-security",
+  "base_sha": "a000000000000000000000000000000000000000",
+  "head_sha": "b000000000000000000000000000000000000000",
+  "scope": "full",
+  "tools": [
+    {
+      "name": "semgrep",
+      "version": "1.0.0",
+      "coverage": "completed"
+    }
+  ],
+  "egress": {
+    "state": "local_only"
+  },
+  "instructions_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "timings": {
+    "started_at": "2026-09-26T12:00:00Z",
+    "finished_at": "2026-09-26T12:00:05Z"
+  },
+  "findings": [],
+  "snapshot_ages": [
+    {
+      "name": "kp-rules",
+      "kind": "rules",
+      "captured_at": "2026-09-26T12:00:00Z",
+      "age_seconds": 5
+    }
+  ]
+}

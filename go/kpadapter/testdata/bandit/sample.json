@@ -1,0 +1,14 @@
+{
+  "errors": [],
+  "results": [
+    {
+      "code": "B105",
+      "filename": "app.py",
+      "line_number": 4,
+      "issue_severity": "HIGH",
+      "issue_confidence": "MEDIUM",
+      "test_id": "B105",
+      "test_name": "hardcoded_password_string"
+    }
+  ]
+}

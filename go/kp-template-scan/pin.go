@@ -1,0 +1,81 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+type nucleiLock struct {
+	Tool    string            `json:"tool"`
+	Version string            `json:"version"`
+	SHA256  map[string]string `json:"sha256"`
+}
+
+func loadNucleiLock(path string) (nucleiLock, error) {
+	var lock nucleiLock
+	b, err := os.ReadFile(path) //#nosec G703,G304 -- path under KP-controlled pinned templates dir (never downloaded); tshark fixed BPF + KP iface
+	if err != nil {
+		return lock, err
+	}
+	err = json.Unmarshal(b, &lock)
+	return lock, err
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path) //#nosec G703,G304 -- path under KP-controlled pinned templates dir (never downloaded); tshark fixed BPF + KP iface
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func verifyNucleiPin(bin, lockPath string) error {
+	if os.Getenv("KP_TEMPLATE_SCAN_SKIP_BIN_PIN") == "1" {
+		fmt.Fprintln(os.Stderr, "kp-template-scan: AVISO — pin do binario nuclei DESLIGADO por KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1")
+		return nil
+	}
+	lock, err := loadNucleiLock(lockPath)
+	if err != nil {
+		return fmt.Errorf("kp-template-scan: nuclei.lock ilegível (%s): %w", lockPath, err)
+	}
+	key := runtime.GOOS + "/" + runtime.GOARCH
+	want := strings.TrimSpace(lock.SHA256[key])
+	if want == "" {
+		return fmt.Errorf("kp-template-scan: nuclei.lock sem sha256 para %s — recuse scan (não baixar binário; grave o pin após sha256sum)", key)
+	}
+	got, err := fileSHA256(bin)
+	if err != nil {
+		return fmt.Errorf("kp-template-scan: não foi possível hashear %s: %w", bin, err)
+	}
+	if !strings.EqualFold(got, want) {
+		return fmt.Errorf("kp-template-scan: checksum nuclei divergente (got=%s want=%s version=%s); o pin é o sha256 do binário oficial do release e um build local nunca bate", got, want, lock.Version)
+	}
+	return nil
+}
+
+func countTemplateYAML(dir string) int {
+	n := 0
+	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error { //#nosec G703 -- path under KP-controlled pinned templates dir (never downloaded); tshark fixed BPF + KP iface
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		low := strings.ToLower(info.Name())
+		if strings.HasSuffix(low, ".yaml") || strings.HasSuffix(low, ".yml") {
+			n++
+		}
+		return nil
+	})
+	return n
+}

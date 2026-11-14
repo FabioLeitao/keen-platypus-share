@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-finding.v1.schema.json",
+  "title": "KP normalized finding v1",
+  "description": "SARIF-compatible core finding record for code-security runs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id",
+    "tool",
+    "location",
+    "tool_severity",
+    "candidate_state"
+  ],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "module": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Specialized module id (schema_version >= 1.4)."
+    },
+    "location": {
+      "$ref": "#/$defs/location"
+    },
+    "tool_severity": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "candidate_state": {
+      "$ref": "#/$defs/candidate_state"
+    },
+    "candidate_reason": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Why validation dismissed or left the finding inconclusive (schema_version >= 1.9). ASCII only. Never the matched line or a secret."
+    },
+    "confirmations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/confirmation_entry"
+      }
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+      "description": "Full historical commit SHA (schema_version >= 1.7). Omitted for working-tree hits."
+    },
+    "exists_at_head": {
+      "type": "boolean",
+      "description": "Whether location.path exists at the scanned HEAD (schema_version >= 1.7). False is history only: a secret removed from HEAD stays in git history and must be rotated. The flag does not mean the secret is safe."
+    }
+  },
+  "$defs": {
+    "confirmation_source": {
+      "type": "string",
+      "enum": ["deterministic", "human", "llm"]
+    },
+    "confirmation_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "tool", "evidence"],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/confirmation_source"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "candidate_state": {
+      "type": "string",
+      "enum": [
+        "suspected",
+        "validating",
+        "confirmed",
+        "dismissed",
+        "inconclusive"
+      ]
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "start_line", "end_line", "snapshot_sha"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?!/)(?!.*/$)(?!.*//)(?!.*\\\\)(?![A-Za-z]:/)(?!(.*/)?\\.\\.(/|$))(?!.*/\\.(/|$))([^/]+)(/[^/]+)*$"
+        },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "snapshot_sha": { "$ref": "#/$defs/immutable_sha" }
+      }
+    },
+    "immutable_sha": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    }
+  }
+}

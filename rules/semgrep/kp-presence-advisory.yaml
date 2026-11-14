@@ -1,0 +1,23 @@
+# KP-authored advisory rules — presence vs validity (#232). Not third-party semgrep-rules.
+rules:
+  - id: kp.advisory.yaml-null-key
+    languages:
+      - yaml
+    message: >-
+      Advisory presence-vs-validity: a key is present with a null value.
+      Was the value validated on the authorization path?
+    severity: WARNING
+    patterns:
+      - pattern: |
+          $KEY: null
+
+  - id: kp.advisory.go-nonempty-string-check
+    languages:
+      - go
+    message: >-
+      Advisory presence-vs-validity: non-empty string or length check may accept
+      any non-empty value without validating grant semantics.
+    severity: WARNING
+    pattern-either:
+      - pattern: '$X != ""'
+      - pattern: 'len($X) > 0'

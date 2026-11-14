@@ -1,0 +1,10 @@
+{
+  "inert_media": [
+    "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "pdf",
+    "woff", "woff2", "ttf", "otf", "mp3", "mp4", "mov", "avi", "webm"
+  ],
+  "code_bearing_binary": [
+    "zip", "gz", "tgz", "bz2", "xz", "7z", "jar", "wasm",
+    "so", "dll", "exe", "bin", "pyc", "class"
+  ]
+}

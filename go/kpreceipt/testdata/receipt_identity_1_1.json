@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.1",
+  "repo": "DataBoar/keen-platypus",
+  "mission": "code-security",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "scope": "diff",
+  "tools": [
+    {
+      "name": "semgrep",
+      "version": "1.72.0",
+      "path": "/opt/kp/bin/kp-semgrep",
+      "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "coverage": "completed"
+    }
+  ],
+  "egress": {
+    "state": "local_only"
+  },
+  "instructions_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "timings": {
+    "started_at": "2026-09-26T12:00:00Z",
+    "finished_at": "2026-09-26T12:00:05Z"
+  },
+  "harness": {
+    "name": "zero",
+    "version": "2026.9.1",
+    "mode": "headless",
+    "profile": "code-security"
+  },
+  "findings": []
+}

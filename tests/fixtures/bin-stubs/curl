@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Hermetic curl stub — kp-vuln-scan HEAD/GET + kp-cred-check POST logging (issue #88/#73).
+set -euo pipefail
+
+LOG="${KP_CURL_STUB_LOG:-}"
+
+log() {
+  [[ -n "$LOG" ]] && printf '%s\n' "$*" >>"$LOG" || true
+}
+
+headers_dest=""
+body_dest=""
+method="GET"
+is_head=0
+is_post=0
+
+i=1
+while (( i <= $# )); do
+  arg="${!i}"
+  case "$arg" in
+    -D)
+      (( i++ ))
+      headers_dest="${!i:-}"
+      ;;
+    -o)
+      (( i++ ))
+      body_dest="${!i:-}"
+      ;;
+    -X)
+      (( i++ ))
+      method="${!i:-GET}"
+      ;;
+    -I|-i)
+      is_head=1
+      ;;
+    --data-urlencode)
+      is_post=1
+      ;;
+  esac
+  (( i++ )) || true
+done
+
+[[ "$method" == "POST" ]] && is_post=1
+
+emit_http_headers() {
+  local dest="$1"
+  local code="$2"
+  local block=$'HTTP/1.1 '"${code}"$' OK\r\nContent-Type: text/html\r\n\r\n'
+
+  if [[ -z "$dest" ]]; then
+    printf '%b' "$block"
+  elif [[ "$dest" == "-" ]]; then
+    printf '%b' "$block"
+  else
+    printf '%b' "$block" >"$dest"
+  fi
+}
+
+emit_body() {
+  local dest="$1"
+  local text="$2"
+
+  if [[ "$dest" == "/dev/null" ]]; then
+    return 0
+  fi
+  if [[ -z "$dest" ]]; then
+    printf '%s\n' "$text"
+  elif [[ "$dest" == "-" ]]; then
+    printf '%s\n' "$text"
+  else
+    printf '%s\n' "$text" >"$dest"
+  fi
+}
+
+if (( is_post )); then
+  log "CMD: curl $*"
+  prev=""
+  for arg in "$@"; do
+    if [[ "$prev" == "--data-urlencode" ]]; then
+      field="${arg%%=*}"
+      if [[ "$field" == "password" || "$field" == "${PASSWORD_FIELD:-password}" ]]; then
+        log "POST_FIELD:${field}=[REDACTED]"
+      else
+        log "POST_FIELD:$arg"
+      fi
+    fi
+    case "$arg" in
+      http://*|https://*) log "POST_URL:$arg" ;;
+    esac
+    prev="$arg"
+  done
+  code="${KP_CURL_STUB_HTTP_CODE:-401}"
+  body_text="${KP_CURL_STUB_BODY:-stub-login-response}"
+  emit_http_headers "$headers_dest" "$code"
+  emit_body "$body_dest" "$body_text"
+  exit 0
+fi
+
+if (( is_head )); then
+  emit_http_headers "${headers_dest:-}" "200"
+  exit 0
+fi
+
+emit_http_headers "${headers_dest:-}" "200"
+emit_body "${body_dest:-}" "stub-body-ok"
+exit 0

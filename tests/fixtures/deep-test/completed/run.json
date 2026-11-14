@@ -1,0 +1,9 @@
+{
+  "run_id": "kp-deep-test-completed",
+  "run_name": "kp-deep-test-completed",
+  "start_time": "2026-09-15T11:00:00+00:00",
+  "end_time": "2026-09-15T11:05:00+00:00",
+  "status": "completed",
+  "scope_mode": "diff",
+  "non_interactive": true
+}

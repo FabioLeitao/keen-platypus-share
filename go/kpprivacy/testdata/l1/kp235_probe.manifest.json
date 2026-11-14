@@ -1,0 +1,26 @@
+{
+  "application": {
+    "name": "Data Boar",
+    "version": "1.8.0-rc"
+  },
+  "contract_version": "1.0.0",
+  "findings": [
+    {
+      "finding_id": "filesystem#0",
+      "location": "testdata/kp235_probe.csv",
+      "norm_tag": "lgpd_art_5_gdpr_art_4_1_lgpd_art",
+      "pattern": "LGPD_CPF_EMAIL_PHONE_BR",
+      "raw_field": "kp235_probe.csv",
+      "sensitivity": "high",
+      "source_type": "filesystem",
+      "value_length": null
+    }
+  ],
+  "kind": "metadata_manifest",
+  "plane": "L1",
+  "summary": {
+    "excluded_count": 0,
+    "selection_rule": "all sqlite finding rows for the session (database filesystem application); no silent truncation; co_occurrence omitted pending sdk41",
+    "total_findings": 1
+  }
+}

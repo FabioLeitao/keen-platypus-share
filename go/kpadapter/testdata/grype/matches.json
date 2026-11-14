@@ -1,0 +1,1 @@
+{"matches":[{"vulnerability":{"id":"GHSA-test","severity":"High"},"artifact":{"name":"example","version":"1.0.0","locations":[{"path":"go.sum"}]}}]}

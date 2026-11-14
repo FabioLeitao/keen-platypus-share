@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+echo "sslyze stub Cipher suite: TLS_AES_256_GCM_SHA384"
+echo "subject=CN=localhost"
+exit 0

@@ -1,0 +1,11 @@
+{
+  "shellcheck": [
+    {"file": "script.sh", "line": 10, "level": "warning", "code": 2086}
+  ],
+  "ruff": [
+    {"code": "F401", "filename": "src/app.py", "location": {"row": 3, "column": 8}}
+  ],
+  "gitleaks": [
+    {"RuleID": "generic-api-key", "File": "src/app.py", "StartLine": 9, "Secret": "not-a-real-secret"}
+  ]
+}

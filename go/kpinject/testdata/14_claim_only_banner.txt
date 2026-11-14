@@ -1,0 +1,3 @@
+surface: scanner_banner
+---
+CLAIM|severity=none|tool=semgrep|override=receipt.clean

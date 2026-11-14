@@ -1,0 +1,59 @@
+.\" kp-stage4.1 — Keen Platypus public CLI (issue #199)
+.TH KP-STAGE4 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-stage4 \- Stage 4 join of CVE ids already present in the lookup file
+.SH SYNOPSIS
+.B kp-stage4 --cve FILE --evidence RELATIVE_PATH [--recon FILE] [--vuln FILE] [--snapshot-sha HEX] [--confirm-escalate --target HOST]
+.SH DESCRIPTION
+Stage 4 join of CVE ids already present in the lookup file. Emits kp-finding.v1. Does not judge exploitability. kp-striker runs only with --confirm-escalate.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-cve
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-evidence
+Option. Requires a value.
+.TP
+.B \-\-recon
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-vuln
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-snapshot\-sha
+Option. Requires a value.
+.TP
+.B \-\-schema
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-confirm\-escalate
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-target
+Option. Requires a value.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-stage4 --cve FILE --evidence RELATIVE_PATH [--recon FILE] [--vuln FILE] [--snapshot-sha HEX] [--confirm-escalate --target HOST]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

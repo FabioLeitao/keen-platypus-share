@@ -1,0 +1,9 @@
+# Pinned CISA Known Exploited Vulnerabilities catalog.
+# Source: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+# Copied by hand into this tree. kp-cve-lookup never downloads this file.
+# Verify: sha256sum data/kev/known_exploited_vulnerabilities.json
+sha256 d2c8c6cb23291b46ff2b086197641a6b1fa35e6b746bba714cc280a1778f9e48
+catalogVersion 2026.10.02
+dateReleased 2026-10-02T15:19:38.2945Z
+count 1733
+path data/kev/known_exploited_vulnerabilities.json

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Hermetic clojure stub — simulates sage-remora `-M:run --persona` for KP tests (#211).
+# Reads stdin manifest; emits L2 decisions JSON. KP_REVIEW_CLJ_STUB_VERDICT=monitor|escalate
+set -euo pipefail
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --persona) shift 2 ;;
+    -M:run) shift ;;
+    *) shift ;;
+  esac
+done
+cat >/dev/null
+verdict="${KP_REVIEW_CLJ_STUB_VERDICT:-monitor}"
+recommend="false"
+if [[ "$verdict" == "escalate" ]]; then
+  recommend="true"
+fi
+cat <<EOF
+{
+  "contract_version": "1.0.0",
+  "kind": "decisions",
+  "plane": "L2",
+  "decided_by": "sage-remora/clojure-cognition",
+  "persona": "code-review",
+  "decisions": [
+    {
+      "finding_id": "KP-REVIEW-SCANNER-SUMMARY",
+      "pattern": "unrecognized",
+      "verdict": "${verdict}",
+      "recommend_deep_test": ${recommend},
+      "reason": "clojure stub tier-0 (${verdict})",
+      "because": ["hermetic test stub #211"]
+    }
+  ]
+}
+EOF

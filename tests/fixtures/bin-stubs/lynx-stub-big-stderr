@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Hermetic latent-lynx stub — >200 KiB stderr then JSON stdout (deadlock guard #259).
+set -euo pipefail
+DB=""
+QUERY=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --db) DB="$2"; shift 2 ;;
+    --query) QUERY="$2"; shift 2 ;;
+    --input) shift 2 ;;
+    --top-k|--embedder) shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+if [[ -n "$QUERY" ]]; then
+  # 2560 lines × 128 bytes ≈ 320 KiB on stderr (exceeds typical 64 KiB pipe buffer).
+  for _ in $(seq 1 2560); do
+    printf '%0128s\n' | tr ' ' 'x' >&2
+  done
+  printf '%s\n' '{"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[{"id":"big/report.md","excerpt":"big","locator":{"path":"big/report.md","chunk_index":0},"score":0.502513,"distance":0.99,"chunk_index":0}]}'
+  exit 0
+fi
+
+if [[ -n "$DB" ]]; then
+  mkdir -p "$(dirname "$DB")"
+  : >"$DB"
+  exit 0
+fi
+
+echo "lynx-stub-big-stderr: unexpected argv" >&2
+exit 1

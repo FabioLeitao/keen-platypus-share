@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Hermetic stub — falha se Sage for invocado quando não deveria (issue #149).
+set -euo pipefail
+log="${KP_SAGE_TRAP_LOG:-/tmp/kp-sage-trap.log}"
+echo "invoked" >>"$log"
+exit 99

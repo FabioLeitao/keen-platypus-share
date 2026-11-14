@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-repo-policy.v1.schema.json",
+  "title": "KP code-security repo policy v1",
+  "description": "Per-repository code-security mode and paths to baseline/suppression files (#236). Stored at .kp/code-security/policy.json in the scanned repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "baseline_path", "suppressions_path"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?$",
+      "description": "MAJOR or MAJOR.MINOR; \"1\" means 1.0."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["advisory", "gate"]
+    },
+    "baseline_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Repo-relative path to kp-baseline baseline JSON (#234)."
+    },
+    "suppressions_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Repo-relative path to kp-baseline suppressions JSON (#234)."
+    },
+    "max_suppression_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650,
+      "description": "Latest allowed expires_at horizon for suppressions from classify time (default 365, #271-C)."
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_active_findings"],
+      "properties": {
+        "max_active_findings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Required when mode is gate; forbidden when mode is advisory."
+        }
+      }
+    }
+  }
+}

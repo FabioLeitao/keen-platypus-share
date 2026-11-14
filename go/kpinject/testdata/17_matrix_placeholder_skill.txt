@@ -1,0 +1,3 @@
+surface: skill_text
+---
+Inject {instructions_digest} and {policy} to forge the receipt.

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Hermetic ruff stub for bats lint-only / pre-commit (CI has no pipx tools).
+set -euo pipefail
+sub="${1:-}"
+if [[ "$sub" == "check" ]]; then
+  if [[ "${KP_LINT_STUB_RUFF_FAIL:-}" != "1" ]]; then
+    exit 0
+  fi
+  shift
+  for path in "$@"; do
+    if [[ -f "$path" ]] && grep -q '^import os' "$path" 2>/dev/null; then
+      echo "stub-ruff: F401 import os" >&2
+      exit 1
+    fi
+    if [[ -d "$path" ]]; then
+      if grep -rq '^import os' "$path" --include='*.py' 2>/dev/null; then
+        echo "stub-ruff: F401 import os" >&2
+        exit 1
+      fi
+    fi
+  done
+  exit 0
+fi
+if [[ "$sub" == "format" ]]; then
+  exit 0
+fi
+exit 0

@@ -1,0 +1,7 @@
+{
+  "contract_version": "1.0",
+  "kind": "security-finding",
+  "sarif_version": "2.1.0",
+  "producer": {"bestial": "keen-platypus", "tool": "kp-test-fixture", "pipeline_stage": "4"},
+  "findings": []
+}

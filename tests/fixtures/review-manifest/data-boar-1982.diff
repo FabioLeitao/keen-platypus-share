@@ -1,0 +1,11 @@
+# Synthetic fixture. Reproduces the shape of data-boar#1982 (auth host allowlist and a bearer call). Not the real pull request diff.
+diff --git a/service/auth_host.py b/service/auth_host.py
+--- /dev/null
++++ b/service/auth_host.py
+@@ -0,0 +1,6 @@
++import requests
++ALLOWED_HOSTS = {"api.example.invalid"}
++def fetch(host, token):
++    if host not in ALLOWED_HOSTS:
++        raise ValueError("host not allowed")
++    return requests.get("https://api.example.invalid/v1", headers={"Authorization": "Bearer " + token})

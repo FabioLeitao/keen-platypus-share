@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.2",
+  "repo": "DataBoar/keen-platypus",
+  "mission": "code-security",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "scope": "diff",
+  "inventory_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+  "inventory_truncated": false,
+  "tools": [
+    {
+      "name": "semgrep",
+      "version": "1.72.0",
+      "coverage": "completed",
+      "signal_ids": ["lang.go", "lockfile.go.sum"]
+    },
+    {
+      "name": "gitleaks",
+      "version": "8.21.2",
+      "coverage": "not_applicable"
+    }
+  ],
+  "egress": {
+    "state": "local_only"
+  },
+  "instructions_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "timings": {
+    "started_at": "2026-09-26T12:00:00Z",
+    "finished_at": "2026-09-26T12:00:05Z"
+  },
+  "findings": []
+}

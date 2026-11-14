@@ -1,0 +1,35 @@
+.\" kp-otel.1 — Keen Platypus public CLI (issue #199)
+.TH KP-OTEL 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-otel \- Optional OpenTelemetry sidecar helper (Rust)
+.SH SYNOPSIS
+.B kp-otel [ARGS]
+.SH DESCRIPTION
+Optional OpenTelemetry sidecar helper (Rust).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-otel [ARGS]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

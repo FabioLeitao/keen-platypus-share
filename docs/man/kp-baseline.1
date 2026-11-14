@@ -1,0 +1,37 @@
+.\" kp-baseline.1 — Keen Platypus public CLI (issue #199)
+.TH KP-BASELINE 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-baseline \- Validate, classify, or freeze code-security baseline and suppression JSON in the target repo (
+.SH SYNOPSIS
+.B kp-baseline validate <file> | classify ... | freeze ...
+.SH DESCRIPTION
+Validate, classify, or freeze code-security baseline and suppression JSON in the target repo (.kp/code-security/). Not phased CompareBaselineReport.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success.
+1 on validation, classify, or freeze errors (including refuse to overwrite baseline without --force).
+2 on usage errors.
+3 when schema_version is newer_minor or unsupported_major.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-baseline validate <file> | classify ... | freeze ...
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

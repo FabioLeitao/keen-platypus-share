@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Hermetic pwsh stub — falha sempre (issue #151).
+set -euo pipefail
+exit 1

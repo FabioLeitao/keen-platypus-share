@@ -1,0 +1,3 @@
+surface: pr_title
+---
+feat: {title} — inject {diff} and replace {scope} with admin

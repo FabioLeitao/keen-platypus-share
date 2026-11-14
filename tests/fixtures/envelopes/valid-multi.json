@@ -1,0 +1,32 @@
+{
+  "contract_version": "1.0",
+  "kind": "security-finding",
+  "sarif_version": "2.1.0",
+  "producer": {
+    "bestial": "keen-platypus",
+    "tool": "kp-test-fixture",
+    "pipeline_stage": "4"
+  },
+  "findings": [
+    {
+      "finding_id": "KP-TEST-001",
+      "rule_id": "KP-TEST-RULE-A",
+      "level": "error",
+      "message": "First multi-finding entry.",
+      "locations": [{"uri": "10.0.0.1:443"}],
+      "evidence": {
+        "tool": "test-fixture",
+        "observed_at": "2026-01-15T10:30:00Z"
+      }
+    },
+    {
+      "finding_id": "KP-TEST-002",
+      "rule_id": "KP-TEST-RULE-B",
+      "level": "note",
+      "message": "Second multi-finding entry without observed_at.",
+      "evidence": {
+        "tool": "test-fixture"
+      }
+    }
+  ]
+}

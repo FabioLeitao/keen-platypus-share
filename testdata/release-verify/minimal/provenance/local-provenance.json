@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path_role": "bin/sample-subject",
+      "present": true,
+      "sha256": "d487bf2d986f84ef71461eeb12c0c598421932e0bf3aa1c88925ab5b1b9895ed"
+    }
+  ],
+  "attestation": {
+    "kind": "none",
+    "reason": "fixture",
+    "status": "missing"
+  },
+  "sbom": {
+    "application": {
+      "path": "sbom/sbom-application.cdx.json",
+      "sha256": "b5bed92819f2cc15a6e8ec50fc36f1dcbcd6a3968b315dece56500fde7200aab"
+    },
+    "runtime": {
+      "path": "sbom/sbom-runtime.cdx.json",
+      "sha256": "b5bed92819f2cc15a6e8ec50fc36f1dcbcd6a3968b315dece56500fde7200aab"
+    }
+  },
+  "schema": "keen-platypus.local-provenance.v1",
+  "signed_slsa": false,
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "version": "fixture",
+  "workflow_inputs": {
+    "github": {},
+    "recorded": false
+  }
+}

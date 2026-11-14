@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Hermetic harness stub for kp-review-phased (selected with KP_HARNESS_CMD=zero-phased).
+
+Speaks the subset of the harness CLI that KP uses: `providers list --json` and
+`exec -f FILE -o stream-json ...`. Env driven, never touches a network.
+  KP_ZERO_STUB_LOG            append one JSON line per exec call
+  KP_ZERO_STUB_PROVIDERS      override the providers JSON
+  KP_ZERO_STUB_CLAIMS         answer of a CANDIDATES question ("\\n" = newline)
+  KP_ZERO_STUB_VERDICT        answer of a VALIDATE question
+  KP_ZERO_STUB_FAIL_PROVIDER  exec fails (rc 3) when ZERO_PROVIDER equals this name
+"""
+import json
+import os
+import sys
+
+
+def emit(obj):
+    print(json.dumps(obj))
+
+
+args = sys.argv[1:]
+if args[:1] == ["--version"]:
+    print("zero-phased stub")
+    sys.exit(0)
+
+if args[:2] == ["providers", "list"]:
+    default = {
+        "providers": [
+            {"name": "local-a", "baseUrl": "http://127.0.0.1:8091/v1", "model": "m-a", "active": True},
+            {"name": "local-b", "baseUrl": "http://127.0.0.1:8092/v1", "model": "m-b", "active": False},
+            {"name": "ext-c", "baseUrl": "https://openrouter.ai/api/v1", "model": "m-c:free", "active": False},
+        ]
+    }
+    print(os.environ.get("KP_ZERO_STUB_PROVIDERS") or json.dumps(default))
+    sys.exit(0)
+
+if args[:1] != ["exec"]:
+    sys.exit(2)
+
+takes = {"-f", "-C", "-m", "-r", "-o", "--max-turns", "--resume", "--fork", "--init-session-id",
+         "--enabled-tools", "--tag", "--session-title", "--exec-profile"}
+opts = {}
+i = 1
+while i < len(args):
+    if args[i] in takes and i + 1 < len(args):
+        opts[args[i]] = args[i + 1]
+        i += 2
+    else:
+        opts[args[i]] = True
+        i += 1
+
+prompt = ""
+if isinstance(opts.get("-f"), str) and os.path.isfile(opts["-f"]):
+    with open(opts["-f"], encoding="utf-8") as fh:
+        prompt = fh.read()
+
+stage = "other"
+if "Stage CANDIDATES" in prompt:
+    stage = "candidates"
+elif "Stage VALIDATE" in prompt:
+    stage = "validate"
+elif "Stage REFUTE" in prompt:
+    stage = "refute"
+elif "Stage SECOND" in prompt:
+    stage = "second"
+elif "Stage TRIAGE" in prompt:
+    stage = "triage"
+elif "Stage ASSESS" in prompt:
+    stage = "assess"
+
+provider = os.environ.get("ZERO_PROVIDER", "")
+log = os.environ.get("KP_ZERO_STUB_LOG")
+if log:
+    logged = {k: v for k, v in opts.items() if k != "-f"}
+    with open(log, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({
+            "stage": stage,
+            "provider": provider,
+            "header_timeout": os.environ.get("ZERO_RESPONSE_HEADER_TIMEOUT", ""),
+            "stream_idle_timeout": os.environ.get("ZERO_STREAM_IDLE_TIMEOUT", ""),
+            "skill_body": "<skill-body>" in prompt,
+            "skill_line": prompt.splitlines()[0] if prompt else "",
+            "opts": logged,
+        }) + "\n")
+
+emit({"type": "run_start", "model": "stub", "provider": "openai-compatible"})
+if provider and provider == os.environ.get("KP_ZERO_STUB_NO_TOOLS_PROVIDER"):
+    emit({
+        "type": "error",
+        "code": "provider_error",
+        "message": "provider request error: model does not support tools",
+    })
+    emit({"type": "done", "exit_code": 1})
+    sys.exit(1)
+
+if provider and provider == os.environ.get("KP_ZERO_STUB_FAIL_PROVIDER"):
+    emit({"type": "error", "code": "provider_error", "message": "stub upstream overloaded"})
+    emit({"type": "done", "exit_code": 3})
+    sys.exit(3)
+
+if stage == "candidates":
+    answer = os.environ.get("KP_ZERO_STUB_CLAIMS", "CLAIM|README.md:1|MEDIUM|stub claim")
+    by_raw = os.environ.get("KP_ZERO_STUB_CLAIMS_BY_PROVIDER", "")
+    if by_raw:
+        mapping = json.loads(by_raw)
+        if provider in mapping:
+            answer = mapping[provider]
+    except_spec = os.environ.get("KP_ZERO_STUB_CLAIMS_EXCEPT", "")
+    if except_spec:
+        name, sep, ans = except_spec.partition("=")
+        if sep and name and name in prompt:
+            answer = ans
+elif stage == "validate":
+    answer = os.environ.get("KP_ZERO_STUB_VERDICT", "VERDICT|CONFIRMED|README.md:1|stub evidence")
+elif stage == "refute":
+    answer = os.environ.get("KP_ZERO_STUB_REFUTE", "VERDICT|CONFIRMED|README.md:1|no refutation")
+elif stage == "second":
+    answer = os.environ.get("KP_ZERO_STUB_SECOND", "VERDICT|CONFIRMED|README.md:1|second opinion agrees")
+elif stage == "assess":
+    answer = os.environ.get("KP_ZERO_STUB_ASSESS", "Assessment: not enough evidence to name a vulnerability.")
+elif stage == "triage":
+    answer = os.environ.get("KP_ZERO_STUB_TRIAGE", "Triage: no actionable defect from this text.")
+else:
+    answer = "OK"
+answer = answer.replace("\\n", "\n")
+emit({"type": "reasoning", "delta": "thinking that must never be the answer"})
+emit({"type": "text", "delta": "draft"})
+emit({"type": "usage", "prompt_tokens": 100, "cached_input_tokens": 60, "completion_tokens": 7})
+emit({"type": "final", "text": answer})
+emit({"type": "done", "exit_code": 0})

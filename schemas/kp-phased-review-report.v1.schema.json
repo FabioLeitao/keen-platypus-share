@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-phased-review-report.v1.schema.json",
+  "title": "KP phased review report v1",
+  "description": "Machine-readable outcome of kp-review-phased --pr / --base for TUI and automation (not the code-security run receipt).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pass_id",
+    "repo",
+    "head_sha",
+    "status",
+    "counters",
+    "tiers_used",
+    "claims"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "pass_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 256
+    },
+    "pr": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]+$",
+      "maxLength": 16
+    },
+    "base_ref": {
+      "type": ["string", "null"],
+      "maxLength": 256
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "partial",
+        "failed",
+        "external_not_authorized",
+        "nothing_reviewed",
+        "tier0_only",
+        "error"
+      ]
+    },
+    "counters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files_reviewed",
+        "claims",
+        "confirmed",
+        "refuted",
+        "unverified",
+        "skipped_by_cap"
+      ],
+      "properties": {
+        "files_reviewed": { "type": "integer", "minimum": 0 },
+        "claims": { "type": "integer", "minimum": 0 },
+        "confirmed": { "type": "integer", "minimum": 0 },
+        "refuted": { "type": "integer", "minimum": 0 },
+        "unverified": { "type": "integer", "minimum": 0 },
+        "skipped_by_cap": { "type": "integer", "minimum": 0 },
+        "format_errors": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "tiers_used": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+    },
+    "isolated_files": {
+      "type": "array",
+      "description": "Changed paths left out of review, each with the reason (keen-platypus#372).",
+      "items": { "$ref": "#/$defs/isolated_file" }
+    },
+    "claims": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/claim" }
+    },
+    "calls": {
+      "type": "array",
+      "description": "Per ladder call, the stage label and wall seconds already printed as em Ns (keen-platypus#386). Optional; omitted when the run recorded none.",
+      "items": { "$ref": "#/$defs/call" }
+    }
+  },
+  "$defs": {
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "secs", "skill_loaded"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "secs": { "type": "integer", "minimum": 0 },
+        "skill_loaded": { "type": "boolean" }
+      }
+    },
+    "isolated_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "reason"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 1024 }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "severity",
+        "file",
+        "line",
+        "in_diff",
+        "verdict",
+        "claim",
+        "evidence",
+        "refutation",
+        "tier",
+        "profile"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "severity": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "file": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "line": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "in_diff": { "type": "boolean" },
+        "verdict": {
+          "type": "string",
+          "enum": ["confirmed", "refuted", "unverified"]
+        },
+        "claim": { "type": "string", "maxLength": 8192 },
+        "evidence": { "type": "string", "maxLength": 8192 },
+        "refutation": { "type": "string", "maxLength": 8192 },
+        "tier": { "type": "string", "maxLength": 64 },
+        "profile": { "type": "string", "maxLength": 128 }
+      }
+    }
+  }
+}

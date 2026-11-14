@@ -1,0 +1,19 @@
+# KP periodic code-security scan (one-shot per instance). Not enabled by default.
+# User unit: copy to ~/.config/systemd/user/ and use systemctl --user.
+# Instance: escaped repository path — systemd-escape --path /path/to/repo
+# Example: systemctl --user start 'kp-code-security-periodic@home-user-projects-myrepo.service'
+
+[Unit]
+Description=KP code-security periodic scan (%I)
+Documentation=https://github.com/DataBoar/keen-platypus/blob/main/docs/USAGE.md
+
+[Service]
+Type=oneshot
+StateDirectory=kp-code-security/%i
+NoNewPrivileges=true
+PrivateTmp=true
+# %I = unescaped instance (repository root). State and history are per instance under %S.
+ExecStart=%h/.local/bin/kp-code-security run --surface periodic --root %I --out %S/kp-code-security/%i/run --history-dir %S/kp-code-security/%i/history
+
+[Install]
+# Enable the timer explicitly; this service unit is pulled in by the timer only.

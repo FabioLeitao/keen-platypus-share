@@ -1,0 +1,6 @@
+plugins {
+    id 'java'
+}
+
+group = 'fixture'
+version = '1.0.0-SNAPSHOT'

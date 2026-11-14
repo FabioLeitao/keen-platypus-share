@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.6",
+  "run_id": "0123456789abcdef0123456789abcdef",
+  "repo": "DataBoar/keen-platypus",
+  "mission": "code-security",
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "scope": "diff",
+  "tools": [
+    {
+      "name": "gitleaks",
+      "version": "8.0.0",
+      "coverage": "completed"
+    }
+  ],
+  "egress": {
+    "state": "local_only"
+  },
+  "instructions_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "timings": {
+    "started_at": "2026-09-26T12:00:00Z",
+    "finished_at": "2026-09-26T12:00:05Z"
+  },
+  "findings": [
+    {
+      "rule_id": "generic-api-key@abc",
+      "tool": "gitleaks",
+      "location": {
+        "path": "config/leak.env",
+        "start_line": 10,
+        "end_line": 10,
+        "snapshot_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "tool_severity": "high",
+      "candidate_state": "suspected",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}

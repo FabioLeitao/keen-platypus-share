@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Hermetic Sage stub — excede timeout (issue #149).
+set -euo pipefail
+cat >/dev/null
+sleep "${KP_TEST_STUB_SLEEP:-10}"

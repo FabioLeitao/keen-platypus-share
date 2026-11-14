@@ -1,0 +1,8 @@
+# github.com/DataBoar/keen-platypus/go/kpbuildstamp v0.0.0 => ../kpbuildstamp
+## explicit; go 1.24.0
+github.com/DataBoar/keen-platypus/go/kpbuildstamp
+# github.com/DataBoar/license-studio v0.0.0-00010101000000-000000000000 => ../../../license-studio-main
+## explicit; go 1.27
+github.com/DataBoar/license-studio/pkg/verify
+# github.com/DataBoar/license-studio => ../../../license-studio-main
+# github.com/DataBoar/keen-platypus/go/kpbuildstamp => ../kpbuildstamp

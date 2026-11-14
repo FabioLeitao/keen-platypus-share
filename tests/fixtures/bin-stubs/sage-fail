@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Hermetic Sage stub — falha imediata (issue #149).
+set -euo pipefail
+cat >/dev/null
+exit 1

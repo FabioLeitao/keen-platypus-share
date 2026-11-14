@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Hermetic semgrep stub — kp-code-review tests (issue #88).
+# Logs argv to KP_SEMGREP_STUB_LOG; no network, no registry download.
+set -euo pipefail
+
+LOG="${KP_SEMGREP_STUB_LOG:-}"
+
+log() {
+  [[ -n "$LOG" ]] && printf '%s\n' "$*" >>"$LOG" || true
+}
+
+log "CMD: semgrep $*"
+log "ENV:SEMGREP_SETTINGS_FILE=${SEMGREP_SETTINGS_FILE:-}"
+log "ENV:SEMGREP_LOG_FILE=${SEMGREP_LOG_FILE:-}"
+log "ENV:SEMGREP_ENABLE_VERSION_CHECK=${SEMGREP_ENABLE_VERSION_CHECK:-}"
+if [[ -n "${SEMGREP_SETTINGS_FILE:-}" ]]; then
+  log "ENV:SEMGREP_SETTINGS_DIR_MODE=$(stat -c '%a' "$(dirname "$SEMGREP_SETTINGS_FILE")" 2>/dev/null || echo missing)"
+fi
+if [[ -n "${KP_SEMGREP_STUB_REQUIRE_SETTINGS:-}" ]]; then
+  settings="${SEMGREP_SETTINGS_FILE:-}"
+  if [[ -z "$settings" ]]; then
+    printf '%s\n' 'Traceback (most recent call last):'
+    printf '%s\n' '  File "semgrep/settings.py", line 1, in <module>'
+    printf '%s\n' "OSError: [Errno 30] Read-only file system: '/stub/.semgrep/settings.yml'"
+    exit 1
+  fi
+  if [[ ! -w "$(dirname "$settings")" ]]; then
+    printf '%s\n' 'Traceback (most recent call last):'
+    printf '%s\n' "OSError: [Errno 30] Read-only file system: '$settings'"
+    exit 1
+  fi
+fi
+if [[ -n "${KP_SEMGREP_STUB_TRACEBACK:-}" ]]; then
+  printf '%s\n' 'Traceback (most recent call last):'
+  printf '%s\n' '  File "semgrep/settings.py", line 1, in <module>'
+  printf '%s\n' "OSError: [Errno 30] Read-only file system: '/home/stub/.semgrep/settings.yml'"
+  exit 1
+fi
+code="${KP_SEMGREP_STUB_EXIT:-0}"
+if [[ "$code" -ge 2 ]]; then
+  printf '%s\n' '[ERROR]: semgrep stub execution failure'
+fi
+exit "$code"

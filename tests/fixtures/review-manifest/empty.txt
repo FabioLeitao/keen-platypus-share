@@ -1,0 +1,2 @@
+--- shellcheck ---
+[!] shellcheck não instalado — pulando

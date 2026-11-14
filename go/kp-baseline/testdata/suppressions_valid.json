@@ -1,0 +1,11 @@
+{
+  "schema_version": "1",
+  "suppressions": [
+    {
+      "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "reason": "false positive in generated code",
+      "owner": "security@example.com",
+      "expires_at": "2026-12-31T23:59:59Z"
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+.\" kp-striker.1 — Keen Platypus native pentest engine (keen-platypus#326)
+.TH KP-STRIKER 1 "October 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-striker \- Phased, native adversarial-correlation engine (red-team mission), no external Strix/Caido/sandbox
+.SH SYNOPSIS
+.B kp-striker TARGET [--sast FILE] [--dast FILE] [--header "Name: Value"] [--model MODEL] [--max-turns N] [--scheme https|http]
+.SH DESCRIPTION
+Not a separate mechanism: per
+.B docs/SOUL.md
+section Domain, the color missions (README table) are
+missions of the SAME bestial, not different mechanisms. kp-striker is the red-team mission,
+in the SAME lineage as
+.BR kp-code-review :
+deterministic evidence first (kp-health/kp-recon/kp-vuln-scan/kp-template-scan/kp-cve-lookup,
+already existing tools, invoked by the LLM agent through its own tool-calling, never
+reimplemented here), LLM judgment second, phased \(em never one monolithic prompt asking for
+everything at once.
+.P
+Place in the ladder: run
+.B kp-striker
+AFTER recon (kp-recon/kp-vuln-scan) and AFTER code-review (kp-code-review), as the red-team
+step, mirroring the missions-by-color model in SOUL.md. SAST findings (from kp-code-review) and DAST
+findings (from kp-recon/kp-vuln-scan/kp-template-scan/kp-cve-lookup) are passed as ammunition
+via
+.B --sast
+and
+.B --dast
+so the correlation phase reasons from real prior evidence, not from a cold start.
+.SH HONESTY OF STATE (read before trusting output)
+A live validation run (2026-10-01) against a real authorized target found that the LLM judgment
+layer, under tool-failure pressure, FABRICATED a complete fake scan result (invented host, IP,
+and service banners, none matching the real target or network) \(em a direct violation of the
+loaded
+.B security-recon
+skill's own hard rule against fabrication. This is now guarded in code
+(.B groundedInTarget()\c
+, keen-platypus#326): any harness response that does not literally mention the target string is
+REJECTED, not merely logged as a warning. The underlying cause (a missing pre-built kp-health
+native binary, with no network path to rebuild it) is a separate, still-open environment issue
+\(em the grounding guard prevents the fabricated output from being trusted, it does not fix why
+the tool chain failed in the first place.
+.P
+Do not treat kp-striker's correlation/attack-plan output as validated fact without independent
+confirmation. This mirrors the same documented gap for greptile-like
+(docs/OPERATOR_PLAYBOOK.md, 2026-09-14: "the LLM judgment layer... was never validated end to
+end") \(em deep-test inherits the same caveat, now with a concrete, reproduced case.
+.SH TARGET
+Single hostname or IP only, validated via
+.BR kpscan.ValidateSingleTarget() .
+No URL scheme, port suffix, CIDR, wildcard, or target list \(em same discipline as every other
+kp-* scanner.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stdout and exit.
+.TP
+.B \-\-sast
+Path to a file with code-review (SAST) findings to use as correlation ammunition. Optional.
+.TP
+.B \-\-dast
+Path to a file with deterministic scanner output (kp-recon/kp-vuln-scan/kp-template-scan/
+kp-cve-lookup) to use as ammunition. Optional but recommended \(em the correlation phase has
+nothing to correlate against without it.
+.TP
+.B \-\-header
+Authentication header to pass to the agent for authenticated probing. Repeatable. Never printed
+in clear text in captured traffic logs; redacted via
+.BR kp-redact
+when available.
+.TP
+.B \-\-model
+Model to request from the harness (its
+.B \-m
+flag). Default: the harness's active provider profile.
+.TP
+.B \-\-max\-turns
+Per\-phase turn budget (default 8). A real recon phase (kp\-health + kp\-recon + writing a
+threat model) needs more than a handful of turns \(em a live run with
+.B \-\-max\-turns 6
+hit the limit before completing; 15 was enough for one real phase in testing. Tune per target
+complexity, not blindly.
+.TP
+.B \-\-scheme
+Scheme for the agent's own context (default https).
+.SH CAPTURE (tshark + mitmdump, COMPLEMENTARY, not either/or)
+kp-striker starts both, best-effort, before the phases run:
+.TP
+.B mitmdump
+(pipx-installed, MIT license, fork at github.com/FabioLeitao/mitmproxy) \(em HTTP-semantic
+traffic, zero project/GraphQL state unlike the decoupled Caido instance (still available
+separately at https://caido.local.homelan for manual inspection/replay, just not the default
+here). Fixed port 48090 in this slice (one kp-striker at a time; real parallelism needs reading
+the ephemeral port back, not yet done).
+.TP
+.B tshark
+Raw packet capture (TLS handshake, timing, non-HTTP traffic that a proxy would not see), scoped
+to the target via BPF ("host TARGET"), same opt-in discipline as kp-vuln-scan's
+.BR \-\-tshark\-tls\-verify .
+Needs CAP_NET_RAW / wireshark group.
+.P
+Both write into a fresh
+.B os.MkdirTemp("", "kp-striker-*")
+directory (0700, removed on exit) \(em a predictable /tmp path was found and fixed as a real
+symlink-attack vector during this slice's security review; never reintroduce a fixed path.
+.SH STORAGE AND ATTESTATION (Lynx wired; Sage/Remora and Tortoise still stub)
+.TP
+.B Lynx
+(latent-lynx, PR#27) \(em
+.B logSarifToLynx()
+is FUNCTIONAL: indexes the correlation-phase report into the Lynx sqlite-vec store, schema
+matching
+.B latent-lynx/src/quati.rs
+(QuatiFileLine: relPath/hash/excerpt/excerptStatus) \(em verified against the real source, not
+assumed. Binary resolved via
+.B LYNX_BIN
+env or PATH. DB path via
+.B KP_STRIKER_LYNX_DB
+(default ~/.local/share/kp-striker/lynx.db).
+.TP
+.B Sage/Remora (tier-0 CLJ)
+STUB, honestly. Same calling-convention shape as
+.B go/kpreview/tier0clj.go
+(the proven code-review tier-0 integration: JSON in/out, exit-code escalation), but
+.B kp-striker-clj-tier0
+does not exist yet \(em Sage/Remora has no single CLI entrypoint to invoke safely without more
+investigation. Always escalates straight to LLM correlation and says so explicitly in the
+output, never silently skips reporting it.
+.TP
+.B Tortoise
+STUB, honestly. Report attestation (bestiary: "Tortoise proves") is not wired \(em
+tidy-tortoise's real interface (Ada/Nim/Python, multi-language, no single binary found) was not
+verified in this slice. Output is NOT signed; kp-striker says so plainly rather than pretending.
+.SH ENVIRONMENT
+.TP
+.B KP_HARNESS_CMD
+Harness binary (AGENTS.md "Harness-agnostic, always" \(em never hardcoded). Default
+.BR zero .
+.TP
+.B KP_REPO_ROOT
+Required. Absolute path of the keen-platypus install (the checkout with
+.B bin/kp-*
+and
+.BR go/kp-acp/kp-acp ).
+It is never derived from the current directory. Absent, empty, blank or relative: kp-striker
+exits 2 before creating any temp directory, starting any capture or running any binary.
+The
+.B kp-redact
+used on the phase output comes from
+.B $KP_REPO_ROOT/bin/kp-redact
+when it is an executable file, otherwise from PATH only when the result is an absolute path; it is
+never resolved from the current directory or from the name kp-striker was invoked with. If neither
+exists, kp-striker warns on stderr and prints the phase output without extra redaction.
+.TP
+.B KP_ACP_BIN
+Optional. Absolute path of the kp-acp helper. Absent or empty:
+.BR $KP_REPO_ROOT/go/kp-acp/kp-acp .
+A relative value, including a bare name such as
+.BR kp-acp ,
+exits 2 and is never executed.
+.TP
+.B LYNX_BIN
+Optional. Absolute path of the latent-lynx binary. Absent or empty: resolved via PATH. A relative
+value, including a bare name, exits 2 before anything runs. An absolute path that is not an
+executable regular file is not run; kp-striker prints
+.B [lynx]
+with the error and still exits 0.
+.TP
+.B KP_OTEL_BIN
+Optional. Absolute path of the kp-otel wrapper that re-executes kp-striker for telemetry. Absent
+or empty:
+.BR $KP_REPO_ROOT/bin/kp-otel ,
+if it is an executable file. A relative value exits 2, even with
+.BR KP_RUN_NO_OTEL=1 .
+An absolute path that is not an executable file prints a warning on stderr and kp-striker runs
+without telemetry; it never falls back to
+.BR $KP_REPO_ROOT/bin/kp-otel .
+.TP
+.B KP_RUN_NO_OTEL
+Set to 1 to run without the kp-otel wrapper.
+.TP
+.B KP_STRIKER_LYNX_DB
+Override the Lynx sqlite-vec store path.
+.SH EXIT STATUS
+0 on success (including "tier-0 resolved, no LLM call needed" \(em not yet reachable, tier-0 is
+stub). 2 on usage/validation errors, including an invalid install configuration
+(KP_REPO_ROOT not absolute; KP_ACP_BIN, KP_OTEL_BIN or LYNX_BIN relative). 3 on harness failure (missing binary, non-zero exit, no
+final event in the stream). 5 on a GROUNDING rejection \(em the harness answered, but its text
+never mentioned the target; treated as likely fabrication, not as a finding.
+.SH SECURITY
+Single-target validation via
+.BR kpscan.ValidateSingleTarget() .
+.PP
+Tool requests from the model (\fB[TOOL: ...]\fR) are checked in Go, before any exec, against a
+closed per-tool table that denies by default (docs/desenho/2.2.md):
+.TP
+.B kp-health
+.B \-\-target
+(must be the authorized target, required),
+.B \-\-port
+(1\-65535),
+.B \-\-http
+or
+.B \-\-https
+(not both;
+.B \-\-https
+is refused under
+.BR "\-\-scheme http" ).
+.TP
+.BR kp-recon ", " kp-vuln-scan
+Exactly one positional argument, equal to the authorized target. No flags.
+.TP
+.B kp-cve-lookup
+.B \-\-product
+(required) and
+.BR \-\-version ,
+each a short token of letters, digits and
+.B ._+-
+(the version also accepts
+.B :
+and
+.BR ~ ).
+.PP
+Anything else is refused and never executed: unknown flags (including
+.BR \-\-install-missing ", " \-\-yes ", " \-\-mark-scan-ok ", " \-\-nmap-output ", "
+.BR \-\-tshark-tls-verify ", " \-\-batch ),
+the \fB\-\-flag=value\fR form, repeated flags, a flag used as a value and extra positionals. One
+pair of matching quotes around a token is removed, and the normalized value is what runs. A
+refusal goes back to the model as \fB[TOOL REJECTED]\fR, with the allowed flags, and the loop
+continues; it does not change the exit status.
+.PP
+Capture files in a private per-run temp directory (0700), never a predictable path. Command
+construction uses
+.B exec.Command
+with argv arrays throughout, never a shell string \(em verified via
+.B gosec
+(0 issues) and
+.B govulncheck
+(0 vulnerabilities) in this slice.
+.SH EXAMPLES
+.nf
+kp-striker databoar.local.homelan \\
+  --dast /tmp/dast-out/recon.out \\
+  --header "X-API-Key: $BOAR_API_KEY" \\
+  --max-turns 15
+.fi
+.SH SEE ALSO
+.BR kp (7),
+.BR kp-recon (1),
+.BR kp-vuln-scan (1),
+.BR kp-code-review (1),
+.BR kp-deep-test (1),
+docs/SOUL.md, docs/OPERATOR_PLAYBOOK.md, keen-platypus#326

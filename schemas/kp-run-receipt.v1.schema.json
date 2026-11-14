@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-run-receipt.v1.schema.json",
+  "title": "KP run receipt v1",
+  "description": "Versioned run receipt for code-security surfaces. Reserved for a later minor version (not in v1): context_pressure (C10.2), estimated cost, human decision receipt (C11.8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "repo",
+    "mission",
+    "base_sha",
+    "head_sha",
+    "scope",
+    "tools",
+    "egress",
+    "instructions_digest",
+    "timings",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?$",
+      "description": "MAJOR or MAJOR.MINOR without sign, spaces, or leading zeros; \"1\" means 1.0."
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Stable run identifier (schema_version >= 1.5); module receipts include it; aggregate may omit."
+    },
+    "surface": {
+      "type": "string",
+      "enum": ["pre-pr", "periodic"],
+      "description": "Code-security surface label (schema_version >= 1.4)."
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "mission": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "base_sha": {
+      "$ref": "#/$defs/immutable_sha"
+    },
+    "head_sha": {
+      "$ref": "#/$defs/immutable_sha"
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "inventory_digest": {
+      "$ref": "#/$defs/sha256_hex",
+      "description": "Optional SHA-256 hex of kp-inventory tree+signals (digest_tree_signals); additive on any v1 minor."
+    },
+    "inventory_truncated": {
+      "type": "boolean",
+      "description": "True when the inventory walk hit caps (partial coverage); Verdict() is incomplete."
+    },
+    "inventory_truncation": {
+      "$ref": "#/$defs/inventory_truncation",
+      "description": "Which cap fired (schema_version >= 1.8). Present only when inventory_truncated is true."
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/tool_record"
+      }
+    },
+    "egress": {
+      "$ref": "#/$defs/egress_record"
+    },
+    "instructions_digest": {
+      "$ref": "#/$defs/sha256_hex"
+    },
+    "timings": {
+      "$ref": "#/$defs/timings"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "kp-finding.v1.schema.json"
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requested": { "type": "string", "maxLength": 128 },
+        "effective": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": { "type": "integer", "minimum": 0 },
+        "output": { "type": "integer", "minimum": 0 },
+        "cached": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "claims_dropped": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "reasons_digest"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "reasons_digest": { "$ref": "#/$defs/sha256_hex" }
+      }
+    },
+    "harness": {
+      "$ref": "#/$defs/harness_record"
+    },
+    "candidates_summary": {
+      "$ref": "#/$defs/candidates_summary"
+    },
+    "snapshot_ages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/snapshot_age"
+      },
+      "description": "Offline bundle snapshot ages (schema_version >= 1.4)."
+    }
+  },
+  "$defs": {
+    "immutable_sha": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "inventory_truncation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reasons", "max_file_bytes", "max_files"],
+      "properties": {
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["file_bytes", "file_count"]
+          }
+        },
+        "max_file_bytes": { "type": "integer", "minimum": 1 },
+        "max_files": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "sha256_hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "coverage_state": {
+      "type": "string",
+      "enum": [
+        "not_applicable",
+        "not_installed",
+        "not_authorized",
+        "failed",
+        "not_run",
+        "not_configured",
+        "completed"
+      ]
+    },
+    "egress_state": {
+      "type": "string",
+      "enum": ["local_only", "external_opt_in", "unavailable"]
+    },
+    "tool_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "coverage"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "version": { "type": "string", "maxLength": 128 },
+        "path": { "type": "string", "maxLength": 4096 },
+        "digest": { "$ref": "#/$defs/sha256_hex" },
+        "coverage": { "$ref": "#/$defs/coverage_state" },
+        "coverage_reason": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Why coverage stopped (schema_version >= 1.4), e.g. budget exhausted."
+        },
+        "module": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Specialized module id (schema_version >= 1.4)."
+        },
+        "signal_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "description": "Inventory signal ids that motivated this adapter (schema_version >= 1.2)."
+        }
+      }
+    },
+    "harness_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "mode", "profile"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mode": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "profile": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "egress_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "$ref": "#/$defs/egress_state" },
+        "provider": { "type": "string", "maxLength": 128 },
+        "model": { "type": "string", "maxLength": 128 },
+        "tier": { "type": "string", "maxLength": 128 }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "state": { "const": "external_opt_in" } },
+            "required": ["state"]
+          },
+          "then": {
+            "required": ["provider", "model", "tier"],
+            "properties": {
+              "provider": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "tier": { "type": "string", "minLength": 1, "maxLength": 128 }
+            }
+          }
+        }
+      ]
+    },
+    "timings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["started_at", "finished_at"],
+      "properties": {
+        "started_at": { "type": "string", "format": "date-time" },
+        "finished_at": { "type": "string", "format": "date-time" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "candidates_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suspected": { "type": "integer", "minimum": 0 },
+        "validating": { "type": "integer", "minimum": 0 },
+        "confirmed": { "type": "integer", "minimum": 0 },
+        "dismissed": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "snapshot_age": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "captured_at", "age_seconds"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["rules", "vulndb"] },
+        "captured_at": { "type": "string", "format": "date-time" },
+        "age_seconds": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

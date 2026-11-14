@@ -1,0 +1,32 @@
+.\" kp-license.5 — real persistent license JWT path (issue #199)
+.TH KP-LICENSE 5 "September 2026" "Keen Platypus" "File Formats"
+.SH NAME
+kp-license \- Data Boar / Sage license JWT path used by KP
+.SH DESCRIPTION
+Keen Platypus does not ship a product YAML config file.
+The only persistent license file the wrappers look up by default is:
+.P
+.B $XDG_CONFIG_HOME/databoar/license.jwt
+.P
+If
+.B XDG_CONFIG_HOME
+is unset on Unix, the directory is
+.B ~/.config
+\&. Explicit env
+.B KP_SAGE_LICENSE_JWT_FILE
+(or related license-studio paths) overrides the default and must point at a real file
+or Sage falls back to embedded triage (fail-closed, no crash).
+KP runs
+.B kp-license-check
+before Sage (embedded hybrid anchor and grant keen-platypus, value licensed; a release build ignores KP_LICENSE_CHECK_BIN and still reads KP_SAGE_REMORA_DIR), passes only
+.B SAGE_LICENSE_JWT_FILE
+when the caller did not set it, and never a public key.
+Sage Remora verifies with its own embedded anchor (sage-remora#74).
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/databoar/license.jwt
+Default JWT when no override env is set (FPC CanonicalLicensePath).
+.SH SEE ALSO
+.BR kp (7),
+.BR kp-sage-triage (1),
+.BR kp-license-check (1)

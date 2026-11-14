@@ -1,0 +1,6 @@
+# This file is intentionally minimal for the inventory fixture.
+version = 3
+
+[[package]]
+name = "kp-inventory-fixture-rust"
+version = "0.1.0"

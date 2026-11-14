@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "description": "Explicit model-family table for second opinion (keen-platypus#392). An unknown model is not a family. The longest alias that starts at a token boundary wins. Fine-tunes that do not carry the base name are listed on purpose.",
+  "families": [
+    {"id": "qwen", "match": ["whiterabbitneo-v3", "metatron", "ornith", "clef", "tev1", "qwen"]},
+    {"id": "llama", "match": ["whiterabbitneo-llama", "whiterabbit", "dolphin", "phind", "llama"]},
+    {"id": "lfm", "match": ["lfm"]},
+    {"id": "granite", "match": ["granite"]},
+    {"id": "gemma", "match": ["gemma", "rnj"]},
+    {"id": "nemotron", "match": ["nemotron"]},
+    {"id": "glm", "match": ["glm"]},
+    {"id": "mistral", "match": ["mistral"]},
+    {"id": "phi", "match": ["phi3", "phi4", "phi-"]},
+    {"id": "cohere", "match": ["cohere", "north"]},
+    {"id": "claude", "match": ["claude"]},
+    {"id": "gpt", "match": ["gpt"]}
+  ]
+}

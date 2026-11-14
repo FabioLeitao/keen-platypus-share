@@ -1,0 +1,1 @@
+# kp-inventory fixture: manifest shape only (no real packages for OSV).

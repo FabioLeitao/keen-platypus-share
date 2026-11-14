@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "go.sum",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "example.com/mod",
+            "version": "v1.0.0",
+            "ecosystem": "Go"
+          },
+          "groups": [
+            {
+              "ids": ["GO-2026-0001"],
+              "aliases": ["CVE-2026-99999", "GHSA-xxxx-yyyy-zzzz"],
+              "max_severity": "7.5"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

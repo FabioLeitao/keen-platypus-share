@@ -1,0 +1,63 @@
+.\" kp-code-review.1 — Keen Platypus public CLI (issue #199)
+.TH KP-CODE-REVIEW 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-code-review \- Static/semgrep review of a file or directory
+.SH SYNOPSIS
+.B kp-code-review [--issue N --repo OWNER/REPO] PATH
+.SH DESCRIPTION
+Static/semgrep review of a file or directory. Not Strix; not exploitation.
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH TARGET
+Local path (file or directory), not a live host.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-issue
+Option. Requires a value.
+.TP
+.B \-\-repo
+Option. Requires a value.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Unless already set in the environment,
+.B SEMGREP_SETTINGS_FILE
+,
+.B SEMGREP_LOG_FILE
+, and
+.B SEMGREP_ENABLE_VERSION_CHECK=0
+(disables the post-scan version check and its network call)
+apply for the semgrep section only;
+when unset,
+.B SEMGREP_SETTINGS_FILE
+and
+.B SEMGREP_LOG_FILE
+also point at files under a private mode-0700 temp directory,
+then all three are restored (issue #279, read-only
+.B HOME
+under harness sandboxes).
+A semgrep crash (Python traceback or line-anchored
+.B [ERROR] )
+is reported as an execution failure, not a lint finding.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-code-review [--issue N --repo OWNER/REPO] PATH
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

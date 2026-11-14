@@ -1,0 +1,200 @@
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1671:4
+1670	    )
+1671	    assert "_detect_sudo_narrow" in text
+1672	    assert "_detect_doas_narrow" in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1672:4
+1671	    assert "_detect_sudo_narrow" in text
+1672	    assert "_detect_doas_narrow" in text
+1673	    assert "sudo -n -l" in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1673:4
+1672	    assert "_detect_doas_narrow" in text
+1673	    assert "sudo -n -l" in text
+1674	    assert "doas -C" in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1674:4
+1673	    assert "sudo -n -l" in text
+1674	    assert "doas -C" in text
+1675	    assert "no_narrow_grant" in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1675:4
+1674	    assert "doas -C" in text
+1675	    assert "no_narrow_grant" in text
+1676	    assert "_FW_GUARD_PROBE_DONE" in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1676:4
+1675	    assert "no_narrow_grant" in text
+1676	    assert "_FW_GUARD_PROBE_DONE" in text
+1677	    assert "no doas/sudo -n" not in text
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: /path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py:1677:4
+1676	    assert "_FW_GUARD_PROBE_DONE" in text
+1677	    assert "no doas/sudo -n" not in text
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 1443
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 427
+		Medium: 1
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 1
+		High: 427
+Files skipped (0):
+[!] bandit: exit != 0 (achado real de lint, ou timeout 30s — ver saída acima)
+
+--- semgrep p/python + p/secrets ---
+
+=== kp-code-review: fim (/path/.cache/kp-round/pr2002/tests/test_maestro_scripts.py) ===
+kp-code-review: Python detectado
+
+
+=== kp-review-phased: Estágio 1.5 (tier-0 CLJ Remora externo) ===
+tier-0 indisponível: KP_SAGE_REMORA_DIR não definido e binário sage ausente no PATH
+
+=== kp-review-phased: obtendo diff completo real ===
+diff: 13899 bytes (~3474 tokens, heurística 4B/token)
+transporte: acp (agente: /path/.cache/kp-round/zero-acp-usage acp)
+
+=== kp-review-phased: Estágio 2 — perguntas por arquivo (matriz: /path/Projects/dev/keen-platypus/.worktrees/kp-code-security-pr2/templates/kp-review-phased/pr.json) ===
+  … candidates core/licensing/guard.py
+  - candidates core/licensing/guard.py tier 1 openrouter: ok em 5s [acp zero_20260929221831_1790720311508342888_1; egress=external, redigido] tokens=n/d
+  … candidates core/licensing/verify.py
+  - candidates core/licensing/verify.py tier 1 openrouter: ok em 10s [acp zero_20260929221835_1790720315912119156_4; egress=external, redigido] tokens=n/d
+  … candidates docs/LICENSING_SPEC.md
+  - candidates docs/LICENSING_SPEC.md tier 1 openrouter: ok em 8s [acp zero_20260929221846_1790720326033842390_7; egress=external, redigido] tokens=n/d
+  … candidates docs/LICENSING_SPEC.pt_BR.md
+  - candidates docs/LICENSING_SPEC.pt_BR.md tier 1 openrouter: ok em 11s [acp zero_20260929221853_1790720333820646474_10; egress=external, redigido] tokens=n/d tools=1
+  … candidates tests/test_decode_license_jwt_hybrid_invalid_mldsa_claim.py
+  - candidates tests/test_decode_license_jwt_hybrid_invalid_mldsa_claim.py tier 1 openrouter: ok em 32s [acp zero_20260929221904_1790720344438148062_13; egress=external, redigido] tokens=n/d tools=4
+  … candidates tests/test_maestro_scripts.py
+  - candidates tests/test_maestro_scripts.py tier 1 openrouter: ok em 200s [acp zero_20260929221936_1790720376654588283_16; egress=external, redigido] tokens=n/d tools=4
+
+=== kp-review-phased: Estágio 3 — validação por alegação (matriz) ===
+  … validate core/licensing/verify.py:137
+  - validate core/licensing/verify.py:137 tier 1 openrouter: ok em 5s [acp zero_20260929222256_1790720576423079641_19; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  … refute core/licensing/verify.py:137
+  - refute core/licensing/verify.py:137 tier 1 openrouter: ok em 6s [acp zero_20260929222301_1790720581810518878_22; egress=external, redigido] tokens=n/d tools=1
+  … validate core/licensing/verify.py:150
+  - validate core/licensing/verify.py:150 tier 1 openrouter: ok em 9s [acp zero_20260929222308_1790720588010000017_25; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=4
+  … validate docs/LICENSING_SPEC.pt_BR.md:111
+  - validate docs/LICENSING_SPEC.pt_BR.md:111 tier 1 openrouter: ok em 40s [acp zero_20260929222317_1790720597045521198_28; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=8
+  … validate tests/test_maestro_scripts.py:72-1677
+  - validate tests/test_maestro_scripts.py:72-1677 tier 1 openrouter: ok em 13s [acp zero_20260929222356_1790720636458541038_31; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  … refute tests/test_maestro_scripts.py:72-1677
+  - refute tests/test_maestro_scripts.py:72-1677 tier 1 openrouter: ok em 23s [acp zero_20260929222409_1790720649352560297_34; egress=external, redigido] tokens=n/d tools=7
+  … validate core/licensing/guard.py:607
+  - validate core/licensing/guard.py:607 tier 1 openrouter: ok em 4s [acp zero_20260929222432_1790720672211354853_37; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  - refute core/licensing/guard.py:607: não se aplica (when)
+  … validate core/licensing/verify.py:110
+  - validate core/licensing/verify.py:110 tier 1 openrouter: ok em 41s [acp zero_20260929222436_1790720676018231480_40; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=7
+  … validate core/licensing/verify.py:137
+  - validate core/licensing/verify.py:137 tier 1 openrouter: ok em 26s [acp zero_20260929222516_1790720716911119307_43; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=3
+  … validate docs/LICENSING_SPEC.md:104
+  - validate docs/LICENSING_SPEC.md:104 tier 1 openrouter: ok em 12s [acp zero_20260929222542_1790720742680210398_46; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=4
+# kp-review-phased — strong PR review ladder (#212)
+
+- **pass_id:** 20260929T221734Z
+- **subject:** PR #2002 DataBoar/data-boar
+- **grounding:** full
+- **round_trip:** re-run the same command after fixes land; do not treat pass 1 as final.
+
+PR: `fix(licensing): fail-closed on present invalid dbmldsa_sig (#1996)` (#2002, DataBoar/data-boar) | diff: ~3474 tokens
+
+## Phased result
+
+- **status:** ok
+- **transport:** acp
+- **matrix:** /path/Projects/dev/keen-platypus/.worktrees/kp-code-security-pr2/templates/kp-review-phased/pr.json
+- **harness_calls_ok:** 6 | **failed:** 0 | **format_errors:** 0
+- **tokens (soma das chamadas):** n/d (o transporte não informou uso)
+- **claims:** 8 (in_diff 4, out_of_diff 4, confirmed 1, refuted 7, unverified 0)
+- **counters:** files_reviewed=6 claims=8 validated=8 refuted=7 consent_skipped=0 calls_failed=0
+- **harness_calls:**
+  - candidates core/licensing/guard.py tier 1 openrouter: ok em 5s [acp zero_20260929221831_1790720311508342888_1; egress=external, redigido] tokens=n/d
+  - candidates core/licensing/verify.py tier 1 openrouter: ok em 10s [acp zero_20260929221835_1790720315912119156_4; egress=external, redigido] tokens=n/d
+  - candidates docs/LICENSING_SPEC.md tier 1 openrouter: ok em 8s [acp zero_20260929221846_1790720326033842390_7; egress=external, redigido] tokens=n/d
+  - candidates docs/LICENSING_SPEC.pt_BR.md tier 1 openrouter: ok em 11s [acp zero_20260929221853_1790720333820646474_10; egress=external, redigido] tokens=n/d tools=1
+  - candidates tests/test_decode_license_jwt_hybrid_invalid_mldsa_claim.py tier 1 openrouter: ok em 32s [acp zero_20260929221904_1790720344438148062_13; egress=external, redigido] tokens=n/d tools=4
+  - candidates tests/test_maestro_scripts.py tier 1 openrouter: ok em 200s [acp zero_20260929221936_1790720376654588283_16; egress=external, redigido] tokens=n/d tools=4
+  - validate core/licensing/verify.py:137 tier 1 openrouter: ok em 5s [acp zero_20260929222256_1790720576423079641_19; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  - refute core/licensing/verify.py:137 tier 1 openrouter: ok em 6s [acp zero_20260929222301_1790720581810518878_22; egress=external, redigido] tokens=n/d tools=1
+  - validate core/licensing/verify.py:150 tier 1 openrouter: ok em 9s [acp zero_20260929222308_1790720588010000017_25; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=4
+  - validate docs/LICENSING_SPEC.pt_BR.md:111 tier 1 openrouter: ok em 40s [acp zero_20260929222317_1790720597045521198_28; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=8
+  - validate tests/test_maestro_scripts.py:72-1677 tier 1 openrouter: ok em 13s [acp zero_20260929222356_1790720636458541038_31; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  - refute tests/test_maestro_scripts.py:72-1677 tier 1 openrouter: ok em 23s [acp zero_20260929222409_1790720649352560297_34; egress=external, redigido] tokens=n/d tools=7
+  - validate core/licensing/guard.py:607 tier 1 openrouter: ok em 4s [acp zero_20260929222432_1790720672211354853_37; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=1
+  - refute core/licensing/guard.py:607: não se aplica (when)
+  - validate core/licensing/verify.py:110 tier 1 openrouter: ok em 41s [acp zero_20260929222436_1790720676018231480_40; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=7
+  - validate core/licensing/verify.py:137 tier 1 openrouter: ok em 26s [acp zero_20260929222516_1790720716911119307_43; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=3
+  - validate docs/LICENSING_SPEC.md:104 tier 1 openrouter: ok em 12s [acp zero_20260929222542_1790720742680210398_46; fork indisponível no ACP: sessão nova; egress=external, redigido] tokens=n/d tools=4
+- **skipped:**
+  - 11 alegação(ões) de menor severidade não validadas (KP_REVIEW_PHASED_MAX_CLAIMS=8)
+
+### Confirmed
+
+- **[MEDIUM]** `core/licensing/guard.py:607` — Use of assert for runtime validation at line 607 could lead to crashes if Python runs with -O optimization flag, as assert statements are disabled in optimized mode. [fora do diff — pré-existente]
+  - evidência: The code at line 607 uses `assert self._context is not None` for runtime validation, which would be removed when Python runs with the -O optimization flag, potentially causing crashes if self._context is None. (perfil: openrouter, pergunta: validate)
+
+### Refuted
+
+- `core/licensing/verify.py:137` — Docstring says claim absent/null/invalid values should trigger fail-closed, but null is a valid absent marker. [fora do diff — pré-existente]
+  - refutada: The doc says null/invalid present triggers fail-closed, but code at 155-159 gets `raw=claims[CLAIM_MLDSA_SIG]`; if null, line 111-114 in `_verify_mldsa_claim` will raise `ValueError("dbmldsa_sig must be a string")` on non-string, and if empty string on line 113, causing fail-closed anyway. Null is present but the verification function catches it as invalid, fulfilling the doc's intent.
+- `core/licensing/verify.py:150` — If CLAIM_MLDSA_SIG in claims but value is null, still attempts to access and validate, bypassing empty check.
+  - refutada: The claim is refuted because `_verify_mldsa_claim` explicitly validates the signature: at line 111 it checks `if not isinstance(raw_sig, str):` and at line 113 it checks `if not raw_sig:` (rejects empty strings). Both checks occur before any verification attempt, so `null` values are caught, not bypassed.
+- `docs/LICENSING_SPEC.pt_BR.md:111` — The spec incorrectly states that a present claim with null/empty/non-string value fails closed, but the code at line 98 shows `dbmldsa_sig` as a string claim type, so null/empty values would never reach runtime validation and should be treated as a malformed JWT error during parsing.
+  - refutada: The claim fails because the code at `core/licensing/verify.py:111-114` actually validates `dbmldsa_sig` as a string (raising `ValueError` for non-string, null, or empty values), confirming the spec's statement that present null/empty/non-string values fail closed at runtime verification.
+- `tests/test_maestro_scripts.py:72-1677` — Numerous assert statements used for runtime validation; asserts are removed in optimized Python builds, potentially disabling critical checks. [fora do diff — pré-existente]
+  - refutada: The test assertions are validation statements within a test file, not runtime guards in production code. Their purpose is to fail the test itself when expectations are not met, which is standard for unit testing. The concern about assert removal in optimized builds applies to runtime validation in application code, not test suite assertions that fail tests to signal configuration or environment issues. The test assertions are testing the existence of critical consumer contracts (e.g., Resolve-MaestroRoot.ps1), not runtime application behavior.
+- `core/licensing/verify.py:110` — Empty raw_sig check added but doesn't prevent all invalid values (e.g., null).
+  - refutada: The claim is false; the type check at lines 111-112 catches null and all non-string values, while the empty string check at lines 113-114 catches empty strings, covering all invalid values listed in the test suite.
+- `core/licensing/verify.py:137` — Docstring is inconsistent with actual implementation for null values handling. [fora do diff — pré-existente]
+  - refutada: <evidence: The docstring says null is treated as present and fail-closed, but implementation at line 153-154 returns early for absent claims only, allowing null to be accepted without validation; test shows null raises ValueError only when mldsa_pub is None, but when mldsa_pub is provided, _verify_mldsa_claim would be called with raw=null and raise "must be a non-empty string" at line 113-114.>
+- `docs/LICENSING_SPEC.md:104` — Specification key name changed from 'dbmldsa_pub' to 'dbmldsa_sig' without clarification of which is correct reference implementation.
+  - refutada: <evidence:The spec file only references `dbmldsa_sig` as the claim key, and `dbmldsa_pub` does not appear anywhere in the codebase; the claim's assertion of a name change is unsubstantiated.>
+
+### Unverified
+
+nenhuma.

@@ -1,0 +1,9 @@
+{
+  "run_id": "kp-deep-test-stopped",
+  "run_name": "kp-deep-test-stopped",
+  "start_time": "2026-09-15T11:00:00+00:00",
+  "end_time": "2026-09-15T11:01:00+00:00",
+  "status": "stopped",
+  "scope_mode": "full",
+  "non_interactive": true
+}

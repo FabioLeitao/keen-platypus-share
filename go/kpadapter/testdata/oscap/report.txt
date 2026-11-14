@@ -1,0 +1,6 @@
+Title   Lock session
+Rule    xccdf_rule_accounts_tmout
+Result  fail
+Title   Other
+Rule    xccdf_rule_other
+Result  pass

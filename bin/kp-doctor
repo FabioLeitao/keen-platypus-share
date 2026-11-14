@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""kp-doctor — thin dispatcher (ADR-0008). Logic is fpc/kp-doctor."""
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "pywrap" / "src"))
+from keen_platypus.dispatch import dispatch  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(dispatch("kp-doctor"))

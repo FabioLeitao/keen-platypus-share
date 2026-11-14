@@ -1,0 +1,28 @@
+[
+  {
+    "ident": "unpinned-uses",
+    "desc": "unpinned action reference",
+    "determinations": {
+      "severity": "High"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": "/tmp/repo/.github/workflows/ci.yml"
+            }
+          },
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": { "row": 9, "column": 6 },
+            "end_point": { "row": 10, "column": 0 }
+          }
+        }
+      }
+    ],
+    "ignored": false
+  }
+]

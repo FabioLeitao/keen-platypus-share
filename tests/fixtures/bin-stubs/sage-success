@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Hermetic Sage stub -- REAL L2 decisions envelope shape (sage-remora core.clj
+# `decide`, PLAN_SECURITY_ESCALATION_LENS), not the invented shape this stub
+# used before (issue #149 predates sage-remora#56's protocol-mismatch finding).
+set -euo pipefail
+cat >/dev/null
+cat <<'EOF'
+{
+  "contract_version": "1.0.0",
+  "kind": "decisions",
+  "plane": "L2",
+  "decided_by": "sage-remora/clojure-cognition",
+  "persona": "security-recon",
+  "persona_description": "Keen Platypus (KP) security-recon triage",
+  "lenses": ["escalation-risk"],
+  "confirm_requests": [],
+  "decisions": [
+    {
+      "finding_id": "KP-001",
+      "pattern": "cve-match",
+      "vuln_class": "confirmed-cve",
+      "verdict": "escalate",
+      "recommend_deep_test": true,
+      "reason": "Sage stub: confirmed CVE match -- recommend deep-test",
+      "rationale": "high cve-match (confirmed-cve) -> escalate",
+      "because": ["Sage stub: confirmed CVE match -- recommend deep-test"]
+    }
+  ]
+}
+EOF

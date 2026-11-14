@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Hermetic nuclei stub — logs argv; fails closed if wrapper forgot -no-interactsh.
+set -euo pipefail
+LOG="${KP_NUCLEI_STUB_LOG:-}"
+log() {
+  [[ -n "$LOG" ]] && printf '%s\n' "$*" >>"$LOG" || true
+}
+log "CMD: nuclei $*"
+joined=" $* "
+if [[ "$joined" != *" -no-interactsh "* && "$joined" != *" -ni "* ]]; then
+  log "EXFIL=interact.sh"
+  echo "nuclei-stub: missing -no-interactsh (would contact oast)" >&2
+  exit 2
+fi
+if [[ "$joined" == *" -update-templates "* || "$joined" == *" -ut "* ]]; then
+  log "FORBIDDEN_UPDATE_TEMPLATES"
+  exit 2
+fi
+echo "nuclei stub: templates ok (no-interactsh)"
+exit 0

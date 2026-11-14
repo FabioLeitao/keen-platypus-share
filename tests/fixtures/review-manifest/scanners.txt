@@ -1,0 +1,21 @@
+--- shellcheck ---
+script.sh:10:1: warning: Quote to prevent splitting [SC2086]
+--- ruff check ---
+src/app.py:3:8: F401 os imported but unused
+--- bandit ---
+>> Issue: [B602:subprocess_popen_with_shell_equals_true] subprocess call with shell=True seems safe, but may be changed in the future, consider rewriting without shell
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b602_subprocess_popen_with_shell_equals_true.html
+   Location: sample.py:2:0
+2	subprocess.call("echo hi", shell=True)
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Undefined   Confidence: High
+   Location: sample.py:1:0
+--- semgrep p/default + p/secrets ---
+src/app.py
+python.lang.security.audit.subprocess-shell
+Severity: ERROR
+12| code
+--- gitleaks ---
+src/app.py:9 RuleID: generic-api-key

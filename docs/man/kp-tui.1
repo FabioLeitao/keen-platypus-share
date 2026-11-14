@@ -1,0 +1,60 @@
+.\" kp-tui.1 — Keen Platypus public CLI (issue #199)
+.TH KP-TUI 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-tui \- Bubble Tea TUI for security-recon / code-review stages (phased LLM via kp-review-phased only)
+.SH SYNOPSIS
+.B kp-tui
+.SH DESCRIPTION
+Bubble Tea TUI for security-recon / code-review stages (phased LLM via kp-review-phased only). Stage 5 is opt-in.
+.P
+The TUI has no model client; it execs KP wrappers only. Phased LLM review always uses
+.BR kp-review-phased
+(never
+.BR kp-review ).
+.P
+Code-review mission entries: local path (\fBkp-code-review\fR), strong PR review
+(\fBkp-review-phased --pr\fR with \fB--provider ladder\fR), and pre-PR review
+(\fBkp-review-phased --base REF\fR). External tiers require an on-screen toggle
+(\fBCtrl+E\fR, default off); never enabled by environment alone.
+.P
+During phased runs the panel shows a stage strip, condensed harness lines, and the log path
+from the first second (append-only under
+.IR $XDG_STATE_HOME /kp/tui-runs/ ,
+mode 0600).
+On completion the TUI reads
+.B kp-review-phased
+\fB--json-out\fR (never scrapes prose): badge, counters, selectable findings, detail/log
+panes, and opt-in PR posting via
+.BR kp-code-review-pr-comment
+(\fBc\fR preview, \fBP\fR confirm; \fBS\fR summary).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+.B KP_REVIEW_LADDER_PROFILES
+Optional ladder profile list shown on phased review forms (see
+.BR kp (7)).
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-tui
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

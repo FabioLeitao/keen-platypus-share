@@ -1,0 +1,304 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "file:go/kp-recon/kp-recon",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-recon",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-layer-c/kp-layer-c",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-layer-c",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-redact/kp-redact",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-redact",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-issue-prep/kp-issue-prep",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-issue-prep",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-diff-prep/kp-diff-prep",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-diff-prep",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-base-receipt/kp-base-receipt",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-base-receipt",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-acp/kp-acp",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-acp",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-cred-check/kp-cred-check",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-cred-check",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-receipt-validate/kp-receipt-validate",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-receipt-validate",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-release-verify/kp-release-verify",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-release-verify",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-inventory/kp-inventory",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-inventory",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-baseline/kp-baseline",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-baseline",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kpconfigguard/kp-config-guard",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-config-guard",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-code-security/kp-code-security",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-code-security",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-publish/kp-publish",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-publish",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-vuln-scan/kp-vuln-scan",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-vuln-scan",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-template-scan/kp-template-scan",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-template-scan",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-cve-lookup/kp-cve-lookup",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-cve-lookup",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-stage4/kp-stage4",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-stage4",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:go/kp-license-check/kp-license-check",
+      "description": "Go native binary (build-native-bins.sh).",
+      "name": "kp-license-check",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:rust/kp-notify-webhook",
+      "description": "Rust native binary (build-native-bins.sh).",
+      "name": "kp-notify-webhook",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:rust/kp-notify-signal",
+      "description": "Rust native binary (build-native-bins.sh).",
+      "name": "kp-notify-signal",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:rust/kp-otel",
+      "description": "Rust native binary (build-native-bins.sh).",
+      "name": "kp-otel",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-harness-setup/kp_harness_setup",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_harness_setup",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-health/kp_health",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_health",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-doctor/kp_doctor",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_doctor",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-status/kp_status",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_status",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/zero-review/zero_review",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "zero_review",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-layer-a/kp_layer_a",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_layer_a",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-stage45/kp_stage45",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_stage45",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-passive-recon/kp_passive_recon",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_passive_recon",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-deep-test/kp_deep_test",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_deep_test",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-sage-triage/kp_sage_triage",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_sage_triage",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-lynx-query/kp_lynx_query",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_lynx_query",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-review/kp_review",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_review",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-review-phased/kp_review_phased",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_review_phased",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-review-clj-tier0/kp_review_clj_tier0",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_review_clj_tier0",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-recon-export/kp_recon_export",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_recon_export",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-recon-export-audience/kp_recon_export_audience",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_recon_export_audience",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-code-review/kp_code_review",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_code_review",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-code-review-pr-comment/kp_code_review_pr_comment",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_code_review_pr_comment",
+      "type": "application"
+    },
+    {
+      "bom-ref": "file:fpc/kp-validate/kp_validate",
+      "description": "FPC native binary (build-native-bins.sh).",
+      "name": "kp_validate",
+      "type": "application"
+    },
+    {
+      "bom-ref": "pkg:pypi/keen-platypus",
+      "description": "Python/pipx dispatcher (pywrap). Not a container image.",
+      "name": "keen-platypus",
+      "type": "application"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/keen-platypus@0.0.1#runtime",
+      "description": "Distributable native executable set + pipx shim. No container image in this repository \u2014 image SBOM is not applicable.",
+      "licenses": [
+        {
+          "license": {
+            "name": "proprietary"
+          }
+        }
+      ],
+      "name": "keen-platypus-runtime",
+      "type": "application",
+      "version": "0.0.1"
+    },
+    "properties": [
+      {
+        "name": "kp:packaging",
+        "value": "polyglot-native-plus-pipx"
+      },
+      {
+        "name": "kp:image",
+        "value": "none"
+      },
+      {
+        "name": "kp:native-binaries-present",
+        "value": "checked-in"
+      }
+    ],
+    "timestamp": "2026-09-20T00:00:00Z",
+    "tools": [
+      {
+        "name": "kp-sbom-cdx",
+        "vendor": "DataBoar",
+        "version": "1"
+      }
+    ]
+  },
+  "serialNumber": "urn:uuid:b8d5f129-7c3e-4a22-9d4b-000000001961",
+  "specVersion": "1.5",
+  "version": 1
+}

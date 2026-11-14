@@ -1,0 +1,12 @@
+Starting Nmap 7.94 ( https://nmap.org ) at 2026-09-10 12:00 -0300
+Nmap scan report for lab.example (127.0.0.1)
+Host is up (0.00010s latency).
+Not shown: 997 closed tcp ports (reset)
+PORT     STATE    SERVICE    VERSION
+22/tcp   open     ssh        OpenSSH 9.6p1 Ubuntu 3ubuntu13 (Ubuntu Linux; protocol 2.0)
+80/tcp   open     http       nginx 1.31.4
+443/tcp  filtered https
+8080/tcp closed   http-proxy
+Service Info: OS: Linux; CPE: cpe:/o:linux:linux_kernel
+
+Nmap done: 1 IP address (1 host up) scanned in 4.20 seconds

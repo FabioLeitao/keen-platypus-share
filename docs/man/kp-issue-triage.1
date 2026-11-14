@@ -1,0 +1,62 @@
+.\" kp-issue-triage.1 — Keen Platypus public CLI (issue #199)
+.TH KP-ISSUE-TRIAGE 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-issue-triage \- GitHub issue triage through the harness: optional path scan, tier-0 CLJ, then a question matrix (the issue text is untrusted data) (#212)
+.SH SYNOPSIS
+.B kp-issue-triage --issue N --repo OWNER/REPO
+.SH DESCRIPTION
+GitHub issue triage through the harness: optional path scan, tier-0 CLJ, then a question matrix (the issue text is untrusted data) (#212).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-repo
+Option. Requires a value.
+.TP
+.B \-\-issue
+Option. Requires a value.
+.TP
+.B \-\-scan\-path
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-provider
+Option. Requires a value.
+.TP
+.B \-\-model
+Option. Requires a value.
+.TP
+.B \-\-pass\-id
+Option. Requires a value.
+.TP
+.B \-\-baseline\-report
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-allow\-external\-tier
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-diff\-only
+Boolean flag. No silent default that widens scope.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-issue-triage --issue N --repo OWNER/REPO
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

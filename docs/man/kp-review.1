@@ -1,0 +1,64 @@
+.\" kp-review.1 — Keen Platypus public CLI (issue #199)
+.TH KP-REVIEW 1 "September 2026" "Keen Platypus" "User Commands"
+.SH NAME
+kp-review \- Phased review, the same ladder as kp-review-phased
+.SH SYNOPSIS
+.B kp-review --pr N --repo OWNER/REPO | --base REF [--repo OWNER/REPO]
+.SH DESCRIPTION
+Phased review, the same ladder as kp-review-phased. A bare path is refused. There is no single-prompt mode (keen-platypus#390).
+.P
+Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
+Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
+.SH OPTIONS
+.TP
+.BR \-h ,\  \-\-help
+Print usage on stderr and exit.
+.TP
+.B \-\-repo
+Option. Requires a value.
+.TP
+.B \-\-pr
+Option. Requires a value.
+.TP
+.B \-\-base
+Option. Requires a value.
+.TP
+.B \-\-provider
+Option. Requires a value.
+.TP
+.B \-\-allow\-external\-tier
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-diff\-only
+Boolean flag. No silent default that widens scope.
+.TP
+.B \-\-json\-out
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.SH ENVIRONMENT
+.B KP_NATIVE_BIN
+Override the native binary the Python shim execs.
+.P
+.B KP_REVIEW_ROOT
+Checkout of the repository under review (same grounding rules as
+.BR kp-review-phased ).
+Stage 1 and the harness working directory use this tree; KP binaries and skills stay on the install root.
+.P
+A bare path is a usage error. Review is the phased ladder only (keen-platypus#390).
+.P
+Shared layout, review checkout, and tool variables: see
+.BR kp (7).
+.SH EXIT STATUS
+0 on success. Exit 2 when a bare path is given or the arguments are not a phased review.
+Non-zero on usage errors, missing binaries, or tool failure.
+Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
+.SH SECURITY
+Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
+.SH EXAMPLES
+.nf
+kp-review --pr N --repo OWNER/REPO | --base REF [--repo OWNER/REPO]
+.fi
+.SH SEE ALSO
+.BR kp (1),
+.BR kp (7),
+.BR kp-license (5),
+docs/USAGE.md, docs/man/README.md

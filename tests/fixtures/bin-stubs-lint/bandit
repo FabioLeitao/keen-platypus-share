@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Hermetic bandit stub — lint-only repo-wide scan always passes in bats.
+set -euo pipefail
+exit 0

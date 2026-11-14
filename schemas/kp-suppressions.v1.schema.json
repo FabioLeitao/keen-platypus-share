@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-suppressions.v1.schema.json",
+  "title": "KP code-security suppressions v1",
+  "description": "Time-bounded suppressions for code-security findings (.kp/code-security/suppressions.json in the target repo).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "suppressions"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?$",
+      "description": "MAJOR or MAJOR.MINOR; \"1\" means 1.0."
+    },
+    "suppressions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/suppression_entry"
+      }
+    }
+  },
+  "$defs": {
+    "fingerprint_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "suppression_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "reason", "owner", "expires_at"],
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint_sha256"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expires_at": {
+          "type": "string",
+          "description": "RFC3339 UTC with Z suffix; no default expiry."
+        }
+      }
+    }
+  }
+}

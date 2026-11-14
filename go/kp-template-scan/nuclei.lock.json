@@ -1,0 +1,12 @@
+{
+  "tool": "nuclei",
+  "version": "v3.11.1",
+  "comment": "Operator-reviewed sha256 of the nuclei binary per GOOS/GOARCH. Never download templates or the binary at scan time. Tests set KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1 for hermetic stubs. YAML catalog is additionally gated by the structural construct allowlist in template_format.go (http/dns/ssl/tcp only; no code/javascript/headless/exec). Binary pin and YAML allowlist are independent of live tshark zero-exfil (issue #183).",
+  "sha256": {
+    "linux/amd64": "c49588140f357cbdddd5436dec11201953a4c5390faeec90777f9ee2cfd70251",
+    "linux/arm64": "f27098e0be0cc370af52274611608ad61896d7f0a024e35b136327d39e725477",
+    "darwin/amd64": "210c3a197ff53659af7905e2363391664c41755d0569a0ab0566e9884b811ad1",
+    "darwin/arm64": "f427ae885dcd60be25cf27c34a416ef18a803b29e153d5568057d7b6012a454d",
+    "windows/amd64": "73d5e5b0dde9ea5d5fc15dcc34c756148ccae20dc431a21e611af11b8649b480"
+  }
+}

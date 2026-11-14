@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "t",
+  "repo": "DataBoar/example",
+  "pr": "1",
+  "base_ref": null,
+  "head_sha": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+  "status": "ok",
+  "counters": {
+    "files_reviewed": 1,
+    "claims": 2,
+    "confirmed": 1,
+    "refuted": 0,
+    "unverified": 1,
+    "skipped_by_cap": 0
+  },
+  "tiers_used": ["openrouter"],
+  "claims": [
+    {
+      "id": "claim-1",
+      "severity": "HIGH",
+      "file": "scan-target.sh",
+      "line": "1",
+      "in_diff": true,
+      "verdict": "confirmed",
+      "claim": "test finding",
+      "evidence": "because test",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "openrouter"
+    },
+    {
+      "id": "claim-2",
+      "severity": "LOW",
+      "file": "other.go",
+      "line": "9",
+      "in_diff": false,
+      "verdict": "confirmed",
+      "claim": "out of diff",
+      "evidence": "",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "openrouter"
+    }
+  ]
+}

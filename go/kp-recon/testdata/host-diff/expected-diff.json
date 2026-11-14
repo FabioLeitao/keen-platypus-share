@@ -1,0 +1,18 @@
+{
+  "host": "lab.example",
+  "added": [
+    {"proto": "tcp", "port": 443, "state": "open", "product": "nginx", "version": "1.25"}
+  ],
+  "removed": [
+    {"proto": "tcp", "port": 22, "state": "open", "product": "OpenSSH", "version": "8.9"}
+  ],
+  "changed": [
+    {
+      "proto": "tcp",
+      "port": 80,
+      "product": "nginx",
+      "version_before": "1.18",
+      "version_after": "1.25"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+id: kp-pinned-catalog-placeholder
+
+info:
+  name: Keen Platypus pinned catalog placeholder
+  author: keen-platypus
+  severity: info
+  tags: technology
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers:
+      - type: status
+        status:
+          - 200

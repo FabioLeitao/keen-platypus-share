@@ -1,0 +1,27 @@
+{
+  "surfaces": ["network", "auth", "crypto", "subprocess", "deserialization"],
+  "languages": [
+    {"id": "python", "path": "\\.py$"},
+    {"id": "python", "shebang": "^#!.*python"},
+    {"id": "docs", "path": "\\.(md|rst)$"},
+    {"id": "shell", "path": "\\.(sh|bash)$"},
+    {"id": "shell", "shebang": "^#!.*(sh|bash)"}
+  ],
+  "signals": [
+    {"surface": "network", "language": "python", "line": "(^|[^A-Za-z0-9_])(requests|urllib|httpx|aiohttp|socket)([^A-Za-z0-9_]|$)|https?://"},
+    {"surface": "auth", "language": "python", "line": "Authorization|Bearer|OAuth|oauth|password|passwd|api_key", "ci": true},
+    {"surface": "crypto", "language": "python", "line": "hashlib|hmac|cryptography|ssl\\.|Fernet"},
+    {"surface": "subprocess", "language": "python", "line": "subprocess|os\\.system|Popen"},
+    {"surface": "deserialization", "language": "python", "line": "pickle|yaml\\.load|marshal\\.loads"},
+    {"surface": "network", "language": "shell", "line": "(^|[^A-Za-z0-9_])(curl|wget|nc|ncat|ssh)([^A-Za-z0-9_]|$)|https?://"},
+    {"surface": "auth", "language": "shell", "line": "Authorization|Bearer|password|passwd|oauth", "ci": true},
+    {"surface": "crypto", "language": "shell", "line": "openssl|gpg|sha256sum|md5sum"},
+    {"surface": "subprocess", "language": "shell", "line": "(^|[^A-Za-z0-9_])(eval|exec)([^A-Za-z0-9_]|$)|sh -c|bash -c"},
+    {"surface": "deserialization", "language": "shell", "line": "(^|[^A-Za-z0-9_])(jq|yq)([^A-Za-z0-9_]|$)", "note": "discutivel: jq/yq leem JSON e nao desserializam um objeto. Proposta; o operador pode retirar a linha."},
+    {"surface": "network", "path": "(^|/)(socket|http_client)(/|_|\\.)"},
+    {"surface": "auth", "path": "(^|/)(auth|oauth|login)(/|_|\\.)"},
+    {"surface": "crypto", "path": "(^|/)(crypto|tls)(/|_|\\.)"},
+    {"surface": "subprocess", "path": "(^|/)subprocess(/|_|\\.)"},
+    {"surface": "deserialization", "path": "(^|/)(pickle|deserial)(/|_|\\.)"}
+  ]
+}

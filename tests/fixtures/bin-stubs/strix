@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Hermetic strix stub — nunca executa pentest real (issue #140).
+set -euo pipefail
+
+fixture_dir="${KP_DEEP_TEST_FIXTURE_DIR:?KP_DEEP_TEST_FIXTURE_DIR obrigatório no stub strix}"
+run_name="kp-deep-test-${RANDOM}"
+run_dir="${HOME}/strix_runs/${run_name}"
+mkdir -p "$run_dir"
+printf '%s\n' "$@" > "${HOME}/strix-stub-argv.txt"
+cp "${fixture_dir}/run.json" "${run_dir}/run.json"
+if [[ -f "${fixture_dir}/findings.sarif" ]]; then
+  cp "${fixture_dir}/findings.sarif" "${run_dir}/findings.sarif"
+fi
+exit 0

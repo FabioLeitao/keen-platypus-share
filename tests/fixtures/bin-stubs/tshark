@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Hermetic tshark stub — issue #77 TLS wire verify tests.
+set -euo pipefail
+
+LOG="${KP_TSHARK_STUB_LOG:-}"
+log() {
+  [[ -n "$LOG" ]] && printf '%s\n' "$*" >>"$LOG" || true
+}
+
+log "CMD: tshark $*"
+
+write_pcap="${KP_TSHARK_STUB_WRITE_PCAP:-}"
+read_mode=0
+fields_mode=0
+pcap_out=""
+pcap_in=""
+duration_sec=""
+yfilter=""
+
+args=("$@")
+i=0
+while (( i < ${#args[@]} )); do
+  arg="${args[$i]}"
+  case "$arg" in
+    -Y)
+      (( i++ )) || true
+      yfilter="${args[$i]:-}"
+      ;;
+    -w)
+      (( i++ )) || true
+      pcap_out="${args[$i]:-}"
+      ;;
+    -r)
+      (( i++ )) || true
+      pcap_in="${args[$i]:-}"
+      read_mode=1
+      ;;
+    -T)
+      (( i++ )) || true
+      [[ "${args[$i]:-}" == "fields" ]] && fields_mode=1
+      ;;
+    -a)
+      (( i++ )) || true
+      if [[ "${args[$i]:-}" =~ ^duration:([0-9]+)$ ]]; then
+        duration_sec="${BASH_REMATCH[1]}"
+      fi
+      ;;
+  esac
+  (( i++ )) || true
+done
+
+if (( read_mode && fields_mode )); then
+  joined="${args[*]}"
+  hello_count="${KP_TSHARK_STUB_HELLO_COUNT:-1}"
+  if [[ "$joined" == *frame.number* ]]; then
+    seq "$hello_count" 2>/dev/null || true
+  elif [[ "$joined" == *handshake.certificate* ]]; then
+    if [[ -n "${KP_TSHARK_STUB_CERT_DER_HEX_FILE:-}" && -r "${KP_TSHARK_STUB_CERT_DER_HEX_FILE}" ]]; then
+      # tshark's real FT_BYTES fields render colon-separated (30:82:02:b9...),
+      # not contiguous hex — simulate that here so the ":" strip in
+      # extract_pcap_cert_cn is actually exercised by the test suite.
+      sed -E 's/(..)/\1:/g; s/:$//' "${KP_TSHARK_STUB_CERT_DER_HEX_FILE}"
+    fi
+  elif [[ "$joined" == *dns.qry.name* ]]; then
+    if [[ -n "${KP_TSHARK_STUB_DNS_QRY:-}" ]]; then
+      printf '%s\n' "${KP_TSHARK_STUB_DNS_QRY}"
+    fi
+  elif [[ "$joined" == *x509* ]]; then
+    printf '%s\n' "${KP_TSHARK_STUB_CN:-localhost}"
+  elif [[ "${KP_TSHARK_STUB_CIPHER_FIELDS_EMPTY:-}" != "1" ]]; then
+    printf '%s\n' "${KP_TSHARK_STUB_CIPHER:-TLS_AES_256_GCM_SHA384}"
+  fi
+  exit 0
+fi
+
+if (( read_mode )) && [[ "${args[*]}" == *"-O"* ]]; then
+  {
+    if [[ -n "${KP_TSHARK_STUB_CLIENTHELLO_CIPHER:-}" && "$yfilter" != *"== 2"* ]]; then
+      printf 'TLSv1.3 Record Layer: Handshake Protocol: Client Hello\n'
+      printf '    Cipher Suite: %s\n' "${KP_TSHARK_STUB_CLIENTHELLO_CIPHER}"
+    fi
+    printf 'TLSv1.3 Record Layer: Handshake Protocol: Server Hello\n'
+    printf '    Cipher Suite: %s\n' "${KP_TSHARK_STUB_CIPHER:-TLS_AES_256_GCM_SHA384}"
+    [[ -n "${KP_TSHARK_STUB_SAN:-}" ]] && printf '    dNSName: %s\n' "${KP_TSHARK_STUB_SAN}"
+    printf '    Common Name: %s\n' "${KP_TSHARK_STUB_CN:-localhost}"
+    [[ -n "${KP_TSHARK_STUB_CHAIN_CA_CN:-}" ]] && printf '    Common Name: %s\n' "${KP_TSHARK_STUB_CHAIN_CA_CN}"
+  }
+  exit 0
+fi
+
+if [[ -n "$pcap_out" ]]; then
+  if [[ -n "$write_pcap" && -r "$write_pcap" ]]; then
+    cp "$write_pcap" "$pcap_out"
+  else
+    printf '\001' >"$pcap_out"
+  fi
+  if [[ -n "$duration_sec" ]]; then
+    sleep "$duration_sec"
+    exit 0
+  fi
+  trap 'exit 0' TERM INT
+  while true; do sleep 3600; done
+fi
+
+if (( read_mode )); then
+  exit 0
+fi
+
+exit 0

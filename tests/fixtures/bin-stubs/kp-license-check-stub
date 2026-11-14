@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Hermetic kp-license-check stub for kp_sage_triage.bats -- LicenseGrantValid's
+# pre-flight check (PLAN_SECURITY_ESCALATION_LENS). No real crypto: reads the
+# -token file's content, exits 0 only for the exact magic marker
+# "valid-test-license", else exits 1 (mirrors a real invalid/expired/missing
+# grant). Controllable per test by varying the fixture .lic file's content.
+set -euo pipefail
+TOKEN_PATH=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -token) TOKEN_PATH="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -n "$TOKEN_PATH" ] && [ -f "$TOKEN_PATH" ] || exit 1
+content="$(cat "$TOKEN_PATH")"
+[ "$content" = "valid-test-license" ] && exit 0
+exit 1

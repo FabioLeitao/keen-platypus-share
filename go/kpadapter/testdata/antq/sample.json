@@ -1,0 +1,8 @@
+[
+  {
+    "file": "deps.edn",
+    "name": "org.clojure/clojure",
+    "version": "1.11.1",
+    "latest-version": "1.12.0"
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Strix",
+          "version": "fixture"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "KP-DEEP-TEST-001",
+          "level": "error",
+          "message": {
+            "text": "Hermetic fixture finding for SARIF normalization."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://lab.example.com/login"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KP-DEEP-TEST-002",
+          "level": "warning",
+          "message": {
+            "text": "Second fixture without locations field omitted downstream."
+          }
+        }
+      ]
+    }
+  ]
+}
