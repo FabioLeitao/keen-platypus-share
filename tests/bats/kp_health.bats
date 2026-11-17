@@ -48,7 +48,7 @@ health_real_curl_path() {
 }
 
 health_skills_ok_env() {
-  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TMPDIR}/skills-all-matching.lock"
+  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/skills-all-matching.lock"
   export KP_HEALTH_ZERO_SKILLS_LOCK
   python3 - <<PY
 import hashlib, json, pathlib
@@ -84,7 +84,7 @@ stop_inference_server() {
   local port server_pid
   # Host ~/.local/share/zero/skills/skills.lock can be stale vs repo SKILL.md
   # (keen-platypus#101/#102). Isolate this liveness test from that substrato fail.
-  export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TMPDIR}/does-not-exist-http-$$.lock"
+  export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-http-$$.lock"
   port="$(pick_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1 &
   server_pid=$!
@@ -116,7 +116,7 @@ stop_inference_server() {
 }
 
 @test "kp-health does not print a skill line" {
-  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TMPDIR}/does-not-exist-$$.lock"
+  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-$$.lock"
   export KP_HEALTH_ZERO_SKILLS_LOCK
   kp_run "$KP_BIN/kp-health"
   [ "$status" -eq 0 ]
@@ -129,23 +129,23 @@ stop_inference_server() {
 @test "kp-health --json reports inference from a fixture without failing the toolchain" {
   local real_hash
   real_hash="sha256:$(sha256sum "${KP_ROOT}/skills/code-review/SKILL.md" | awk '{print $1}')"
-  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TMPDIR}/skills-matching-hash.lock"
+  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/skills-matching-hash.lock"
   export KP_HEALTH_ZERO_SKILLS_LOCK
   printf '{"code-review": {"source": "x", "hash": "%s"}}' "$real_hash" \
     >"$KP_HEALTH_ZERO_SKILLS_LOCK"
-  cat >"${BATS_TMPDIR}/inference-up.json" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/inference-up.json" <<'EOF'
 {"backend":"fixture","endpoint":"http://127.0.0.1:9","reachable":true,"model":"fixture-model","num_ctx_loaded":4096,"slots_total":null,"slots_busy":null,"queue_depth":null,"notes":"hermetic fixture"}
 EOF
-  export KP_INFERENCE_FIXTURE="${BATS_TMPDIR}/inference-up.json"
+  export KP_INFERENCE_FIXTURE="${BATS_TEST_TMPDIR}/inference-up.json"
   kp_run "$KP_BIN/kp-health" --json
   up_status="$status"
   [[ "$output" == *'"inference"'* ]]
   [[ "$output" == *'"model" : "fixture-model"'* ]]
   [[ "$output" == *'"num_ctx_loaded" : 4096'* ]]
-  cat >"${BATS_TMPDIR}/inference-down.json" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/inference-down.json" <<'EOF'
 {"backend":"fixture","endpoint":"http://127.0.0.1:9","reachable":false,"model":null,"num_ctx_loaded":null,"slots_total":null,"slots_busy":null,"queue_depth":null,"notes":"endpoint unreachable"}
 EOF
-  export KP_INFERENCE_FIXTURE="${BATS_TMPDIR}/inference-down.json"
+  export KP_INFERENCE_FIXTURE="${BATS_TEST_TMPDIR}/inference-down.json"
   kp_run "$KP_BIN/kp-health" --json
   [ "$status" -eq "$up_status" ]
   [[ "$output" == *'"reachable" : false'* ]]
@@ -159,7 +159,7 @@ EOF
   kp_run "$KP_BIN/kp-health" --json
   baseline_status="$status"
   unset KP_INFERENCE_FIXTURE
-  root="${BATS_TMPDIR}/inf-ollama-up"
+  root="${BATS_TEST_TMPDIR}/inf-ollama-up"
   mkdir -p "${root}/api"
   inference_register_temp_dir "$root"
   printf '%s' '{"models":[{"name":"qwen2.5-coder:7b","num_ctx":8192}]}' >"${root}/api/ps"
@@ -183,7 +183,7 @@ EOF
   kp_run "$KP_BIN/kp-health" --json
   baseline_status="$status"
   unset KP_INFERENCE_FIXTURE
-  root="${BATS_TMPDIR}/inf-ollama-empty"
+  root="${BATS_TEST_TMPDIR}/inf-ollama-empty"
   mkdir -p "${root}/api"
   inference_register_temp_dir "$root"
   printf '%s' '{"models":[]}' >"${root}/api/ps"
@@ -206,11 +206,11 @@ EOF
   kp_run "$KP_BIN/kp-health" --json
   baseline_status="$status"
   unset KP_INFERENCE_FIXTURE
-  root="${BATS_TMPDIR}/inf-openai-only"
+  root="${BATS_TEST_TMPDIR}/inf-openai-only"
   mkdir -p "${root}/v1"
   inference_register_temp_dir "$root"
   printf '%s' '{"data":[{"id":"ik-local","object":"model"}]}' >"${root}/v1/models"
-  fail_ollama="${BATS_TMPDIR}/fail-ollama"
+  fail_ollama="${BATS_TEST_TMPDIR}/fail-ollama"
   mkdir -p "$fail_ollama"
   inference_register_temp_dir "$fail_ollama"
   printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"${fail_ollama}/ollama"
@@ -243,7 +243,7 @@ EOF
   local text_out json_out
   health_skills_ok_env
   unset KP_INFERENCE_FIXTURE
-  fail_ollama="${BATS_TMPDIR}/fail-ollama-2"
+  fail_ollama="${BATS_TEST_TMPDIR}/fail-ollama-2"
   mkdir -p "$fail_ollama"
   inference_register_temp_dir "$fail_ollama"
   printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"${fail_ollama}/ollama"
@@ -266,7 +266,7 @@ EOF
 @test "kp-health inference does not HTTP-probe non-local base URLs" {
   health_skills_ok_env
   unset KP_INFERENCE_FIXTURE
-  KP_INFERENCE_HTTP_LOG="${BATS_TMPDIR}/inference-http.log"
+  KP_INFERENCE_HTTP_LOG="${BATS_TEST_TMPDIR}/inference-http.log"
   export KP_INFERENCE_HTTP_LOG
   : >"$KP_INFERENCE_HTTP_LOG"
   export KP_INFERENCE_BACKEND="openai-compat"
@@ -285,7 +285,7 @@ stamp227_sha() {
 }
 
 stamp227_init_repo() {
-  STAMP227_ROOT="${BATS_TMPDIR}/stamp227-$$"
+  STAMP227_ROOT="${BATS_TEST_TMPDIR}/stamp227"
   mkdir -p "$STAMP227_ROOT/go/kp-recon" "$STAMP227_ROOT/fpc/kp-health" "$STAMP227_ROOT/bin"
   printf 'module kp.stamp227\n' >"$STAMP227_ROOT/go/kp-recon/go.mod"
   printf '#!/bin/sh\nexit 0\n' >"$STAMP227_ROOT/go/kp-recon/kp-recon"
@@ -314,12 +314,12 @@ stamp227_run_substrate_health() {
   local oldpwd="$PWD"
   KP_ROOT="$STAMP227_ROOT"
   export KP_ROOT
-  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TMPDIR}/does-not-exist-stamp227-$$.lock"
+  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-stamp227-$$.lock"
   export KP_HEALTH_ZERO_SKILLS_LOCK
-  cat >"${BATS_TMPDIR}/stamp227-inference.json" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/stamp227-inference.json" <<'EOF'
 {"backend":"fixture","endpoint":"http://127.0.0.1:9","reachable":true,"model":"fixture-model","num_ctx_loaded":4096,"slots_total":null,"slots_busy":null,"queue_depth":null,"notes":"hermetic fixture"}
 EOF
-  KP_INFERENCE_FIXTURE="${BATS_TMPDIR}/stamp227-inference.json"
+  KP_INFERENCE_FIXTURE="${BATS_TEST_TMPDIR}/stamp227-inference.json"
   export KP_INFERENCE_FIXTURE
   cd "$STAMP227_ROOT" || return 1
   kp_run "$KP_BIN/kp-health"
@@ -411,10 +411,10 @@ EOF
 
 health_harness_providers_env() {
   health_skills_ok_env
-  cat >"${BATS_TMPDIR}/inference-up-harness.json" <<'EOF'
+  cat >"${BATS_TEST_TMPDIR}/inference-up-harness.json" <<'EOF'
 {"backend":"fixture","endpoint":"http://127.0.0.1:9","reachable":true,"model":"fixture-model","num_ctx_loaded":4096,"slots_total":null,"slots_busy":null,"queue_depth":null,"notes":"hermetic fixture"}
 EOF
-  KP_INFERENCE_FIXTURE="${BATS_TMPDIR}/inference-up-harness.json"
+  KP_INFERENCE_FIXTURE="${BATS_TEST_TMPDIR}/inference-up-harness.json"
   export KP_INFERENCE_FIXTURE
   unset KP_HARNESS_CMD
 }
@@ -502,7 +502,7 @@ EOF
   stamp_path="${KP_ROOT}/bin/.kp-build-stamp"
   stamp_backup=""
   if [[ -f "$stamp_path" ]]; then
-    stamp_backup="${BATS_TMPDIR}/kp-build-stamp-restore.json"
+    stamp_backup="${BATS_TEST_TMPDIR}/kp-build-stamp-restore.json"
     cp "$stamp_path" "$stamp_backup"
     python3 - <<PY
 import json, pathlib
@@ -585,10 +585,85 @@ if not found:
   health_harness_providers_env
   KP_ZERO_STUB_PROVIDERS=local-missing
   export KP_ZERO_STUB_PROVIDERS
-  export KP_OLLAMA_STUB_LOG="${BATS_TMPDIR}/ollama-show-${BATS_TEST_NUMBER}.log"
+  export KP_OLLAMA_STUB_LOG="${BATS_TEST_TMPDIR}/ollama-show-${BATS_TEST_NUMBER}.log"
   : >"$KP_OLLAMA_STUB_LOG"
   kp_run "$KP_BIN/kp-health"
   [ "$status" -ne 0 ]
   [[ "$output" == *"tag ausente no ollama list"* ]]
   ! grep -q '^show ' "$KP_OLLAMA_STUB_LOG"
+}
+
+# Tarefa 5.8 (#469): kp-health is harness-agnostic (KP_HARNESS_CMD, default zero).
+# What exists only in zero (the tool-list probe, installing the harness) is info elsewhere.
+
+health_opencode_stub() {
+  local stub="${BATS_TEST_TMPDIR}/oc-bin"
+  mkdir -p "$stub"
+  cat >"${stub}/opencode" <<STUB
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"${BATS_TEST_TMPDIR}/opencode-calls.log"
+case "\${1:-}" in
+  --version) echo "opencode v2.3.0"; exit 0 ;;
+esac
+printf '%s\n' USAGE '  opencode <subcommand> [flags] [<directory>]'
+exit 1
+STUB
+  chmod +x "${stub}/opencode"
+  PATH="${stub}:${PATH}"
+  export PATH
+}
+
+@test "D5.8-1 kp-health --json with KP_HARNESS_CMD=opencode does not fail for lack of zero (#469)" {
+  health_harness_providers_env
+  health_opencode_stub
+  export KP_HARNESS_CMD=opencode
+  kp_run_stdout "$KP_BIN/kp-health" --json
+  [ "$status" -eq 0 ]
+  echo "$output" | python3 -c '
+import json, sys
+def walk(o):
+    if isinstance(o, dict):
+        if "status" in o and "name" in o:
+            yield o
+        for v in o.values():
+            yield from walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from walk(v)
+checks = list(walk(json.load(sys.stdin)))
+bad = [c for c in checks if c.get("status") == "fail"]
+assert not bad, bad
+names = {c.get("name"): c.get("status") for c in checks}
+assert names.get("opencode") == "ok", names
+assert names.get("harness-tools") == "info", names
+'
+  run grep -c -- "--plan --list-tools" "${BATS_TEST_TMPDIR}/opencode-calls.log"
+  [ "$output" = "0" ]
+}
+
+@test "D5.8-2 kp-health with KP_HARNESS_CMD=zero keeps the tool-list probe (#469)" {
+  health_harness_providers_env
+  export KP_HARNESS_CMD=zero
+  export KP_ZERO_STUB_NO_SKILL_TOOL=1
+  export KP_ZERO_STUB_PROVIDERS=local
+  kp_run "$KP_BIN/kp-health"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"[fail] harness-tools"* ]]
+}
+
+@test "D5.8-3 kp-health fails clearly when KP_HARNESS_CMD is not on PATH (#469)" {
+  health_harness_providers_env
+  export KP_HARNESS_CMD=kp-harness-inexistente-58
+  kp_run "$KP_BIN/kp-health"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"[fail] kp-harness-inexistente-58 — não encontrado no PATH"* ]]
+}
+
+@test "D5.8-4 kp-health --install-missing never installs zero for another harness (#469)" {
+  health_harness_providers_env
+  export KP_HARNESS_CMD=kp-harness-inexistente-58
+  kp_run "$KP_BIN/kp-health" --install-missing --dry-run
+  [[ "$output" == *"kp-harness-inexistente-58"* ]]
+  [[ "$output" == *"--install-missing só instala o zero"* ]]
+  [[ "$output" != *"zero-install"* ]]
 }

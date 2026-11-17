@@ -12,15 +12,15 @@ setup_file() {
 }
 
 acp_env() {
-  export HOME="${BATS_TMPDIR}/kp-acp-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-acp-home"
   mkdir -p "$HOME"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-acp-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-acp.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_HARNESS_CMD="zero-phased"
   export KP_ACP_BIN="${BATS_FILE_TMPDIR}/kp-acp"
   export KP_HARNESS_ACP_CMD="${BATS_FILE_TMPDIR}/fakeagent"
-  export FAKE_ACP_LOG="${BATS_TMPDIR}/fake-acp-${BATS_TEST_NUMBER}.jsonl"
+  export FAKE_ACP_LOG="${BATS_TEST_TMPDIR}/fake-acp.jsonl"
   : >"$FAKE_ACP_LOG"
   unset KP_HARNESS_TRANSPORT KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     FAKE_ACP_CLAIMS FAKE_ACP_VERDICT FAKE_ACP_ANSWER FAKE_ACP_FAIL_PROVIDER FAKE_ACP_NO_USAGE KP_GH_STUB_DIFF_FAIL \
@@ -42,7 +42,7 @@ print(rows[n].get(key, "-") if n < len(rows) else "-")
 }
 
 matrix() { # matrix <json-rows-file-content>
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/acp-matrix-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/acp-matrix.json"
   printf '%s' "$1" >"$KP_REVIEW_MATRIX"
 }
 
@@ -282,7 +282,7 @@ matrix() { # matrix <json-rows-file-content>
 
 @test "acp: a helper that answers with another request's id is a broken protocol, never paired with the wrong prompt (bugbot)" {
   acp_env
-  local stub="${BATS_TMPDIR}/kp-acp-wrong-id-${BATS_TEST_NUMBER}"
+  local stub="${BATS_TEST_TMPDIR}/kp-acp-wrong-id"
   cat >"$stub" <<'EOS'
 #!/usr/bin/env bash
 while IFS= read -r line; do
@@ -299,7 +299,7 @@ EOS
 
 @test "acp: a helper line without a newline is bounded, not read until the timeout (bugbot)" {
   acp_env
-  local stub="${BATS_TMPDIR}/kp-acp-endless-${BATS_TEST_NUMBER}"
+  local stub="${BATS_TEST_TMPDIR}/kp-acp-endless"
   cat >"$stub" <<'EOS'
 #!/usr/bin/env bash
 head -c 18000000 /dev/zero | tr '\0' x

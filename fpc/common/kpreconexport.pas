@@ -212,7 +212,7 @@ begin
   OutDir := KpGetenv('ZERO_RECON_OUT_DIR');
   if OutDir = '' then
     OutDir := IncludeTrailingPathDelimiter(KpGetenv('HOME')) +
-      'Projects/dev/obsidian-vault/lab-op/infra/recon-reports';
+      'Projects/dev/recon-reports';
   ForceDirectories(OutDir);
   DateStr := FormatDateTime('yyyy-mm-dd', Date);
   OutMd := IncludeTrailingPathDelimiter(OutDir) + DateStr + '_' + SafeTargetSlug(Opt.Target) +

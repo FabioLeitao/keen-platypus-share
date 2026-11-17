@@ -5,7 +5,7 @@ unit testkpzreview;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, kpzreview, kpcommon;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp, kpzreview, kpcommon;
 
 type
   TTestZReview = class(TTestCase)
@@ -123,6 +123,8 @@ begin
     AssertTrue(Pos('keep:latest', ErrT) > 0);
   finally
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Cwd);
+    RemoveTestTree(StubDir);
   end;
 end;
 

@@ -33,28 +33,36 @@ Referência de comandos: [USAGE.md](USAGE.md) · [USAGE.pt_BR.md](USAGE.pt_BR.md
 | `KP_HARNESS_TRANSPORT` inválido                        | Deve ser exatamente `acp` ou `exec`; qualquer outro valor falha antes do harness rodar (ferramentas em fases e Camada A).                                         |
 | Perfil externo recusado                                | Adicione `--allow-external-tier` ou `KP_REVIEW_LADDER_ALLOW_EXTERNAL=1`; só API key não é consentimento.                                                          |
 | Sage configurado mas mudo/embutido                     | Arquivo ausente, timeout ou Sage exit ≠ 0 → fallback **embutido** (esperado). Ferret/Lynx não estão ligados.                                                      |
-| Bats `git clone` exit 128 / `No space left on device` no `check-all --fast` | tmpfs de `/tmp` cheio (clones bats + sobras). `scripts/run-kp-tests.sh` define `BATS_TMPDIR` em `$HOME/.cache/bats-tmp`; libere `/tmp` se precisar (`df -h /tmp`, remova `kp-*` antigos). Veja seção abaixo. |
+| Bats `git clone` exit 128 / `No space left on device` no `check-all --fast` | tmpfs de `/tmp` cheio (clones bats + sobras). `scripts/run-kp-tests.sh` roda a suíte com `TMPDIR` num diretório só dela em `$HOME/.cache/bats-tmp` (ou no `BATS_TMPDIR` de quem chama) e o remove; libere `/tmp` se precisar (`df -h /tmp`, remova `kp-*` antigos). Veja seção abaixo. |
 
 ---
 
 ## Bats herméticos e `/tmp` (tmpfs)
 
 Vários `.bats` (`kp_lint_only.bats`, `kp_clone_test_repo` no helper) fazem `git clone` do checkout
-inteiro em `${BATS_TMPDIR}`. O padrão do Bats é `/tmp`; em muitos Linux isso é **tmpfs** (ex.: 16 GiB
+inteiro em `${BATS_TEST_TMPDIR}`. O Bats deriva seus temporários de `${TMPDIR:-/tmp}`; em muitos Linux `/tmp` é **tmpfs** (ex.: 16 GiB
 = metade da RAM). Um `./scripts/check-all.sh --fast` completo pode encher o tmpfs; o próximo clone
 falha com **git exit 128** e `No space left on device`. O nome do teste pode citar **gofmt**/lint
 mesmo quando a causa real é **disco**, não formatação.
 
-**Padrão (runner do repo):** `scripts/run-kp-tests.sh` exporta
-`BATS_TMPDIR="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"` e cria o diretório. Pre-push e `check-all`
-usam esse script — em geral não precisa exportar nada.
+**Padrão (runner do repo, keen-platypus#463):** o bats 1.11 ignora o `BATS_TMPDIR` do ambiente e
+o define como `${TMPDIR:-/tmp}`; por isso o antigo `export BATS_TMPDIR=…` do
+`scripts/run-kp-tests.sh` nunca valeu, e a suíte sempre escreveu no `/tmp`. Agora o script roda o
+bats com `TMPDIR`, `TMP` e `TEMP` apontando para um diretório novo da execução, criado em
+`$HOME/.cache/bats-tmp` (disco), ou no `BATS_TMPDIR` de quem chama (o `scripts/ci-parity.sh` define).
+Os binários testados veem o mesmo `TMPDIR`: essa é a mudança no ambiente deles, e é o objetivo —
+o que um teste ou um binário deixar ali, com **qualquer nome**, faz a execução falhar com a lista
+(`kp_run_tmp_hygiene`, `scripts/lib/kp-tmp-hygiene.sh`), e o diretório é sempre removido. O único
+nome tolerado é `kp-health-state` (caminho fixo que o `test_helper.bash` recria em todo teste),
+declarado só nessa lib. Teste que precisa de espaço temporário usa `BATS_TEST_TMPDIR` (ou
+`BATS_FILE_TMPDIR` no `setup_file`), que o bats remove sozinho. Pre-push e `check-all` usam esse
+script — em geral não precisa exportar nada.
 
 **Manual / um arquivo só:**
 
 ```bash
-export BATS_TMPDIR="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"
-mkdir -p "$BATS_TMPDIR"
-bats tests/bats/kp_lint_only.bats
+mkdir -p "$HOME/.cache/bats-tmp"
+TMPDIR="$HOME/.cache/bats-tmp" bats tests/bats/kp_lint_only.bats
 ```
 
 **Se `/tmp` ainda estiver cheio:** `df -h /tmp` e remova árvores suas e obsoletas (ex.:

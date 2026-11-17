@@ -244,7 +244,7 @@ begin
     OutDir := KpGetenv('ZERO_RECON_OUT_DIR');
   if OutDir = '' then
     OutDir := IncludeTrailingPathDelimiter(KpGetenv('HOME')) +
-      'Projects/dev/obsidian-vault/lab-op/infra/recon-reports';
+      'Projects/dev/recon-reports';
   if Opt.SrcFile <> '' then
   begin
     if not FileExists(Opt.SrcFile) then

@@ -5,7 +5,7 @@ unit testkplayera;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestLayerA = class(TTestCase)
@@ -70,6 +70,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -98,6 +99,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -123,6 +125,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -150,6 +153,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -211,6 +215,7 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
     KpSetEnv('KP_LAYER_A_HARNESS_EXTRA_ARGS', OldExtra);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -277,6 +282,7 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
     KpSetEnv('KP_LAYER_A_HARNESS_EXTRA_ARGS', OldExtra);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -328,6 +334,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(StubDir);
   end;
 end;
 

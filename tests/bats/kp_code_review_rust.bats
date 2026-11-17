@@ -8,8 +8,8 @@ reset_stub_logs() {
 }
 
 @test "regression #187: crate .rs never invokes cargo clippy (build.rs RCE)" {
-  export KP_CARGO_STUB_LOG="${BATS_TMPDIR}/cargo-stub.log"
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-stub.log"
+  export KP_CARGO_STUB_LOG="${BATS_TEST_TMPDIR}/cargo-stub.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-stub.log"
   reset_stub_logs
 
   local rs_file="${KP_FIXTURE_ROOT}/rust-mini-crate/src/lib.rs"
@@ -27,11 +27,11 @@ reset_stub_logs() {
 }
 
 @test "regression #88b: orphan .rs still scans with semgrep, no cargo" {
-  export KP_CARGO_STUB_LOG="${BATS_TMPDIR}/cargo-stub-orphan.log"
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-stub-orphan.log"
+  export KP_CARGO_STUB_LOG="${BATS_TEST_TMPDIR}/cargo-stub-orphan.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-stub-orphan.log"
   reset_stub_logs
 
-  local orphan="${BATS_TMPDIR}/orphan.rs"
+  local orphan="${BATS_TEST_TMPDIR}/orphan.rs"
   printf 'fn main() {}\n' >"$orphan"
 
   kp_run "$KP_BIN/kp-code-review" "$orphan"
@@ -45,8 +45,8 @@ reset_stub_logs() {
 }
 
 @test "regression #88c: semgrep uses p/rust ruleset for .rs targets" {
-  export KP_CARGO_STUB_LOG="${BATS_TMPDIR}/cargo-stub-semgrep.log"
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-stub-semgrep.log"
+  export KP_CARGO_STUB_LOG="${BATS_TEST_TMPDIR}/cargo-stub-semgrep.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-stub-semgrep.log"
   reset_stub_logs
 
   kp_run "$KP_BIN/kp-code-review" "${KP_FIXTURE_ROOT}/rust-mini-crate/src/lib.rs"

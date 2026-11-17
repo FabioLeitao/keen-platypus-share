@@ -5,7 +5,7 @@ unit testkphealth;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, kphealth, kpcommon, kprecords, kpinference,
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp, kphealth, kpcommon, kprecords, kpinference,
   kpreviewphased;
 
 type
@@ -171,6 +171,9 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -196,6 +199,9 @@ begin
     SL.Free;
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -221,6 +227,9 @@ begin
     SL.Free;
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -247,6 +256,9 @@ begin
     SL.Free;
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -332,6 +344,9 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -352,6 +367,9 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -374,6 +392,9 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 
@@ -524,6 +545,7 @@ begin
   finally
     SL.Free;
     DeleteFile(BinPath);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -557,6 +579,9 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
   end;
 end;
 

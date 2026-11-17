@@ -4,7 +4,7 @@ load test_helper
 
 setup_tshark_stubs() {
   unset KP_VULN_SCAN_TSHARK
-  export KP_TSHARK_STUB_LOG="${BATS_TMPDIR}/kp-tshark-stub.log"
+  export KP_TSHARK_STUB_LOG="${BATS_TEST_TMPDIR}/kp-tshark-stub.log"
   : >"$KP_TSHARK_STUB_LOG"
   export KP_VULN_SCAN_TLS_TIMEOUT=5
   export KP_VULN_SCAN_NIKTO_TIMEOUT=1
@@ -189,7 +189,7 @@ tshark_capture_usable() {
   fi
 
   local cert_dir port nmap_out srv_pid real_path
-  cert_dir="${BATS_TMPDIR}/kp-tls-e2e-$$"
+  cert_dir="${BATS_TEST_TMPDIR}/kp-tls-e2e"
   mkdir -p "$cert_dir"
   openssl req -x509 -newkey rsa:2048 -keyout "$cert_dir/key.pem" -out "$cert_dir/cert.pem" \
     -days 1 -nodes -subj "/CN=kp-e2e-local" 2>/dev/null
@@ -208,7 +208,7 @@ PY
   srv_pid=$!
   sleep 0.8
 
-  nmap_out="${BATS_TMPDIR}/nmap-tls-e2e-$$.txt"
+  nmap_out="${BATS_TEST_TMPDIR}/nmap-tls-e2e.txt"
   cat >"$nmap_out" <<EOF
 Nmap scan report for localhost (127.0.0.1)
 PORT     STATE SERVICE

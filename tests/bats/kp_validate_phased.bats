@@ -14,19 +14,19 @@ setup_file() {
 }
 
 ports_env() {
-  export HOME="${BATS_TMPDIR}/kp-vp-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-vp-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
   export KP_HARNESS_CMD="zero-phased"
   export KP_ACP_BIN="${BATS_FILE_TMPDIR}/kp-acp"
   export KP_HARNESS_ACP_CMD="${BATS_FILE_TMPDIR}/fakeagent"
-  export FAKE_ACP_LOG="${BATS_TMPDIR}/fake-vp-${BATS_TEST_NUMBER}.jsonl"
+  export FAKE_ACP_LOG="${BATS_TEST_TMPDIR}/fake-vp-${BATS_TEST_NUMBER}.jsonl"
   : >"$FAKE_ACP_LOG"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-vp-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-vp-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_HARNESS_TRANSPORT KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     FAKE_ACP_ASSESS KP_ZERO_STUB_ASSESS KP_REDACT_BIN KP_RECON_BIN ZERO_PROVIDER OPENROUTER_API_KEY \
     KP_VALIDATE_PHASED_MAX_FINDINGS
-  STUBDIR="${BATS_TMPDIR}/kp-vp-stubs-${BATS_TEST_NUMBER}"
+  STUBDIR="${BATS_TEST_TMPDIR}/kp-vp-stubs-${BATS_TEST_NUMBER}"
   mkdir -p "$STUBDIR"
 }
 
@@ -120,7 +120,7 @@ print(rows[n].get(key, "-") if n < len(rows) else "-")
 
 @test "kp-validate-phased: a row gated by the finding text runs only on matching ports" {
   ports_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/ports-matrix-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/ports-matrix-${BATS_TEST_NUMBER}.json"
   printf '%s' '{"stages":[
     {"id":"assess","scope":"per_finding","skill":"security-recon","answer":"report","session":"new","prompt":"Stage ASSESS {finding}"},
     {"id":"ssh-deep","scope":"per_finding","skill":"security-recon","answer":"report","session":"continue","when":{"claim_text_contains":["ssh"]},"prompt":"Stage ASSESS deeper on {finding}. Earlier:\n{prior_answers}"}]}' >"$KP_REVIEW_MATRIX"

@@ -14,18 +14,18 @@ setup_file() {
 }
 
 issue_env() {
-  export HOME="${BATS_TMPDIR}/kp-issue-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-issue-home"
   mkdir -p "$HOME"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-issue-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-issue.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_ISSUE_BODY='check `README.md` please'
   export KP_HARNESS_CMD="zero-phased"
   export KP_ACP_BIN="${BATS_FILE_TMPDIR}/kp-acp"
   export KP_ISSUE_PREP_BIN="${BATS_FILE_TMPDIR}/kp-issue-prep"
   export KP_HARNESS_ACP_CMD="${BATS_FILE_TMPDIR}/fakeagent"
-  export FAKE_ACP_LOG="${BATS_TMPDIR}/fake-issue-${BATS_TEST_NUMBER}.jsonl"
+  export FAKE_ACP_LOG="${BATS_TEST_TMPDIR}/fake-issue.jsonl"
   : >"$FAKE_ACP_LOG"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-issue-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-issue.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_HARNESS_TRANSPORT KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     FAKE_ACP_TRIAGE KP_ZERO_STUB_TRIAGE KP_REVIEW_CLJ_STUB_VERDICT KP_REVIEW_CLJ_REQUIRED KP_REVIEW_ROOT \
@@ -46,14 +46,14 @@ print(rows[n].get(key, "-") if n < len(rows) else "-")
 }
 
 tier0_monitor() {
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/kp-issue-xdg-${BATS_TEST_NUMBER}"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/kp-issue-xdg"
   mkdir -p "${XDG_CONFIG_HOME}/databoar"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid-issue-${BATS_TEST_NUMBER}.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid-issue.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519-issue-${BATS_TEST_NUMBER}.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519-issue.pub"
   : >"$KP_LICENSE_ED25519_PUB"
-  export KP_SAGE_REMORA_DIR="${BATS_TMPDIR}/fake-remora-issue-${BATS_TEST_NUMBER}"
+  export KP_SAGE_REMORA_DIR="${BATS_TEST_TMPDIR}/fake-remora-issue"
   mkdir -p "$KP_SAGE_REMORA_DIR"
   export KP_REVIEW_CLJ_STUB_VERDICT=monitor
 }
@@ -61,7 +61,7 @@ tier0_monitor() {
 # a throwaway checkout whose origin is DataBoar/keen-platypus, with the given files
 checkout() {
   local d f
-  d="$(mktemp -d "${BATS_TMPDIR}/kp-issue-co-XXXXXX")"
+  d="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-issue-co-XXXXXX")"
   for f in "$@"; do
     mkdir -p "$d/$(dirname "$f")"
     printf 'x\n' >"$d/$f"
@@ -217,7 +217,7 @@ checkout() {
 
 @test "kp-issue-triage: a row gated by a path the issue does not cite is skipped" {
   issue_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/issue-matrix-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/issue-matrix.json"
   printf '%s' '{"stages":[
     {"id":"triage","scope":"per_item","skill":"issue-triage","answer":"report","session":"new","prompt":"Stage TRIAGE {issue}"},
     {"id":"crypto","scope":"per_item","skill":"security-audit","answer":"report","session":"continue","when":{"path_contains":["crypto"]},"prompt":"Stage TRIAGE crypto {issue}"}]}' >"$KP_REVIEW_MATRIX"
@@ -229,7 +229,7 @@ checkout() {
 
 @test "kp-issue-triage: a later row continues the session and sees the earlier answer" {
   issue_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/issue-matrix2-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/issue-matrix2.json"
   printf '%s' '{"stages":[
     {"id":"triage","scope":"per_item","skill":"issue-triage","answer":"report","session":"new","prompt":"Stage TRIAGE {issue}"},
     {"id":"challenge","scope":"per_item","skill":"code-review","answer":"report","session":"continue","prompt":"Stage TRIAGE challenge. Earlier answers:\n{prior_answers}"}]}' >"$KP_REVIEW_MATRIX"

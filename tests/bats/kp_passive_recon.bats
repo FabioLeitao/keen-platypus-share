@@ -6,7 +6,7 @@ setup() {
   export KP_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
   export KP_BIN="${KP_ROOT}/bin"
   export KP_FIXTURE_ROOT="${KP_ROOT}/tests/fixtures"
-  export KP_STUB_PATH="${BATS_TMPDIR}/kp-passive-stub"
+  export KP_STUB_PATH="${BATS_TEST_TMPDIR}/kp-passive-stub"
   mkdir -p "$KP_STUB_PATH"
   export PATH="${KP_STUB_PATH}:${KP_BIN}:${PATH}"
 }
@@ -31,7 +31,7 @@ setup() {
 }
 
 @test "kp-passive-recon uses tshark -T fields argv and succeeds on stub packets" {
-  log="${BATS_TMPDIR}/tshark-argv.log"
+  log="${BATS_TEST_TMPDIR}/tshark-argv.log"
   cat >"${KP_STUB_PATH}/tshark" <<EOF
 #!/bin/sh
 printf '%s\n' "\$@" >"$log"

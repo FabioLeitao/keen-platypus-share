@@ -10,6 +10,11 @@ uses
 const
   ExitDoctorFail = 1;
   ExitDoctorUsage = 2;
+  { Minimum zero release with response-header timeout (Twigpine/zero#1106) and ACP
+    token usage (Twigpine/zero#1137): both merged before tag v0.10.0. }
+  ZeroMinVersionMajor = 0;
+  ZeroMinVersionMinor = 10;
+  ZeroMinVersionPatch = 0;
 
 type
   TDoctorOptions = record
@@ -24,12 +29,19 @@ function RunDoctor(const RepoRoot: string; const Opt: TDoctorOptions;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
 function RunStatus(const RepoRoot: string; const Opt: TDoctorOptions;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
+{ X.Y.Z from the token after the harness name in the first --version line
+  ("zero 0.13.0+up.9..."). A leading "v" is accepted. }
+function ParseHarnessSemver(const VersionLine: string; out Major, Minor, Patch: Integer): Boolean;
+{ Version rule of the known-harness table. Status is ok, fail or info (unknown harness). }
+procedure JudgeHarnessVersion(const HarnessName, VersionLine: string; out Status, Detail: string);
+{ True when HelpText is the help of "<HarnessName> <Sub>", not the root help. }
+function HelpConfirmsSubcommand(const HarnessName, Sub, HelpText: string): Boolean;
 
 implementation
 
 uses
   {$IFDEF UNIX}BaseUnix, {$ENDIF}
-  fpjson, jsonparser, kpcommon, kphealth, kpinstall;
+  StrUtils, fpjson, jsonparser, kpcommon, kpharnessinvoke, kphealth, kpinstall;
 
 function ReadAll(const Path: string): string;
 var
@@ -285,8 +297,256 @@ begin
   end;
 end;
 
-procedure ProbeHarnessSuffix(var Sub: TKpCheckList); forward;
-procedure ProbeHarnessTools(var Sub: TKpCheckList); forward;
+type
+  { Known harnesses and their version rule. Only rules with a verified source go here:
+    the minimum of any other harness (opencode, ...) is not known, so it stays out. }
+  TKnownHarness = record
+    Name: string;
+    MinMajor, MinMinor, MinPatch: Integer;
+    { Legacy build suffix markers accepted below the minimum (patched 0.9.x builds). }
+    LegacyMarkers: string;
+    { Has the model-free tool-list probe (<sub> --plan --list-tools). }
+    ListTools: Boolean;
+  end;
+
+const
+  KnownHarnesses: array[0..0] of TKnownHarness = (
+    (Name: 'zero'; MinMajor: ZeroMinVersionMajor; MinMinor: ZeroMinVersionMinor;
+     MinPatch: ZeroMinVersionPatch; LegacyMarkers: 'hdrtimeout,acpusage'; ListTools: True)
+  );
+  HarnessAcpSubcommand = 'acp';
+  UnknownHarnessNote = 'capacidades (usage por chamada, timeout de header) não verificáveis ' +
+    'por versão; confirme pelo relatório: tokens=n/d indica falta de usage';
+
+{ Binary name of KP_HARNESS_CMD, which may be a path; ".exe" dropped. }
+function HarnessBaseName(const Cmd: string): string;
+begin
+  Result := ExtractFileName(Cmd);
+  if LowerCase(ExtractFileExt(Result)) = '.exe' then
+    Result := ChangeFileExt(Result, '');
+end;
+
+function FindKnownHarness(const Cmd: string; out H: TKnownHarness): Boolean;
+var
+  i: Integer;
+  N: string;
+begin
+  N := HarnessBaseName(Cmd);
+  for i := 0 to High(KnownHarnesses) do
+    if KnownHarnesses[i].Name = N then
+    begin
+      H := KnownHarnesses[i];
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+function ParseHarnessSemver(const VersionLine: string; out Major, Minor, Patch: Integer): Boolean;
+var
+  Tok: string;
+  P, i, Part: Integer;
+  Nums: array[0..2] of Integer;
+begin
+  Major := 0;
+  Minor := 0;
+  Patch := 0;
+  Result := False;
+  Tok := Trim(VersionLine);
+  P := Pos(' ', Tok);
+  if P = 0 then
+    Exit;
+  Tok := TrimLeft(Copy(Tok, P + 1, MaxInt));
+  if (Tok <> '') and (Tok[1] in ['v', 'V']) then
+    Delete(Tok, 1, 1);
+  i := 1;
+  for Part := 0 to 2 do
+  begin
+    if (i > Length(Tok)) or not (Tok[i] in ['0'..'9']) then
+      Exit;
+    Nums[Part] := 0;
+    while (i <= Length(Tok)) and (Tok[i] in ['0'..'9']) do
+    begin
+      if Nums[Part] > 99999 then
+        Exit;
+      Nums[Part] := Nums[Part] * 10 + Ord(Tok[i]) - Ord('0');
+      Inc(i);
+    end;
+    if Part < 2 then
+    begin
+      if (i > Length(Tok)) or (Tok[i] <> '.') then
+        Exit;
+      Inc(i);
+    end;
+  end;
+  { X.Y.Z ends the token or is followed by build/pre-release metadata. }
+  if (i <= Length(Tok)) and not (Tok[i] in ['+', '-', ' ']) then
+    Exit;
+  Major := Nums[0];
+  Minor := Nums[1];
+  Patch := Nums[2];
+  Result := True;
+end;
+
+function HasAllMarkers(const Line, CsvMarkers: string): Boolean;
+var
+  SL: TStringList;
+  i: Integer;
+begin
+  Result := CsvMarkers <> '';
+  SL := TStringList.Create;
+  try
+    SL.CommaText := CsvMarkers;
+    for i := 0 to SL.Count - 1 do
+      if Pos(SL[i], Line) = 0 then
+        Exit(False);
+  finally
+    SL.Free;
+  end;
+end;
+
+procedure JudgeHarnessVersion(const HarnessName, VersionLine: string; out Status, Detail: string);
+var
+  H: TKnownHarness;
+  Ma, Mi, Pa: Integer;
+  Line, MinS, Legacy: string;
+  Parsed: Boolean;
+begin
+  Line := Trim(VersionLine);
+  if not FindKnownHarness(HarnessName, H) then
+  begin
+    Status := 'info';
+    Detail := Line + ': ' + UnknownHarnessNote;
+    Exit;
+  end;
+  Parsed := ParseHarnessSemver(Line, Ma, Mi, Pa);
+  if Parsed and ((Ma > H.MinMajor) or ((Ma = H.MinMajor) and ((Mi > H.MinMinor) or
+    ((Mi = H.MinMinor) and (Pa >= H.MinPatch))))) then
+  begin
+    Status := 'ok';
+    Detail := Line;
+    Exit;
+  end;
+  if HasAllMarkers(Line, H.LegacyMarkers) then
+  begin
+    Status := 'ok';
+    Detail := Line;
+    Exit;
+  end;
+  MinS := Format('%d.%d.%d', [H.MinMajor, H.MinMinor, H.MinPatch]);
+  Legacy := StringReplace(H.LegacyMarkers, ',', '/', [rfReplaceAll]);
+  Status := 'fail';
+  if Parsed then
+    Detail := Format('%s %d.%d.%d < %s: sem header timeout nem usage ACP', [H.Name, Ma, Mi, Pa, MinS])
+  else
+    Detail := Format('%s com versão não parseável (esperado X.Y.Z >= %s): sem header timeout nem usage ACP',
+      [H.Name, MinS]);
+  Detail := Detail + ' (sufixo legado ' + Legacy + ' ausente; linha: ' + Line + ')';
+end;
+
+function HelpConfirmsSubcommand(const HarnessName, Sub, HelpText: string): Boolean;
+var
+  Needle: string;
+  P: Integer;
+begin
+  Needle := HarnessBaseName(HarnessName) + ' ' + Sub;
+  P := Pos(Needle, HelpText);
+  { The match must end at a word boundary: "zero exec" must not match "zero execute". }
+  while P > 0 do
+  begin
+    if (P + Length(Needle) > Length(HelpText)) or
+      not (HelpText[P + Length(Needle)] in ['a'..'z', 'A'..'Z', '0'..'9', '-', '_']) then
+      Exit(True);
+    P := PosEx(Needle, HelpText, P + 1);
+  end;
+  Result := False;
+end;
+
+{ Runs "<Exe> <Sub> --help" and records ok only when the help is the subcommand's own.
+  Exit 0 with the root help (opencode answers any unknown subcommand that way) is info:
+  the subcommand cannot be confirmed without running it. }
+procedure ProbeSubcommandHelp(const Exe, Name, SubCmd, CheckName: string; var Sub: TKpCheckList);
+var
+  Combined: string;
+  Code: Integer;
+begin
+  if not RunCapture(Exe, [SubCmd, '--help'], 8000, Combined, Code) or (Code <> 0) then
+    AppendCheck(Sub, 'fail', CheckName, Name + ' ' + SubCmd + ' --help falhou (exit ' +
+      IntToStr(Code) + '): subcomando ausente')
+  else if HelpConfirmsSubcommand(Name, SubCmd, Combined) then
+    AppendCheck(Sub, 'ok', CheckName, Name + ' ' + SubCmd)
+  else
+    AppendCheck(Sub, 'info', CheckName, Name + ' ' + SubCmd +
+      ' --help saiu 0 sem a ajuda do subcomando: não confirmável');
+end;
+
+{ ACP accepts no flags. The tool-list probe asks exec only for the tool list, with no
+  model, and does not change the phased transport (keen-platypus#393). It is zero's own
+  flag set, so it runs only for a known harness that declares it. }
+procedure ProbeHarnessTools(const Exe, Name: string; var Sub: TKpCheckList);
+var
+  Combined, ExecSub: string;
+  Code: Integer;
+  Found, SawAsk: Boolean;
+begin
+  ExecSub := HarnessSubcommand;
+  if not RunCapture(Exe, [ExecSub, '--plan', '--list-tools'], 8000, Combined, Code) or (Code <> 0) then
+  begin
+    AppendCheck(Sub, 'fail', 'harness-tools', Name + ' ' + ExecSub + ' --plan --list-tools falhou');
+    Exit;
+  end;
+  Found := ToolListHasName(Combined, 'skill');
+  SawAsk := ToolListHasName(Combined, 'ask_user');
+  if not Found then
+    AppendCheck(Sub, 'fail', 'harness-tools', 'tool skill ausente em ' + Name + ' ' + ExecSub +
+      ' --plan --list-tools')
+  else
+    AppendCheck(Sub, 'ok', 'harness-tools', 'skill');
+  if SawAsk then
+    AppendCheck(Sub, 'info', 'harness-tools',
+      'ask_user visível na lista padrão; o exec do faseado não a inclui');
+end;
+
+{ Every harness probe uses KP_HARNESS_CMD (default zero), never a fixed binary.
+  Version rule: known-harness table (zero >= 0.10.0, or the legacy patched-build suffix);
+  any other harness is info. Capability probes that need no version and no model:
+  "<harness> acp --help" and, when KP_HARNESS_EXEC_SUBCOMMAND is set, "<harness> <sub> --help". }
+procedure ProbeHarness(var Sub: TKpCheckList);
+var
+  Cmd, Exe, Name, ErrMsg, Combined, Line, St, Det: string;
+  Code: Integer;
+  Known: TKnownHarness;
+  IsKnown: Boolean;
+begin
+  Cmd := HarnessCmd;
+  Name := HarnessBaseName(Cmd);
+  if not HarnessExecutable(Exe, ErrMsg, Code) then
+  begin
+    AppendCheck(Sub, 'fail', 'harness-build', Cmd + ' ausente no PATH (KP_HARNESS_CMD)');
+    Exit;
+  end;
+  IsKnown := FindKnownHarness(Cmd, Known);
+  if not RunCapture(Exe, ['--version'], 8000, Combined, Code) or (Code <> 0) then
+  begin
+    if IsKnown then
+      AppendCheck(Sub, 'fail', 'harness-build', Name + ' --version falhou')
+    else
+      AppendCheck(Sub, 'info', 'harness-build', Name + ' --version falhou: ' + UnknownHarnessNote);
+  end
+  else
+  begin
+    Line := Trim(FirstLine(Combined));
+    JudgeHarnessVersion(Cmd, Line, St, Det);
+    AppendCheck(Sub, St, 'harness-build', Det);
+  end;
+  ProbeSubcommandHelp(Exe, Name, HarnessAcpSubcommand, 'harness-acp', Sub);
+  if Trim(KpGetenv('KP_HARNESS_EXEC_SUBCOMMAND')) <> '' then
+    ProbeSubcommandHelp(Exe, Name, HarnessSubcommand, 'harness-exec', Sub);
+  if IsKnown and Known.ListTools then
+    ProbeHarnessTools(Exe, Name, Sub)
+  else
+    AppendCheck(Sub, 'info', 'harness-tools', 'sonda da tool skill sem modelo só existe para ' +
+      'harness conhecido; ' + Name + ' não tem');
+end;
 
 function RunDoctor(const RepoRoot: string; const Opt: TDoctorOptions;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
@@ -305,73 +565,10 @@ begin
   ProbeSkills(RepoRoot, Sub);
   ProbeLocalTags(Sub);
   ProbePipelock(Sub);
-  ProbeHarnessSuffix(Sub);
-  ProbeHarnessTools(Sub);
+  ProbeHarness(Sub);
   AppendHostPosture(Sub, True);
   Emit('kp-doctor', 'kp-doctor', Opt, Sub, TextOut, ExitCode, True);
   Result := ExitCode = 0;
-end;
-
-{ The latitude build carries the patches in the version suffix. A bare 0.9.0
-  still times out at the upstream 120s and reports tokens=n/d. }
-procedure ProbeHarnessSuffix(var Sub: TKpCheckList);
-const
-  Need: array[0..1] of string = ('hdrtimeout', 'acpusage');
-var
-  Exe, Combined, Line, Missing: string;
-  Code, i: Integer;
-begin
-  Exe := Which('zero');
-  if Exe = '' then
-  begin
-    AppendCheck(Sub, 'fail', 'harness-build', 'zero ausente no PATH');
-    Exit;
-  end;
-  if not RunCapture(Exe, ['--version'], 8000, Combined, Code) or (Code <> 0) then
-  begin
-    AppendCheck(Sub, 'fail', 'harness-build', 'zero --version falhou');
-    Exit;
-  end;
-  Line := Trim(FirstLine(Combined));
-  Missing := '';
-  for i := 0 to High(Need) do
-    if Pos(Need[i], Line) = 0 then
-    begin
-      if Missing <> '' then
-        Missing := Missing + ', ';
-      Missing := Missing + Need[i];
-    end;
-  if Missing <> '' then
-    AppendCheck(Sub, 'fail', 'harness-build', 'sufixo sem ' + Missing + ' (' + Line + ')')
-  else
-    AppendCheck(Sub, 'ok', 'harness-build', Line);
-end;
-
-{ ACP accepts no flags. This probe asks exec only for the tool list, with no model,
-  and does not change the phased transport (keen-platypus#393). }
-procedure ProbeHarnessTools(var Sub: TKpCheckList);
-var
-  Exe, Combined: string;
-  Code: Integer;
-  Found, SawAsk: Boolean;
-begin
-  Exe := Which('zero');
-  if Exe = '' then
-    Exit;
-  if not RunCapture(Exe, ['exec', '--plan', '--list-tools'], 8000, Combined, Code) or (Code <> 0) then
-  begin
-    AppendCheck(Sub, 'fail', 'harness-tools', 'zero exec --plan --list-tools falhou');
-    Exit;
-  end;
-  Found := ToolListHasName(Combined, 'skill');
-  SawAsk := ToolListHasName(Combined, 'ask_user');
-  if not Found then
-    AppendCheck(Sub, 'fail', 'harness-tools', 'tool skill ausente em zero exec --plan --list-tools')
-  else
-    AppendCheck(Sub, 'ok', 'harness-tools', 'skill');
-  if SawAsk then
-    AppendCheck(Sub, 'info', 'harness-tools',
-      'ask_user visível na lista padrão; o exec do faseado não a inclui');
 end;
 
 procedure ProbeStatusPhoto(const RepoRoot: string; var Sub: TKpCheckList);
@@ -385,9 +582,8 @@ begin
     AppendCheck(Sub, 'info', 'stamp', GitShortRef(Stamp.Commit))
   else
     AppendCheck(Sub, 'info', 'stamp', 'sem carimbo');
-  Exe := Which('zero');
-  if Exe = '' then
-    AppendCheck(Sub, 'info', 'harness', 'zero ausente no PATH')
+  if not HarnessExecutable(Exe, ErrMsg, Code) then
+    AppendCheck(Sub, 'info', 'harness', HarnessCmd + ' ausente no PATH (KP_HARNESS_CMD)')
   else if RunCapture(Exe, ['--version'], 8000, Combined, Code) and (Code = 0) then
     AppendCheck(Sub, 'info', 'harness', Exe + ' ' + Trim(FirstLine(Combined)))
   else

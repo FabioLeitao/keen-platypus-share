@@ -39,18 +39,18 @@ zcount() {
 base_env() {
   local _gv
   for _gv in $(compgen -e | grep '^GIT_'); do unset "$_gv"; done
-  export HOME="${BATS_TMPDIR}/kp-base-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-base-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
   export KP_REVIEW_SKIP_CLJ=1
   export KP_HARNESS_CMD="zero-phased"
   export KP_HARNESS_TRANSPORT="exec"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-phased-base-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-phased-base-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_GH_STUB_LOG KP_REVIEW_LADDER_PROFILES
   unset KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_REFUTE KP_ZERO_STUB_FAIL_PROVIDER \
     KP_ZERO_STUB_CLAIMS_EXCEPT KP_ZERO_STUB_CLAIMS_BY_PROVIDER
   export KP_DIFF_PREP_BIN="${BATS_FILE_TMPDIR}/kp-diff-prep"
-  local root="${BATS_TMPDIR}/kp-base-repo-${BATS_TEST_NUMBER}"
+  local root="${BATS_TEST_TMPDIR}/kp-base-repo-${BATS_TEST_NUMBER}"
   rm -rf "$root"
   mkdir -p "$root"
   git -C "$root" init -q
@@ -138,8 +138,8 @@ repo_sha() {
 }
 
 @test "kp-review-phased --base: leaked GIT_* is cleared before temp repo git" {
-  export GIT_DIR="${BATS_TMPDIR}/poison-git-${BATS_TEST_NUMBER}"
-  export GIT_INDEX_FILE="${BATS_TMPDIR}/poison-index-${BATS_TEST_NUMBER}"
+  export GIT_DIR="${BATS_TEST_TMPDIR}/poison-git-${BATS_TEST_NUMBER}"
+  export GIT_INDEX_FILE="${BATS_TEST_TMPDIR}/poison-index-${BATS_TEST_NUMBER}"
   base_env
   base_run --base HEAD~1 --repo DataBoar/example
   [ "$status" -eq 0 ]
@@ -217,12 +217,13 @@ repo_sha() {
   local tmp_watch rcpt leftover
   base_env
   export KP_ZERO_STUB_CLAIMS="NO_CLAIMS"
-  tmp_watch="${BATS_TMPDIR}/kp-tmpdir-watch-${BATS_TEST_NUMBER}"
-  rcpt="${BATS_TMPDIR}/kp-base-receipt-tmp-${BATS_TEST_NUMBER}.json"
+  tmp_watch="${BATS_TEST_TMPDIR}/kp-tmpdir-watch-${BATS_TEST_NUMBER}"
+  rcpt="${BATS_TEST_TMPDIR}/kp-base-receipt-tmp-${BATS_TEST_NUMBER}.json"
   rm -rf "$tmp_watch"
   mkdir -p "$tmp_watch"
-  TMPDIR="$tmp_watch"
-  export TMPDIR
+  # FPC GetTempDir reads TEMP, then TMP, then TMPDIR; run-kp-tests.sh sets all three (#463).
+  TMPDIR="$tmp_watch" TMP="$tmp_watch" TEMP="$tmp_watch"
+  export TMPDIR TMP TEMP
   base_run --base HEAD~1 --repo DataBoar/example --receipt "$rcpt"
   [ "$status" -eq 0 ]
   [ -f "$rcpt" ]
@@ -233,7 +234,7 @@ repo_sha() {
 @test "kp-review-phased --base --receipt writes kp-receipt-validate clean JSON" {
   base_env
   export KP_ZERO_STUB_CLAIMS="NO_CLAIMS"
-  local rcpt="${BATS_TMPDIR}/kp-base-receipt-${BATS_TEST_NUMBER}.json"
+  local rcpt="${BATS_TEST_TMPDIR}/kp-base-receipt-${BATS_TEST_NUMBER}.json"
   base_run --base HEAD~1 --repo DataBoar/example --receipt "$rcpt"
   [ "$status" -eq 0 ]
   [[ "$output" == *"receipt JSON:"* ]]
@@ -257,7 +258,7 @@ repo_sha() {
   printf '{"schema_version":"1","suppressions":[]}\n' >"$KP_REVIEW_ROOT/.kp/code-security/suppressions.json"
   git -C "$KP_REVIEW_ROOT" add .kp/code-security/suppressions.json
   git -C "$KP_REVIEW_ROOT" commit -q -m "add suppressions on head"
-  local rcpt="${BATS_TMPDIR}/kp-base-receipt-trust-${BATS_TEST_NUMBER}.json"
+  local rcpt="${BATS_TEST_TMPDIR}/kp-base-receipt-trust-${BATS_TEST_NUMBER}.json"
   base_run --base HEAD~1 --repo DataBoar/example --receipt "$rcpt"
   [ "$status" -eq 0 ]
   run grep -q 'kp/kp-config-changed' "$rcpt"
@@ -268,7 +269,7 @@ repo_sha() {
 }
 
 @test "kp-review-phased --base: root path with a same-basename sibling is reviewed, not ambiguous" {
-  local root="${BATS_TMPDIR}/kp-base-ambig-${BATS_TEST_NUMBER}"
+  local root="${BATS_TEST_TMPDIR}/kp-base-ambig-${BATS_TEST_NUMBER}"
   rm -rf "$root"
   mkdir -p "$root/a" "$root/b"
   git -C "$root" init -q
@@ -282,12 +283,12 @@ repo_sha() {
   git -C "$root" mv a/foo.txt foo.txt
   git -C "$root" commit -q -m mv
   export KP_REVIEW_ROOT="$root"
-  export HOME="${BATS_TMPDIR}/kp-base-home-ambig-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-base-home-ambig-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
   export KP_REVIEW_SKIP_CLJ=1
   export KP_HARNESS_CMD="zero-phased"
   export KP_HARNESS_TRANSPORT="exec"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-phased-base-ambig-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-phased-base-ambig-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_GH_STUB_LOG KP_REVIEW_LADDER_PROFILES
   unset KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_REFUTE KP_ZERO_STUB_FAIL_PROVIDER \
@@ -349,7 +350,7 @@ repo_sha() {
 
 @test "kp-review-phased --base: per-row profile pinning honoured" {
   base_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/matrix-base-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-base-${BATS_TEST_NUMBER}.json"
   python3 -c '
 import json, sys
 m = {"schema":1,"subject":"base","stages":[

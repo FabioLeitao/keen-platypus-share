@@ -14,7 +14,7 @@ export KP_TEMPLATE_SCAN_TSHARK_IFACE=lo
 
 @test "kp-template-scan default path pins -no-interactsh and never updates templates" {
   export KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1
-  export KP_NUCLEI_STUB_LOG="${BATS_TMPDIR}/kp-nuclei-stub.log"
+  export KP_NUCLEI_STUB_LOG="${BATS_TEST_TMPDIR}/kp-nuclei-stub.log"
   : >"$KP_NUCLEI_STUB_LOG"
   kp_run "$KP_BIN/kp-template-scan" 127.0.0.1 \
     --nmap-output "$KP_FIXTURE_ROOT/nmap/open-port-80-only.txt"
@@ -38,7 +38,7 @@ export KP_TEMPLATE_SCAN_TSHARK_IFACE=lo
 
 @test "kp-template-scan rejects YAML with code construct (structural allowlist)" {
   export KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1
-  bad="${BATS_TMPDIR}/kp-bad-templates"
+  bad="${BATS_TEST_TMPDIR}/kp-bad-templates"
   mkdir -p "$bad"
   cat >"$bad/evil-code.yaml" <<'EOF'
 id: evil-code
@@ -58,7 +58,7 @@ EOF
 
 @test "kp-template-scan empty templates dir fails closed (no download)" {
   export KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1
-  empty="${BATS_TMPDIR}/kp-empty-templates"
+  empty="${BATS_TEST_TMPDIR}/kp-empty-templates"
   mkdir -p "$empty"
   kp_run "$KP_BIN/kp-template-scan" 127.0.0.1 \
     --nmap-output "$KP_FIXTURE_ROOT/nmap/open-port-80-only.txt" \
@@ -70,8 +70,8 @@ EOF
 @test "kp-template-scan tshark exfil wrap still keeps -no-interactsh" {
   export KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1
   export KP_TEMPLATE_SCAN_TSHARK_EXFIL=1
-  export KP_NUCLEI_STUB_LOG="${BATS_TMPDIR}/kp-nuclei-exfil.log"
-  export KP_TSHARK_STUB_LOG="${BATS_TMPDIR}/kp-tshark-exfil.log"
+  export KP_NUCLEI_STUB_LOG="${BATS_TEST_TMPDIR}/kp-nuclei-exfil.log"
+  export KP_TSHARK_STUB_LOG="${BATS_TEST_TMPDIR}/kp-tshark-exfil.log"
   : >"$KP_NUCLEI_STUB_LOG"
   : >"$KP_TSHARK_STUB_LOG"
   kp_run "$KP_BIN/kp-template-scan" 127.0.0.1 \

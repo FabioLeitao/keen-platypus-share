@@ -8,7 +8,7 @@ load test_helper
 
 @test "the bats setup drops every GIT_* variable, so a test never inherits a hook's environment" {
   run env GIT_DIR=/nonexistent GIT_INDEX_FILE=/nonexistent GIT_WORK_TREE=/nonexistent GIT_PREFIX=x \
-    bash -c 'BATS_TEST_DIRNAME="$1"; BATS_TMPDIR="$2"; source "$1/test_helper.bash"; setup; env | grep -c "^GIT_" || true' _ "$BATS_TEST_DIRNAME" "$BATS_TMPDIR"
+    bash -c 'BATS_TEST_DIRNAME="$1"; BATS_TEST_TMPDIR="$2"; source "$1/test_helper.bash"; setup; env | grep -c "^GIT_" || true' _ "$BATS_TEST_DIRNAME" "$BATS_TEST_TMPDIR"
   [ "$status" -eq 0 ]
   [ "${lines[-1]}" = "0" ]
 }

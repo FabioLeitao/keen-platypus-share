@@ -5,7 +5,7 @@ unit testkpharnessinvoke;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestHarnessInvoke = class(TTestCase)
@@ -17,6 +17,8 @@ type
     procedure TestHarnessCmdBeatsPathZero;
     procedure TestShaPinIsOptIn;
     procedure TestProductionCodeDoesNotPinHarnessPath;
+    { Tarefa 5.8 (#469) D5.8-8: zero-only checks key on the harness base name. }
+    procedure Test58_HarnessIsZero;
   end;
 
 implementation
@@ -140,6 +142,7 @@ begin
     KpSetEnv('HOME', OldHome);
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -165,6 +168,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -211,6 +215,7 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HARNESS_SHA256', OldPin);
     KpSetEnv('KP_HARNESS_EVIDENCE_FILE', OldEv);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -253,6 +258,27 @@ begin
     Body := LoadText(Path);
     for i := 0 to High(Needles) do
       AssertEquals(Path, 0, Pos(Needles[i], Body));
+  end;
+end;
+
+procedure TTestHarnessInvoke.Test58_HarnessIsZero;
+var
+  OldCmd: string;
+begin
+  OldCmd := GetEnvironmentVariable('KP_HARNESS_CMD');
+  try
+    KpSetEnv('KP_HARNESS_CMD', '');
+    AssertTrue('default is zero', HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', 'zero');
+    AssertTrue(HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', '/opt/tools/bin/zero');
+    AssertTrue('path to zero', HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', 'opencode');
+    AssertFalse(HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', '/usr/local/bin/zero-fork');
+    AssertFalse(HarnessIsZero);
+  finally
+    KpSetEnv('KP_HARNESS_CMD', OldCmd);
   end;
 end;
 

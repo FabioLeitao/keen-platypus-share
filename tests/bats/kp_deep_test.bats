@@ -3,7 +3,7 @@
 load test_helper
 
 deep_test_env() {
-  export HOME="${BATS_TMPDIR}/kp-deep-test-home"
+  export HOME="${BATS_TEST_TMPDIR}/kp-deep-test-home"
   rm -rf "$HOME"
   mkdir -p "$HOME"
   export KP_DEEP_TEST_STRIX_BIN="${KP_STUB_PATH}/strix"

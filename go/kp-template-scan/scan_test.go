@@ -254,14 +254,7 @@ func TestDeadTsharkIsNotReportedClean(t *testing.T) {
 	old := os.Stderr
 	os.Stderr = w
 	capCmd, pcapPath, captureActive := startExfilCapture()
-	if capCmd != nil && capCmd.Process != nil {
-		_ = capCmd.Process.Signal(os.Interrupt)
-		_ = capCmd.Wait()
-	}
-	if captureActive && pcapPath != "" {
-		reportDNSExfil(pcapPath, os.Stderr)
-		_ = os.Remove(pcapPath)
-	}
+	stopExfilCapture(capCmd, pcapPath, captureActive, os.Stderr)
 	_ = w.Close()
 	os.Stderr = old
 	var buf bytes.Buffer
@@ -273,6 +266,19 @@ func TestDeadTsharkIsNotReportedClean(t *testing.T) {
 	}
 	if strings.Contains(text, "nenhum domínio bateu") {
 		t.Fatalf("dead capture reported clean: %q", text)
+	}
+	assertPcapRemoved(t, pcapPath)
+}
+
+// #461: a capture that never became active still created its kp-tpl-exfil-*.pcap.
+func assertPcapRemoved(t *testing.T, pcapPath string) {
+	t.Helper()
+	if pcapPath == "" {
+		return
+	}
+	if _, err := os.Lstat(pcapPath); !os.IsNotExist(err) {
+		_ = os.Remove(pcapPath)
+		t.Fatalf("stopExfilCapture left %s behind (err=%v)", pcapPath, err)
 	}
 }
 
@@ -292,11 +298,8 @@ func TestLiveTsharkStaysActive(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = w
-	capCmd, _, captureActive := startExfilCapture()
-	if capCmd != nil && capCmd.Process != nil {
-		_ = capCmd.Process.Signal(os.Interrupt)
-		_ = capCmd.Wait()
-	}
+	capCmd, pcapPath, captureActive := startExfilCapture()
+	stopExfilCapture(capCmd, pcapPath, captureActive, io.Discard)
 	_ = w.Close()
 	os.Stderr = old
 	var buf bytes.Buffer
@@ -309,4 +312,5 @@ func TestLiveTsharkStaysActive(t *testing.T) {
 	if strings.Contains(text, "captura NAO ativa") {
 		t.Fatalf("live capture warned inactive: %q", text)
 	}
+	assertPcapRemoved(t, pcapPath)
 }

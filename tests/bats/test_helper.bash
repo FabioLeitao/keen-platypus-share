@@ -47,7 +47,7 @@ kp_clone_test_repo() {
 }
 
 reset_stub_logs() {
-  export KP_CURL_STUB_LOG="${BATS_TMPDIR}/kp-curl-stub.log"
+  export KP_CURL_STUB_LOG="${BATS_TEST_TMPDIR}/kp-curl-stub.log"
   : >"$KP_CURL_STUB_LOG"
 }
 

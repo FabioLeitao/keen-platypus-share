@@ -54,6 +54,34 @@ begin
   Result := '/proc/kp-bandit-not-a-dir/' + Prefix;
 end;
 
+type
+  TTempEnv = array[0..2] of string;
+
+const
+  TempEnvNames: array[0..2] of string = ('TMPDIR', 'TMP', 'TEMP');
+
+{ keen-platypus#463: the real semgrep writes $TMPDIR/semgrep-mcp on every run.
+  A test that runs it points TMPDIR, TMP and TEMP at a private dir of its own
+  (removed in its finally), so nothing is left in the run's temp dir. }
+procedure PushTempEnv(const Dir: string; out Prev: TTempEnv);
+var
+  i: Integer;
+begin
+  for i := 0 to High(TempEnvNames) do
+  begin
+    Prev[i] := KpGetenv(TempEnvNames[i]);
+    KpSetEnv(TempEnvNames[i], Dir);
+  end;
+end;
+
+procedure PopTempEnv(const Prev: TTempEnv);
+var
+  i: Integer;
+begin
+  for i := 0 to High(TempEnvNames) do
+    KpSetEnv(TempEnvNames[i], Prev[i]);
+end;
+
 procedure WriteTextFile(const Path, Body: string);
 var
   F: TextFile;
@@ -282,7 +310,9 @@ begin
     Free;
   end;
   PrevPath := KpGetenv('PATH');
-  KpSetEnv('PATH', Stub + PathDelim + PrevPath);
+  { PathSeparator (':'), not PathDelim ('/'): with '/' the stub dir never
+    reached PATH and the real semgrep ran, leaving semgrep-mcp behind (#463). }
+  KpSetEnv('PATH', Stub + PathSeparator + PrevPath);
   KpSetEnv('SEMGREP_SETTINGS_FILE', '');
   KpSetEnv('SEMGREP_LOG_FILE', '');
   KpSetEnv('SEMGREP_ENABLE_VERSION_CHECK', '');
@@ -906,13 +936,15 @@ end;
 
 procedure TTestCodeReview.TestBanditSkipsWhenTrustHasNoIni;
 var
-  Dir, Py, Err, PrevBT, PrevIni, OutT, ErrT: string;
+  Dir, SgTmp, Py, Err, PrevBT, PrevIni, OutT, ErrT: string;
   Code: Integer;
   F: TextFile;
+  PrevTmp: TTempEnv;
 begin
   PrevBT := KpGetenv('KP_CODE_REVIEW_BANDIT_TRUST');
   PrevIni := KpGetenv('KP_CODE_REVIEW_BANDIT_INI');
   AssertTrue(MakePrivateTempDir('kp-bandit-noini-', Dir, Err));
+  AssertTrue(MakePrivateTempDir('kp-bandit-noini-tmp-', SgTmp, Err));
   Py := IncludeTrailingPathDelimiter(Dir) + 'a.py';
   AssignFile(F, Py);
   Rewrite(F);
@@ -923,15 +955,18 @@ begin
   end;
   KpSetEnv('KP_CODE_REVIEW_BANDIT_TRUST', '1');
   KpSetEnv('KP_CODE_REVIEW_BANDIT_INI', '');
+  PushTempEnv(SgTmp, PrevTmp);
   try
     AssertTrue(RunCodeReview([Dir], OutT, ErrT, Code));
     AssertEquals(ExitCRFail, Code);
     AssertTrue(Pos('[!] bandit: config da base indisponivel, pulando', OutT) > 0);
     AssertTrue('bandit must not run without the base ini', Pos('--- bandit ---', OutT) = 0);
   finally
+    PopTempEnv(PrevTmp);
     KpSetEnv('KP_CODE_REVIEW_BANDIT_TRUST', PrevBT);
     KpSetEnv('KP_CODE_REVIEW_BANDIT_INI', PrevIni);
     RemovePrivateTempDir(Dir);
+    RemovePrivateTempDir(SgTmp);
   end;
 end;
 
@@ -1071,14 +1106,18 @@ end;
 
 procedure TTestCodeReview.TestSemgrepArgsCarryBaseExcludes;
 var
-  PrevTrust, PrevReady, PrevEx, Joined, Dir, Rule, Sg, OutT: string;
+  PrevTrust, PrevReady, PrevEx, Joined, Dir, SgTmp, Rule, Sg, OutT: string;
   Args: TCodeReviewArgv;
   i, Code: Integer;
+  PrevTmp: TTempEnv;
+  Pushed: Boolean;
 begin
   PrevTrust := KpGetenv('KP_CODE_REVIEW_SECRET_TRUST');
   PrevReady := KpGetenv('KP_CODE_REVIEW_SECRET_READY');
   PrevEx := KpGetenv('KP_CODE_REVIEW_SEMGREP_EXCLUDES');
   Dir := '';
+  SgTmp := '';
+  Pushed := False;
   try
     KpSetEnv('KP_CODE_REVIEW_SECRET_TRUST', '');
     Args := SemgrepArgsWithTrust(['--metrics=off', '--quiet', 'target']);
@@ -1107,6 +1146,9 @@ begin
       Exit;
     end;
     AssertTrue(MakePrivateTempDir('kp-sg-live-', Dir, OutT));
+    AssertTrue(MakePrivateTempDir('kp-sg-live-tmp-', SgTmp, OutT));
+    PushTempEnv(SgTmp, PrevTmp);
+    Pushed := True;
     Rule := IncludeTrailingPathDelimiter(Dir) + 'rule.yml';
     WriteTextFile(Rule,
       'rules:' + LineEnding +
@@ -1133,10 +1175,13 @@ begin
     AssertTrue('base excludes did not restore sample.txt: ' + OutT,
       Pos('sample.txt', OutT) > 0);
   finally
+    if Pushed then
+      PopTempEnv(PrevTmp);
     KpSetEnv('KP_CODE_REVIEW_SECRET_TRUST', PrevTrust);
     KpSetEnv('KP_CODE_REVIEW_SECRET_READY', PrevReady);
     KpSetEnv('KP_CODE_REVIEW_SEMGREP_EXCLUDES', PrevEx);
     RemovePrivateTempDir(Dir);
+    RemovePrivateTempDir(SgTmp);
   end;
 end;
 

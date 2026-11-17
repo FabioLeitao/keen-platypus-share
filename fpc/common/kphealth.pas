@@ -794,7 +794,12 @@ begin
     VerLine := Trim(FirstLine(Combined));
     AppendCheck(Sub, 'ok', HarnessName, Exe + ' - ' + VerLine);
   end;
-  if not InvokeHarnessRaw(['exec', '--plan', '--list-tools'], 8000, Combined, Code) or (Code <> 0) then
+  { keen-platypus#469: the model-free tool list is the zero's; other harnesses get info. }
+  if not HarnessIsZero then
+    AppendCheck(Sub, 'info', 'harness-tools',
+      'sonda exec --plan --list-tools é do zero; não verificada para ' + HarnessName)
+  else if not InvokeHarnessRaw(['exec', '--plan', '--list-tools'], 8000, Combined, Code) or
+    (Code <> 0) then
     AppendCheck(Sub, 'fail', 'harness-tools', 'exec --plan --list-tools falhou')
   else
   begin
@@ -1029,6 +1034,14 @@ var
   i: Integer;
   SL: TStringList;
 begin
+  { keen-platypus#469: skills.lock and `zero skills add` are the zero's. }
+  if not HarnessIsZero then
+  begin
+    AppendCheck(Sub, 'info', 'skills',
+      'skills.lock é do zero; com o harness ' + HarnessCmd +
+      ', confira as skills pelo mecanismo dele');
+    Exit;
+  end;
   LockPath := KpGetenv('KP_HEALTH_ZERO_SKILLS_LOCK');
   if LockPath = '' then
     LockPath := IncludeTrailingPathDelimiter(KpGetenv('HOME')) +
@@ -1131,7 +1144,7 @@ function RunHealth(const RepoRoot: string; const Opt: THealthOptions;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
 var
   Sub, Tgt, Tier0, All: TKpCheckList;
-  StateDir, StateFile, Combined, Resolved, Ports, PItem: string;
+  StateDir, StateFile, Combined, Resolved, Ports, PItem, HarnessBin: string;
   TimeoutSec, PortNum, Code, HttpP, NOk, NFail, NInfo, AgeH: Integer;
   LastOk: string;
   LastDT: TDateTime;
@@ -1216,15 +1229,23 @@ begin
 
   if Opt.InstallMissing then
   begin
-    if not CommandExists('zero') then
+    { keen-platypus#469: the harness is KP_HARNESS_CMD; only the zero has an installer. }
+    if not HarnessExecutable(HarnessBin, Combined, Code) then
     begin
-      if not TryInstallDep(ikZero, Opt.YesConfirm, Opt.DryRun, Combined, TextErr, Code) then
+      if not HarnessIsZero then
+        TextOut := TextOut + 'kp-health: ' + HarnessCmd +
+          ' não encontrado no PATH; --install-missing só instala o zero — instale-o à mão' +
+          ' (KP_HARNESS_CMD)' + LineEnding
+      else
       begin
-        TextOut := Combined;
-        ExitCode := Code;
-        Exit(False);
+        if not TryInstallDep(ikZero, Opt.YesConfirm, Opt.DryRun, Combined, TextErr, Code) then
+        begin
+          TextOut := Combined;
+          ExitCode := Code;
+          Exit(False);
+        end;
+        TextOut := TextOut + Combined;
       end;
-      TextOut := TextOut + Combined;
     end;
     if not CommandExists('ollama') then
     begin

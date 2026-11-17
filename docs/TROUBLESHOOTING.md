@@ -33,28 +33,36 @@ Command reference: [USAGE.md](USAGE.md) · [USAGE.pt_BR.md](USAGE.pt_BR.md). Ins
 | `KP_HARNESS_TRANSPORT` invalid                         | Must be `acp` or `exec` exactly; anything else fails before the harness runs (phased tools and Layer A).                                                |
 | External profile refused                               | Add `--allow-external-tier` or set `KP_REVIEW_LADDER_ALLOW_EXTERNAL=1`; API key alone is not consent.                                                   |
 | Sage configured but silent/embedded                    | Missing file, timeout, or Sage exit ≠ 0 → **embedded** fallback (expected). Ferret/Lynx are not wired.                                                  |
-| Bats `git clone` exit 128 / `No space left on device` during `check-all --fast` | `/tmp` tmpfs full from bats clones + leftovers. `scripts/run-kp-tests.sh` defaults `BATS_TMPDIR` to `$HOME/.cache/bats-tmp`; free `/tmp` if needed (`df -h /tmp`, remove stale `kp-*` dirs). See section below. |
+| Bats `git clone` exit 128 / `No space left on device` during `check-all --fast` | `/tmp` tmpfs full from bats clones + leftovers. `scripts/run-kp-tests.sh` runs the suite with `TMPDIR` in a directory of its own under `$HOME/.cache/bats-tmp` (or the caller's `BATS_TMPDIR`) and removes it; free `/tmp` if needed (`df -h /tmp`, remove stale `kp-*` dirs). See section below. |
 
 ---
 
 ## Hermetic bats and `/tmp` (tmpfs)
 
 Several bats files (`kp_lint_only.bats`, helpers using `kp_clone_test_repo`) run `git clone` of the
-full checkout under `${BATS_TMPDIR}`. Bats defaults that to `/tmp`, which on many Linux workstations
+full checkout under `${BATS_TEST_TMPDIR}`. Bats derives its temp dirs from `${TMPDIR:-/tmp}`, which on many Linux workstations
 is a **tmpfs** sized to RAM (for example 16 GiB). A full `./scripts/check-all.sh --fast` can consume
 most of that budget; the next clone fails with **git exit 128** and `No space left on device`. The
 failing test name may mention **gofmt** or lint even though the real failure is **disk**, not formatting.
 
-**Default (repo runner):** `scripts/run-kp-tests.sh` exports
-`BATS_TMPDIR="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"` and creates the directory. Pre-push and
-`check-all` use that script — you normally do not need to set anything.
+**Default (repo runner, keen-platypus#463):** bats 1.11 ignores `BATS_TMPDIR` from the environment
+and sets it to `${TMPDIR:-/tmp}`, so the old `export BATS_TMPDIR=…` in `scripts/run-kp-tests.sh`
+never took effect and the suite always wrote to `/tmp`. Now the script runs bats with `TMPDIR`,
+`TMP` and `TEMP` pointing at a fresh directory of that run, created under `$HOME/.cache/bats-tmp`
+(on disk), or under `BATS_TMPDIR` when the caller sets it (`scripts/ci-parity.sh` does). The
+binaries under test see the same `TMPDIR`: that is the change in their environment, and the point —
+whatever a test or a binary leaves there, under **any name**, fails the run with the list
+(`kp_run_tmp_hygiene`, `scripts/lib/kp-tmp-hygiene.sh`), and the directory is always removed. The
+one tolerated name is `kp-health-state` (a fixed path `test_helper.bash` recreates in every test),
+declared only in that lib. A test that needs scratch space uses `BATS_TEST_TMPDIR` (or
+`BATS_FILE_TMPDIR` in `setup_file`), which bats removes for it. Pre-push and `check-all` use that
+script — you normally do not need to set anything.
 
 **Manual / single-file runs:**
 
 ```bash
-export BATS_TMPDIR="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"
-mkdir -p "$BATS_TMPDIR"
-bats tests/bats/kp_lint_only.bats
+mkdir -p "$HOME/.cache/bats-tmp"
+TMPDIR="$HOME/.cache/bats-tmp" bats tests/bats/kp_lint_only.bats
 ```
 
 **If `/tmp` is still full:** inspect `df -h /tmp` and remove stale trees you own (for example

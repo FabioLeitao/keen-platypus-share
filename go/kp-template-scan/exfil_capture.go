@@ -56,6 +56,23 @@ func startExfilCapture() (cap *exec.Cmd, pcapPath string, ok bool) {
 	return nil, "", false
 }
 
+// stopExfilCapture ends the capture that startExfilCapture began, reports the
+// DNS queries when the capture was active, and always removes the pcap: an
+// inactive capture still created its kp-tpl-exfil-*.pcap (#461).
+func stopExfilCapture(cap *exec.Cmd, pcapPath string, active bool, stderr io.Writer) {
+	if cap != nil && cap.Process != nil {
+		_ = cap.Process.Signal(os.Interrupt)
+		_ = cap.Wait()
+	}
+	if pcapPath == "" {
+		return
+	}
+	if active {
+		reportDNSExfil(pcapPath, stderr)
+	}
+	_ = os.Remove(pcapPath)
+}
+
 // exfilCaptureStillActive is true only when the capture process has not exited
 // and the pcap file exists. A zombie still answers Signal(0), so Linux reads
 // the state in /proc/<pid>/stat (the field after the comm ')') and treats Z

@@ -16,7 +16,7 @@ sage_triage_env_clear() {
   # real file there on this exact machine. Point XDG_CONFIG_HOME at a
   # directory that provably has nothing in it by default; tests that
   # specifically exercise the fallback (below) override this themselves.
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/kp-test-no-xdg-config-default"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/kp-test-no-xdg-config-default"
 }
 
 sage_triage_run() {
@@ -25,7 +25,7 @@ sage_triage_run() {
 
 @test "kp-sage-triage: sem env vars usa embarcado sem invocar Sage" {
   sage_triage_env_clear
-  export KP_SAGE_TRAP_LOG="${BATS_TMPDIR}/sage-trap.log"
+  export KP_SAGE_TRAP_LOG="${BATS_TEST_TMPDIR}/sage-trap.log"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-trap"
   : >"$KP_SAGE_TRAP_LOG"
 
@@ -42,10 +42,10 @@ sage_triage_run() {
 @test "kp-sage-triage: Sage configurado mas indisponível faz fallback embarcado" {
   sage_triage_env_clear
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test.lic"
   printf 'eyJ.test.license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-fail"
   export KP_SAGE_TIMEOUT=3
@@ -59,12 +59,12 @@ sage_triage_run() {
 
 @test "kp-sage-triage: sem KP_SAGE_LICENSE_JWT_FILE, mas com license.jwt no path canônico, ainda consulta Sage" {
   sage_triage_env_clear
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/xdgcfg"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/xdgcfg"
   mkdir -p "${XDG_CONFIG_HOME}/databoar"
   printf 'eyJ.test.license' >"${XDG_CONFIG_HOME}/databoar/license.jwt"
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-fail"
   export KP_SAGE_TIMEOUT=3
@@ -80,11 +80,11 @@ sage_triage_run() {
 
 @test "kp-sage-triage: KP_SAGE_LICENSE_JWT_FILE explícito vence o path canônico" {
   sage_triage_env_clear
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/xdgcfg2"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/xdgcfg2"
   mkdir -p "${XDG_CONFIG_HOME}/databoar"
   printf 'eyJ.canonical.license' >"${XDG_CONFIG_HOME}/databoar/license.jwt"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/explicit-nonexistent.lic"
-  export KP_SAGE_TRAP_LOG="${BATS_TMPDIR}/sage-trap-explicit.log"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/explicit-nonexistent.lic"
+  export KP_SAGE_TRAP_LOG="${BATS_TEST_TMPDIR}/sage-trap-explicit.log"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-trap"
   : >"$KP_SAGE_TRAP_LOG"
 
@@ -100,11 +100,11 @@ sage_triage_run() {
 
 @test "kp-sage-triage: license invalida no pre-flight nunca chega a chamar Sage" {
   sage_triage_env_clear
-  export KP_SAGE_TRAP_LOG="${BATS_TMPDIR}/sage-trap.log"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-invalid.lic"
+  export KP_SAGE_TRAP_LOG="${BATS_TEST_TMPDIR}/sage-trap.log"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-invalid.lic"
   printf 'not-a-valid-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-trap"
   : >"$KP_SAGE_TRAP_LOG"
@@ -119,10 +119,10 @@ sage_triage_run() {
 @test "kp-sage-triage: Sage mock com sucesso rotula sage-real" {
   sage_triage_env_clear
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-success"
   export KP_SAGE_TIMEOUT=3
@@ -145,12 +145,12 @@ sage_triage_run() {
 @test "kp-sage-triage: does not bridge license public keys (sage-remora untrusted_key_override)" {
   sage_triage_env_clear
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   printf 'dummy-org-pubkey-content' >"$KP_LICENSE_ED25519_PUB"
-  export KP_LICENSE_MLDSA_PUB="${BATS_TMPDIR}/dummy-mldsa.pub"
+  export KP_LICENSE_MLDSA_PUB="${BATS_TEST_TMPDIR}/dummy-mldsa.pub"
   printf 'dummy-mldsa-pubkey-content' >"$KP_LICENSE_MLDSA_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-env-check"
   export KP_SAGE_TIMEOUT=3
@@ -165,18 +165,18 @@ sage_triage_run() {
 @test "kp-sage-triage: a preset SAGE_LICENSE_ED25519_PUB is left untouched (sage-remora untrusted_key_override)" {
   sage_triage_env_clear
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   printf 'dummy-org-pubkey-content' >"$KP_LICENSE_ED25519_PUB"
-  export KP_LICENSE_MLDSA_PUB="${BATS_TMPDIR}/dummy-mldsa.pub"
+  export KP_LICENSE_MLDSA_PUB="${BATS_TEST_TMPDIR}/dummy-mldsa.pub"
   printf 'dummy-mldsa-pubkey-content' >"$KP_LICENSE_MLDSA_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-env-check"
   export KP_SAGE_TIMEOUT=3
-  export SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/operator-chosen.lic"
+  export SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/operator-chosen.lic"
   printf 'operator-chosen-license' >"$SAGE_LICENSE_JWT_FILE"
-  export SAGE_LICENSE_ED25519_PUB="${BATS_TMPDIR}/operator-chosen-ed25519.pub"
+  export SAGE_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/operator-chosen-ed25519.pub"
   printf 'operator-chosen-pubkey' >"$SAGE_LICENSE_ED25519_PUB"
   export EXPECT_SAGE_LICENSE_JWT_FILE="$SAGE_LICENSE_JWT_FILE"
   export EXPECT_SAGE_LICENSE_ED25519_PUB="$SAGE_LICENSE_ED25519_PUB"
@@ -189,10 +189,10 @@ sage_triage_run() {
 @test "kp-sage-triage: timeout Sage faz fallback embarcado silencioso" {
   sage_triage_env_clear
   export KP_SAGE_ENDPOINT="https://sage.example.invalid/v1/triage"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
   export KP_SAGE_BIN="${KP_STUB_PATH}/sage-timeout"
   export KP_SAGE_TIMEOUT=1

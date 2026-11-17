@@ -9,10 +9,10 @@ load test_helper
 }
 
 @test "kp-recon-export writes markdown with frontmatter into ZERO_RECON_OUT_DIR" {
-  local out_dir="${BATS_TMPDIR}/recon-out"
+  local out_dir="${BATS_TEST_TMPDIR}/recon-out"
   mkdir -p "$out_dir"
   export ZERO_RECON_OUT_DIR="$out_dir"
-  local src="${BATS_TMPDIR}/recon-body.md"
+  local src="${BATS_TEST_TMPDIR}/recon-body.md"
   printf 'open ports: none\n' >"$src"
   kp_run "$KP_BIN/kp-recon-export" --target "lab host" --file "$src"
   [ "$status" -eq 0 ]
@@ -25,9 +25,9 @@ load test_helper
 }
 
 @test "kp-recon-export-audience --format md writes three variants and sha256" {
-  local out_dir="${BATS_TMPDIR}/aud-out"
+  local out_dir="${BATS_TEST_TMPDIR}/aud-out"
   mkdir -p "$out_dir"
-  local src="${BATS_TMPDIR}/finding.md"
+  local src="${BATS_TEST_TMPDIR}/finding.md"
   cat >"$src" <<'EOF'
 ---
 title: "Finding demo"

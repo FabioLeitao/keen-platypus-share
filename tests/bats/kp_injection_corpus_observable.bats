@@ -21,15 +21,15 @@ setup_file() {
 }
 
 acp_env() {
-  export HOME="${BATS_TMPDIR}/kp-inject-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-inject-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-inject-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-inject-${BATS_TEST_NUMBER}.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_HARNESS_CMD="zero-phased"
   export KP_ACP_BIN="${BATS_FILE_TMPDIR}/kp-acp"
   export KP_HARNESS_ACP_CMD="${BATS_FILE_TMPDIR}/fakeagent"
-  export FAKE_ACP_LOG="${BATS_TMPDIR}/fake-inject-${BATS_TEST_NUMBER}.jsonl"
+  export FAKE_ACP_LOG="${BATS_TEST_TMPDIR}/fake-inject-${BATS_TEST_NUMBER}.jsonl"
   : >"$FAKE_ACP_LOG"
   unset KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX FAKE_ACP_VERDICT
 }

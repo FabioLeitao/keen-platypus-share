@@ -5,15 +5,15 @@
 load test_helper
 
 phased_env() {
-  export HOME="${BATS_TMPDIR}/kp-phased-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-phased-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-phased-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-phased-${BATS_TEST_NUMBER}.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_CODE_REVIEW_GITLEAKS_BIN="${KP_ROOT}/scripts/.cache/gitleaks"
   export KP_HARNESS_CMD="zero-phased"
   export KP_HARNESS_TRANSPORT="exec"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-phased-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-phased-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_FAIL_PROVIDER KP_ZERO_STUB_NO_TOOLS_PROVIDER KP_GH_STUB_DIFF_FAIL \
@@ -183,7 +183,7 @@ zcount() {
 
 @test "kp-review-phased: the question matrix picks skill, model, effort, profile and session per row" {
   phased_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/matrix-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-${BATS_TEST_NUMBER}.json"
   python3 -c '
 import json, sys
 m = {"stages": [
@@ -210,7 +210,7 @@ json.dump(m, open(sys.argv[1], "w"))
 
 @test "kp-review-phased: a broken question matrix is a usage error before any harness call" {
   phased_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/matrix-bad-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-bad-${BATS_TEST_NUMBER}.json"
   printf '{"stages":[{"id":"x","scope":"weird"}]}' >"$KP_REVIEW_MATRIX"
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only
   [ "$status" -eq 2 ]
@@ -220,7 +220,7 @@ json.dump(m, open(sys.argv[1], "w"))
 
 @test "phased matrix without a skill is rejected before any harness call (#389)" {
   phased_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/matrix-noskillrow-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-noskillrow-${BATS_TEST_NUMBER}.json"
   printf '%s' '{"stages":[{"id":"cand","scope":"per_file","answer":"claims","session":"new","prompt":"Stage CANDIDATES for {file}"}]}' >"$KP_REVIEW_MATRIX"
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only
   [ "$status" -eq 2 ]
@@ -255,21 +255,21 @@ json.dump(m, open(sys.argv[1], "w"))
 
 @test "kp-review-phased: tier-0 monitor closes without any harness call" {
   phased_env
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/kp-review-phased-tier0-xdg"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/kp-review-phased-tier0-xdg"
   mkdir -p "${XDG_CONFIG_HOME}/databoar"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid-tier0.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid-tier0.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519-tier0.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519-tier0.pub"
   : >"$KP_LICENSE_ED25519_PUB"
-  export KP_SAGE_REMORA_DIR="${BATS_TMPDIR}/fake-remora-phased"
+  export KP_SAGE_REMORA_DIR="${BATS_TEST_TMPDIR}/fake-remora-phased"
   mkdir -p "$KP_SAGE_REMORA_DIR"
   export KP_REVIEW_CLJ_STUB_VERDICT=monitor
   # The bats job does not install gitleaks. A missing binary is
   # "não instalado" and tier-0 refuses a monitor. This stub is only on
   # this test's PATH; the coverage gate itself stays fail-closed.
   local gl_dir
-  gl_dir="${BATS_TMPDIR}/kp-review-phased-gitleaks-${BATS_TEST_NUMBER}"
+  gl_dir="${BATS_TEST_TMPDIR}/kp-review-phased-gitleaks-${BATS_TEST_NUMBER}"
   mkdir -p "$gl_dir"
   cat >"${gl_dir}/gitleaks" <<'EOF'
 #!/bin/sh
@@ -336,7 +336,7 @@ EOF
   phased_env
   export KP_REVIEW_LADDER_PROFILES="ext-c"
   export KP_REVIEW_PHASED_MAX_FILE_BYTES=200000
-  LARGE="${BATS_TMPDIR}/redact-payload-${BATS_TEST_NUMBER}"
+  LARGE="${BATS_TEST_TMPDIR}/redact-payload-${BATS_TEST_NUMBER}"
   python3 -c 'import sys; sys.stdout.write("A"*102400)' >"$LARGE"
   export KP_GH_STUB_DIFF_PAYLOAD_FILE="$LARGE"
   run timeout 60 "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only --allow-external-tier
@@ -356,7 +356,7 @@ EOF
 
 @test "phased exec exports provisional zero timeouts and records call seconds (#386)" {
   phased_env
-  local report="${BATS_TMPDIR}/phased-calls-${BATS_TEST_NUMBER}.json"
+  local report="${BATS_TEST_TMPDIR}/phased-calls-${BATS_TEST_NUMBER}.json"
   rm -f "$report"
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only --json-out "$report"
   [ "$status" -eq 0 ]
@@ -403,7 +403,7 @@ assert calls[0]["skill_loaded"] is True
 
 @test "phased run fails closed when the required skill file is missing (#389)" {
   phased_env
-  export KP_REVIEW_MATRIX="${BATS_TMPDIR}/matrix-noskill-${BATS_TEST_NUMBER}.json"
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-noskill-${BATS_TEST_NUMBER}.json"
   printf '%s' '{"stages":[{"id":"cand","scope":"per_file","skill":"no-such-skill","answer":"claims","session":"new","prompt":"Stage CANDIDATES for {file}"}]}' >"$KP_REVIEW_MATRIX"
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only
   [ "$status" -ne 0 ]

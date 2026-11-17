@@ -5,7 +5,7 @@ unit testkppassiverecon;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestPassiveRecon = class(TTestCase)
@@ -142,6 +142,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_TSHARK_BIN', OldBin);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -171,6 +172,7 @@ begin
     AssertTrue(Pos('wireshark', LowerCase(ErrT)) > 0);
   finally
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -196,6 +198,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_TSHARK_BIN', OldBin);
+    RemoveTestTree(StubDir);
   end;
 end;
 

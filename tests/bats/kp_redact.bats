@@ -82,7 +82,7 @@ load test_helper
 
 @test "#177: kp-redact closed downstream pipe is exit 0" {
   local infile rc
-  infile="${BATS_TMPDIR}/redact-broken-pipe.in"
+  infile="${BATS_TEST_TMPDIR}/redact-broken-pipe.in"
   seq 1 20000 | sed 's/^/visible line /' >"$infile"
   run bash -c "'$KP_BIN/kp-redact' <'$infile' | head -n 1; exit \${PIPESTATUS[0]}"
   [ "$status" -eq 0 ]

@@ -16,10 +16,10 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #216: python target uses p/python+p/secrets, never auto with metrics off" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-py.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-py.log"
   export KP_SEMGREP_STUB_EXIT=0
   : >"$KP_SEMGREP_STUB_LOG"
-  local py="${BATS_TMPDIR}/sample.py"
+  local py="${BATS_TEST_TMPDIR}/sample.py"
   printf 'def add(a, b):\n    return a + b\n' >"$py"
 
   kp_run "$KP_BIN/kp-code-review" "$py"
@@ -34,10 +34,10 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #216: markdown target uses p/default+p/secrets, never auto with metrics off" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-md.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-md.log"
   export KP_SEMGREP_STUB_EXIT=0
   : >"$KP_SEMGREP_STUB_LOG"
-  local md="${BATS_TMPDIR}/sample.md"
+  local md="${BATS_TEST_TMPDIR}/sample.md"
   printf '# sample\n\nA short note with no secrets.\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -52,11 +52,11 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #279: semgrep traceback with exit 1 is an execution failure, not a lint finding" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-tb.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-tb.log"
   export KP_SEMGREP_STUB_TRACEBACK=1
   unset KP_SEMGREP_STUB_EXIT
   : >"$KP_SEMGREP_STUB_LOG"
-  local md="${BATS_TMPDIR}/traceback.md"
+  local md="${BATS_TEST_TMPDIR}/traceback.md"
   printf '# sample\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -68,10 +68,10 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #216: semgrep exit >= 2 is an execution failure, not a lint finding" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-fail.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-fail.log"
   export KP_SEMGREP_STUB_EXIT=2
   : >"$KP_SEMGREP_STUB_LOG"
-  local md="${BATS_TMPDIR}/broken.md"
+  local md="${BATS_TEST_TMPDIR}/broken.md"
   printf '# sample\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -83,11 +83,11 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #279: semgrep gets a private writable state dir when unset (#279)" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-priv.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-priv.log"
   export KP_SEMGREP_STUB_REQUIRE_SETTINGS=1
   unset KP_SEMGREP_STUB_TRACEBACK KP_SEMGREP_STUB_EXIT SEMGREP_SETTINGS_FILE SEMGREP_LOG_FILE
   : >"$KP_SEMGREP_STUB_LOG"
-  local md="${BATS_TMPDIR}/priv-state.md"
+  local md="${BATS_TEST_TMPDIR}/priv-state.md"
   printf '# sample\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -103,11 +103,11 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #279: semgrep version check disabled when unset (#279)" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-verchk.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-verchk.log"
   export KP_SEMGREP_STUB_EXIT=0
   unset KP_SEMGREP_STUB_REQUIRE_SETTINGS KP_SEMGREP_STUB_TRACEBACK SEMGREP_ENABLE_VERSION_CHECK
   : >"$KP_SEMGREP_STUB_LOG"
-  local md="${BATS_TMPDIR}/verchk-default.md"
+  local md="${BATS_TEST_TMPDIR}/verchk-default.md"
   printf '# sample\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -117,10 +117,10 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #279: caller-set SEMGREP_ENABLE_VERSION_CHECK is not replaced (#279)" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-verchk-caller.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-verchk-caller.log"
   export KP_SEMGREP_STUB_EXIT=0
   unset KP_SEMGREP_STUB_REQUIRE_SETTINGS KP_SEMGREP_STUB_TRACEBACK
-  local md="${BATS_TMPDIR}/verchk-caller.md"
+  local md="${BATS_TEST_TMPDIR}/verchk-caller.md"
   printf '# sample\n' >"$md"
 
   SEMGREP_ENABLE_VERSION_CHECK=1 kp_run "$KP_BIN/kp-code-review" "$md"
@@ -130,10 +130,10 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #279: caller-set SEMGREP_SETTINGS_FILE is not replaced (#279)" {
-  export KP_SEMGREP_STUB_LOG="${BATS_TMPDIR}/semgrep-caller.log"
+  export KP_SEMGREP_STUB_LOG="${BATS_TEST_TMPDIR}/semgrep-caller.log"
   export KP_SEMGREP_STUB_REQUIRE_SETTINGS=1
   unset KP_SEMGREP_STUB_TRACEBACK KP_SEMGREP_STUB_EXIT SEMGREP_LOG_FILE
-  local md="${BATS_TMPDIR}/caller.md" settings="${BATS_TMPDIR}/operator-semgrep-settings.yml"
+  local md="${BATS_TEST_TMPDIR}/caller.md" settings="${BATS_TEST_TMPDIR}/operator-semgrep-settings.yml"
   printf '# sample\n' >"$md"
   : >"$settings"
   SEMGREP_SETTINGS_FILE="$settings" kp_run "$KP_BIN/kp-code-review" "$md"
@@ -144,7 +144,7 @@ assert_no_auto_with_metrics_off() {
 }
 
 @test "regression #216: semgrep exit 1 with [ERROR] mid-line stays a lint finding" {
-  local stubdir="${BATS_TMPDIR}/semgrep-midline-bin"
+  local stubdir="${BATS_TEST_TMPDIR}/semgrep-midline-bin"
   mkdir -p "$stubdir"
   cat >"$stubdir/semgrep" <<'EOF'
 #!/usr/bin/env bash
@@ -153,7 +153,7 @@ exit 1
 EOF
   chmod +x "$stubdir/semgrep"
   export PATH="${stubdir}:${PATH}"
-  local md="${BATS_TMPDIR}/midline.md"
+  local md="${BATS_TEST_TMPDIR}/midline.md"
   printf '# sample\n' >"$md"
 
   kp_run "$KP_BIN/kp-code-review" "$md"
@@ -178,10 +178,10 @@ EOF
   [[ "$real_semgrep" != "${KP_STUB_PATH}/semgrep" ]] || skip "only the hermetic semgrep stub is on PATH"
 
   local ro_home py
-  ro_home="${BATS_TMPDIR}/kp-semgrep-ro-home"
+  ro_home="${BATS_TEST_TMPDIR}/kp-semgrep-ro-home"
   mkdir -p "$ro_home"
   chmod 555 "$ro_home"
-  py="${BATS_TMPDIR}/kp-semgrep-ro-sample.py"
+  py="${BATS_TEST_TMPDIR}/kp-semgrep-ro-sample.py"
   printf 'def bad():\n    password = "AKIAIOSFODNN7EXAMPLE"\n' >"$py"
 
   unset KP_SEMGREP_STUB_LOG KP_SEMGREP_STUB_EXIT KP_SEMGREP_STUB_TRACEBACK KP_SEMGREP_STUB_REQUIRE_SETTINGS

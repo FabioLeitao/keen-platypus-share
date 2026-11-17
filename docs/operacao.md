@@ -4,6 +4,7 @@ Desde: 2026-11-11
 Decidido por: operador (briefing dos PMs por repo, 2026-11-11)
 Duelo: nenhum
 Dev externo: nenhum
+Segurança: modo=ativo
 Paradas adiadas: ver "Decisões pendentes do operador" abaixo; nenhuma delas bloqueia o fluxo.
 
 Neste modo quem mescla é o operador. O PM coordena e para em cada PR pronto. Push e abertura de

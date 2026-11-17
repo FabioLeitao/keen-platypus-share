@@ -21,7 +21,8 @@ setup() {
 
 @test "kp-release-verify: missing subject exits 1" {
   local tmp
-  tmp="$(mktemp -d)"
+  tmp="${BATS_TEST_TMPDIR}/release-verify"
+  mkdir -p "$tmp"
   cp -a "$FIXTURE/." "$tmp/"
   rm -f "$tmp/bin/sample-subject"
   run "$RELEASE_VERIFY" --install-dir "$tmp" --provenance "$tmp/provenance/local-provenance.json"

@@ -5,7 +5,7 @@ unit testkpcommon;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestKpCommon = class(TTestCase)
@@ -217,6 +217,7 @@ begin
     AssertEquals(ExpandFileName(Want), Got);
   finally
     KpSetEnv('KP_ROOT', OldRoot);
+    RemoveTestTree(Want);
   end;
 end;
 
@@ -267,6 +268,8 @@ begin
   finally
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -297,6 +300,7 @@ begin
   finally
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('KP_RECON_BIN', OldOverride);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -332,6 +336,8 @@ begin
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('KP_RECON_BIN', OldOverride);
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -364,6 +370,8 @@ begin
   finally
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -395,6 +403,7 @@ begin
   finally
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('KP_CODE_REVIEW_BIN', OldOverride);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -431,6 +440,8 @@ begin
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('KP_CODE_REVIEW_BIN', OldOverride);
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
   end;
 end;
 
@@ -655,6 +666,7 @@ begin
     AssertTrue('file in ErrMsg', Pos('scanme.py', ErrMsg) > 0);
   finally
     KpSetEnv('KP_CODE_REVIEW_BIN', OldOverride);
+    RemoveTestTree(Stub);
   end;
 end;
 
@@ -736,6 +748,8 @@ begin
   finally
     KpSetEnv('KP_ROOT', OldRoot);
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
   end;
 end;
 

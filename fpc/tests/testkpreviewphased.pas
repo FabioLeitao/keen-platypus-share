@@ -5,7 +5,7 @@ unit testkpreviewphased;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestReviewPhased = class(TTestCase)
@@ -1077,6 +1077,7 @@ begin
       KpSetEnv('KP_ROOT', SavedRoot)
     else
       KpSetEnv('KP_ROOT', '');
+    RemoveTestTree(FakeRoot);
   end;
 end;
 
@@ -1768,6 +1769,7 @@ begin
     KpSetEnv('KP_STUB_DIR', OldDir);
     KpSetEnv('KP_STUB_MANIFEST', OldManifest);
     KpSetEnv('KP_DIFF_PREP_BIN', OldPrep);
+    RemoveTestTree(Dir);
   end;
 end;
 

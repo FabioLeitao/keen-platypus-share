@@ -885,10 +885,36 @@ mod tests {
         assert_eq!(code, 127);
     }
 
-    fn tempfile_dir() -> PathBuf {
+    /// A kp-otel-test-* dir under the temp dir that goes away with the guard,
+    /// also when the test panics (#461).
+    struct TestDir(PathBuf);
+
+    impl std::ops::Deref for TestDir {
+        type Target = Path;
+        fn deref(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn tempfile_dir() -> TestDir {
         let p = std::env::temp_dir().join(format!("kp-otel-test-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&p).unwrap();
-        p
+        TestDir(p)
+    }
+
+    #[test]
+    fn tempfile_dir_is_removed_on_drop() {
+        let dir = tempfile_dir();
+        std::fs::write(dir.join("f"), b"x").unwrap();
+        let path = dir.to_path_buf();
+        drop(dir);
+        assert!(!path.exists(), "{} left behind (#461)", path.display());
     }
 
     fn read_http(stream: &mut std::net::TcpStream) -> Vec<u8> {

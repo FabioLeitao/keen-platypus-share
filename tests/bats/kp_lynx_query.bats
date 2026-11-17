@@ -3,7 +3,7 @@
 load test_helper
 
 lynx_query_env_base() {
-  export KP_LYNX_DB="${BATS_TMPDIR}/kp-lynx/kp.db"
+  export KP_LYNX_DB="${BATS_TEST_TMPDIR}/kp-lynx/kp.db"
   export KP_LYNX_SOURCE_DIR="${KP_FIXTURE_ROOT}/lynx-query/sources"
   mkdir -p "$KP_LYNX_SOURCE_DIR"
   printf 'fixture recon report\n' >"${KP_LYNX_SOURCE_DIR}/sample.md"

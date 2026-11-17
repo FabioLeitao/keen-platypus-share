@@ -3,7 +3,7 @@
 load test_helper
 
 @test "kp-validate missing target is usage failure" {
-  export HOME="${BATS_TMPDIR}/kp-validate-home"
+  export HOME="${BATS_TEST_TMPDIR}/kp-validate-home"
   mkdir -p "$HOME"
   kp_run "$KP_BIN/kp-validate"
   [ "$status" -eq 1 ]
@@ -11,7 +11,7 @@ load test_helper
 }
 
 @test "kp-validate --model without name is usage exit 2" {
-  export HOME="${BATS_TMPDIR}/kp-validate-home"
+  export HOME="${BATS_TEST_TMPDIR}/kp-validate-home"
   mkdir -p "$HOME"
   kp_run "$KP_BIN/kp-validate" lab.example --model
   [ "$status" -eq 2 ]
@@ -19,10 +19,10 @@ load test_helper
 }
 
 @test "kp-validate path mode runs stub recon then stub zero" {
-  export HOME="${BATS_TMPDIR}/kp-validate-home"
+  export HOME="${BATS_TEST_TMPDIR}/kp-validate-home"
   mkdir -p "$HOME"
-  local stubdir="${BATS_TMPDIR}/kp-validate-stubs"
-  local prompt_copy="${BATS_TMPDIR}/kp-validate-prompt-copy.txt"
+  local stubdir="${BATS_TEST_TMPDIR}/kp-validate-stubs"
+  local prompt_copy="${BATS_TEST_TMPDIR}/kp-validate-prompt-copy.txt"
   mkdir -p "$stubdir"
   cat >"$stubdir/kp-recon" <<'EOF'
 #!/usr/bin/env bash
@@ -39,11 +39,11 @@ EOF
 }
 
 @test "kp-validate does not write through legacy fixed prompt path" {
-  export HOME="${BATS_TMPDIR}/kp-validate-home-symlink"
+  export HOME="${BATS_TEST_TMPDIR}/kp-validate-home-symlink"
   mkdir -p "$HOME"
-  local tmp="${BATS_TMPDIR}/kp-validate-tmpdir"
-  local victim="${BATS_TMPDIR}/kp-validate-victim.txt"
-  local stubdir="${BATS_TMPDIR}/kp-validate-stubs-symlink"
+  local tmp="${BATS_TEST_TMPDIR}/kp-validate-tmpdir"
+  local victim="${BATS_TEST_TMPDIR}/kp-validate-victim.txt"
+  local stubdir="${BATS_TEST_TMPDIR}/kp-validate-stubs-symlink"
   rm -rf "$tmp"
   mkdir -p "$tmp" "$stubdir"
   echo 'unchanged' >"$victim"
@@ -54,7 +54,7 @@ echo "22/tcp open ssh"
 exit 0
 EOF
   chmod +x "$stubdir/kp-recon"
-  TMPDIR="$tmp" KP_RECON_BIN="${stubdir}/kp-recon" kp_run "$KP_BIN/kp-validate" lab.example --model stub-model
+  TMPDIR="$tmp" TMP="$tmp" TEMP="$tmp" KP_RECON_BIN="${stubdir}/kp-recon" kp_run "$KP_BIN/kp-validate" lab.example --model stub-model
   [ "$status" -eq 0 ]
   [[ "$(cat "$victim")" == 'unchanged' ]]
   local leftover=0
@@ -69,11 +69,11 @@ EOF
 }
 
 @test "kp-validate prompt stays in a mode 0700 dir and never at the fixed path" {
-  export HOME="${BATS_TMPDIR}/kp-validate-home-private"
+  export HOME="${BATS_TEST_TMPDIR}/kp-validate-home-private"
   mkdir -p "$HOME"
-  local stubdir="${BATS_TMPDIR}/kp-validate-private-stubs"
-  local report="${BATS_TMPDIR}/kp-validate-prompt-report.txt"
-  local tmp="${BATS_TMPDIR}/kp-validate-private-tmp"
+  local stubdir="${BATS_TEST_TMPDIR}/kp-validate-private-stubs"
+  local report="${BATS_TEST_TMPDIR}/kp-validate-prompt-report.txt"
+  local tmp="${BATS_TEST_TMPDIR}/kp-validate-private-tmp"
   local bin="${KP_VALIDATE_BIN:-$KP_BIN/kp-validate}"
   rm -rf "$stubdir" "$tmp"
   rm -f "$report" /tmp/kp-validate-prompt.txt
@@ -106,7 +106,7 @@ printf 'path=%s\nparent=%s\nmode=%s\nuid=%s\n' "\$path" "\$parent" "\$mode" "\$u
 exit 0
 EOF
   chmod +x "$stubdir/kp-recon" "$stubdir/zero"
-  PATH="$stubdir:$PATH" TMPDIR="$tmp" KP_RECON_BIN="${stubdir}/kp-recon" \
+  PATH="$stubdir:$PATH" TMPDIR="$tmp" TMP="$tmp" TEMP="$tmp" KP_RECON_BIN="${stubdir}/kp-recon" \
     kp_run "$bin" lab.example --model stub-model
   [ "$status" -eq 0 ]
   [ ! -e /tmp/kp-validate-prompt.txt ]

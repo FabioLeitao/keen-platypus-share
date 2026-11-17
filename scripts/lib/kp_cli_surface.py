@@ -222,7 +222,10 @@ COMMANDS: dict[str, Command] = {
             "lynis, oscap, and SCAP content are offered only when KP_HOST_POSTURE=1. "
             "on a TTY you must confirm (s/N) unless --yes or KP_INSTALL_CONFIRM=1; "
             "--dry-run prints planned install commands without running them. "
-            "No downloaded script for the posture tools."
+            "No downloaded script for the posture tools. "
+            "Harness checks use KP_HARNESS_CMD (default zero); the exec --plan --list-tools probe "
+            "and installing the harness exist only for zero, and are info or a hint for any other "
+            "harness."
         ),
         (
             Flag("-h"),
@@ -245,7 +248,12 @@ COMMANDS: dict[str, Command] = {
         "Exit 1 on a contradiction. Does not install and does not probe a scan target. "
         "Optional Pipelock is info when absent; KP_PIPELOCK_REQUIRED=1 promotes that absence to fail. "
         "oscap and lynis audit this host, not a repository; without KP_HOST_POSTURE=1 the doctor "
-        "prints one info line and does not install them.",
+        "prints one info line and does not install them. "
+        "Harness probes use KP_HARNESS_CMD (default zero). Only known harnesses have a version "
+        "rule: zero needs X.Y.Z >= 0.10.0 or the legacy hdrtimeout/acpusage build suffix. Any other "
+        "harness is info: usage and header timeout are confirmed only by the report (tokens=n/d "
+        "means no usage). Model-free probes: <harness> acp --help, and <harness> <sub> --help when "
+        "KP_HARNESS_EXEC_SUBCOMMAND is set, must exit 0 with that subcommand's own help.",
         (Flag("-h"), Flag("--help"), Flag("--json")),
     ),
     "kp-status": Command(
@@ -259,7 +267,10 @@ COMMANDS: dict[str, Command] = {
     "kp-harness-setup": Command(
         "kp-harness-setup",
         "kp-harness-setup [--dry-run] [--json] [--install-deps [--yes]]",
-        "Copy skills into the harness store. --install-deps is TTY unless --yes.",
+        "Copy skills into the harness store. --install-deps is TTY unless --yes. "
+        "The harness is KP_HARNESS_CMD (default zero). Skills are installed with zero skills add "
+        "and --install-deps installs only zero; with any other harness each skill is info and a "
+        "missing harness fails naming it.",
         (
             Flag("-h"),
             Flag("--help"),

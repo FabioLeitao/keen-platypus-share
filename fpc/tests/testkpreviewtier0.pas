@@ -5,7 +5,7 @@ unit testkpreviewtier0;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp;
 
 type
   TTestKpReviewTier0 = class(TTestCase)
@@ -194,6 +194,7 @@ begin
     KpSetEnv('SAGE_LICENSE_JWT_FILE', OldJwt);
     KpSetEnv('KP_REVIEW_SKIP_CLJ', OldSkip);
     KpSetEnv('KP_REVIEW_CLJ_REQUIRED', OldReq);
+    RemoveTestTree(Dir);
   end;
 end;
 

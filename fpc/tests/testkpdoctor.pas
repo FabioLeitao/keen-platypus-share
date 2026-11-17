@@ -5,7 +5,7 @@ unit testkpdoctor;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, kpdoctor, kpcommon;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp, kpdoctor, kpcommon;
 
 type
   TTestDoctor = class(TTestCase)
@@ -21,6 +21,21 @@ type
     procedure TestHarnessSuffixMissingFails;
     procedure TestHarnessToolsMissingSkillFails;
     procedure TestOscapDeclaredWithoutBinaryFails;
+    { Tarefa 5.7 (#467): sondas do harness agnósticas (KP_HARNESS_CMD). }
+    procedure Test57_1_SemverFromZeroLine;
+    procedure Test57_2_Zero0130Ok;
+    procedure Test57_3_Zero090Fails;
+    procedure Test57_4_IntegerCompareNotText;
+    procedure Test57_5_LegacySuffixLowVersionOk;
+    procedure Test57_6_ZeroUnparseableFails;
+    procedure Test57_7_UnknownHarnessInfo;
+    procedure Test57_8_HelpConfirmsSubcommand;
+    procedure Test57_9_DoctorZero0130Ok;
+    procedure Test57_10_DoctorOpencodeInfoAcpOk;
+    procedure Test57_11_DoctorMissingHarnessFails;
+    procedure Test57_12_DoctorHarnessWithoutAcpFails;
+    procedure Test57_13_DoctorExecSubcommandProbed;
+    procedure Test57_14_StatusUsesHarnessCmd;
   end;
 
 implementation
@@ -42,9 +57,14 @@ begin
   FpChmod(Path, &755);
 end;
 
+function DoctorRoot: string;
+begin
+  Result := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-doc-' + IntToStr(GetProcessID);
+end;
+
 procedure Prepare(out Root, StubDir, OldPath, OldHome: string);
 begin
-  Root := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-doc-' + IntToStr(GetProcessID);
+  Root := DoctorRoot;
   StubDir := Root + '-bin';
   ForceDirectories(IncludeTrailingPathDelimiter(Root) + 'bin');
   ForceDirectories(IncludeTrailingPathDelimiter(Root) + 'skills/code-review');
@@ -62,6 +82,7 @@ begin
     '#!/bin/sh' + LineEnding +
     'if [ "$1" = "exec" ]; then echo read_file; echo grep; echo glob; echo skill; exit 0; fi' +
     LineEnding +
+    'if [ "$1" = "acp" ]; then echo "zero acp - serve ACP over stdio"; exit 0; fi' + LineEnding +
     'echo "zero stub 0.1+hdrtimeout.acpusage"' + LineEnding +
     'exit 0' + LineEnding);
   WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'ollama',
@@ -84,6 +105,8 @@ begin
   KpSetEnv('KP_OSCAP_PROFILE', '');
   KpSetEnv('KP_OSCAP_CONTENT', '');
   KpSetEnv('KP_HOST_POSTURE', '');
+  KpSetEnv('KP_HARNESS_CMD', '');
+  KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', '');
 end;
 
 procedure Restore(const OldPath, OldHome: string);
@@ -94,6 +117,13 @@ begin
   KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
   KpSetEnv('KP_PIPELOCK_REQUIRED', '');
   KpSetEnv('KP_HEALTH_STATE_DIR', '');
+  KpSetEnv('KP_HARNESS_CMD', '');
+  KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', '');
+  { Every test calls Restore in its finally: Prepare's dirs go with it (#461). }
+  RemoveTestTree(DoctorRoot);
+  RemoveTestTree(DoctorRoot + '-bin');
+  RemoveTestTree(DoctorRoot + '-home');
+  RemoveTestTree(DoctorRoot + '-state');
 end;
 
 procedure TTestDoctor.TestSkillStaleFailsDoctor;
@@ -354,6 +384,266 @@ begin
     KpSetEnv('KP_HOST_POSTURE', '');
     KpSetEnv('KP_OSCAP_PROFILE', '');
     KpSetEnv('KP_OSCAP_CONTENT', '');
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+{ ---- Tarefa 5.7 (#467) ---- }
+
+procedure TTestDoctor.Test57_1_SemverFromZeroLine;
+var
+  Ma, Mi, Pa: Integer;
+begin
+  AssertTrue(ParseHarnessSemver(
+    'zero 0.13.0+up.9.ffd7bb21.databoar.0342e638.rmodel.sbxcompanion.acphard', Ma, Mi, Pa));
+  AssertEquals(0, Ma);
+  AssertEquals(13, Mi);
+  AssertEquals(0, Pa);
+  AssertTrue(ParseHarnessSemver('opencode v2.3.0', Ma, Mi, Pa));
+  AssertEquals(2, Ma);
+  AssertEquals(3, Mi);
+  AssertFalse(ParseHarnessSemver('zero stub 0.1+hdrtimeout.acpusage', Ma, Mi, Pa));
+  AssertFalse(ParseHarnessSemver('zero', Ma, Mi, Pa));
+  AssertFalse(ParseHarnessSemver('zero 0.13', Ma, Mi, Pa));
+end;
+
+procedure TTestDoctor.Test57_2_Zero0130Ok;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.13.0+up.9.ffd7bb21.databoar', St, Det);
+  AssertEquals('ok', St);
+  JudgeHarnessVersion('zero', 'zero 0.10.0', St, Det);
+  AssertEquals('ok', St);
+end;
+
+procedure TTestDoctor.Test57_3_Zero090Fails;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.9.0', St, Det);
+  AssertEquals('fail', St);
+  AssertTrue(Det, Pos('zero 0.9.0 < 0.10.0: sem header timeout nem usage ACP', Det) > 0);
+end;
+
+procedure TTestDoctor.Test57_4_IntegerCompareNotText;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.9.10', St, Det);
+  AssertEquals('fail', St);
+  JudgeHarnessVersion('zero', 'zero 1.0.0', St, Det);
+  AssertEquals('ok', St);
+end;
+
+procedure TTestDoctor.Test57_5_LegacySuffixLowVersionOk;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero',
+    'zero 0.9.0+up.3.99721c76.databoar.db9559bb.hdrtimeout.scanignore.acpusage', St, Det);
+  AssertEquals('ok', St);
+  JudgeHarnessVersion('zero', 'zero stub 0.1+hdrtimeout.acpusage', St, Det);
+  AssertEquals('ok', St);
+  JudgeHarnessVersion('zero', 'zero 0.9.0+hdrtimeout', St, Det);
+  AssertEquals('fail', St);
+end;
+
+procedure TTestDoctor.Test57_6_ZeroUnparseableFails;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero dev-build', St, Det);
+  AssertEquals('fail', St);
+  AssertTrue(Det, Pos('sem header timeout nem usage ACP', Det) > 0);
+end;
+
+procedure TTestDoctor.Test57_7_UnknownHarnessInfo;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('opencode', 'opencode v2.3.0', St, Det);
+  AssertEquals('info', St);
+  AssertTrue(Det, Pos('opencode v2.3.0', Det) > 0);
+  AssertTrue(Det, Pos('capacidades (usage por chamada, timeout de header) não verificáveis por versão', Det) > 0);
+  AssertTrue(Det, Pos('tokens=n/d indica falta de usage', Det) > 0);
+  { The table is keyed by the binary name: a path to zero is still zero. }
+  JudgeHarnessVersion('/opt/x/zero', 'zero 0.9.0', St, Det);
+  AssertEquals('fail', St);
+end;
+
+procedure TTestDoctor.Test57_8_HelpConfirmsSubcommand;
+begin
+  AssertTrue(HelpConfirmsSubcommand('opencode', 'acp',
+    'DESCRIPTION' + LineEnding + '  Start an Agent Client Protocol server' + LineEnding +
+    'USAGE' + LineEnding + '  opencode acp [flags]' + LineEnding));
+  { Root help that only lists the subcommand does not confirm it. }
+  AssertFalse(HelpConfirmsSubcommand('opencode', 'acp',
+    'USAGE' + LineEnding + '  opencode <subcommand> [flags] [<directory>]' + LineEnding +
+    '  acp                Start an Agent Client Protocol server' + LineEnding));
+  AssertTrue(HelpConfirmsSubcommand('/home/u/.local/bin/zero', 'acp',
+    'zero acp — serve the Agent Client Protocol (ACP) over stdio' + LineEnding));
+  AssertFalse(HelpConfirmsSubcommand('zero', 'exec', 'zero execute-thing' + LineEnding));
+end;
+
+procedure WriteOpencodeStub(const StubDir: string);
+begin
+  WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'opencode',
+    '#!/bin/sh' + LineEnding +
+    'if [ "$1" = "--version" ]; then echo "opencode v2.3.0"; exit 0; fi' + LineEnding +
+    'if [ "$1" = "acp" ]; then echo "USAGE"; echo "  opencode acp [flags]"; exit 0; fi' + LineEnding +
+    'if [ "$1" = "run" ]; then echo "USAGE"; echo "  opencode run [message..]"; exit 0; fi' +
+    LineEnding +
+    'echo "USAGE"; echo "  opencode <subcommand> [flags] [<directory>]"' + LineEnding +
+    'exit 0' + LineEnding);
+end;
+
+procedure TTestDoctor.Test57_9_DoctorZero0130Ok;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
+      '#!/bin/sh' + LineEnding +
+      'if [ "$1" = "exec" ]; then echo read_file; echo skill; exit 0; fi' + LineEnding +
+      'if [ "$1" = "acp" ]; then echo "zero acp - serve ACP"; exit 0; fi' + LineEnding +
+      'echo "zero 0.13.0+up.9.ffd7bb21.databoar.0342e638.rmodel.sbxcompanion.acphard"' +
+      LineEnding + 'exit 0' + LineEnding);
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseDoctorArgs([]);
+    AssertTrue(OutT + ErrT, RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertEquals(0, Code);
+    AssertTrue(OutT, Pos('[ok] harness-build — zero 0.13.0', OutT) > 0);
+    AssertTrue(OutT, Pos('[ok] harness-acp', OutT) > 0);
+    AssertTrue(OutT, Pos('[ok] harness-tools', OutT) > 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.Test57_10_DoctorOpencodeInfoAcpOk;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    WriteOpencodeStub(StubDir);
+    { No zero anywhere on PATH: the doctor must not need it. }
+    DeleteFile(IncludeTrailingPathDelimiter(StubDir) + 'zero');
+    KpSetEnv('PATH', IncludeTrailingPathDelimiter(Root) + 'bin' + PathSeparator + StubDir +
+      PathSeparator + '/usr/bin' + PathSeparator + '/bin');
+    KpSetEnv('KP_HARNESS_CMD', 'opencode');
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseDoctorArgs([]);
+    AssertTrue(OutT + ErrT, RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertEquals(0, Code);
+    AssertTrue(OutT, Pos('[info] harness-build — opencode v2.3.0', OutT) > 0);
+    AssertTrue(OutT, Pos('tokens=n/d', OutT) > 0);
+    AssertTrue(OutT, Pos('[ok] harness-acp', OutT) > 0);
+    AssertTrue(OutT, Pos('[fail] harness', OutT) = 0);
+    AssertTrue(OutT, Pos('zero ausente', OutT) = 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.Test57_11_DoctorMissingHarnessFails;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    KpSetEnv('KP_HARNESS_CMD', 'kp-harness-inexistente-57');
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseDoctorArgs([]);
+    AssertFalse(RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertEquals(ExitDoctorFail, Code);
+    AssertTrue(OutT, Pos('[fail] harness-build — kp-harness-inexistente-57 ausente no PATH', OutT) > 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.Test57_12_DoctorHarnessWithoutAcpFails;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
+      '#!/bin/sh' + LineEnding +
+      'if [ "$1" = "exec" ]; then echo read_file; echo skill; exit 0; fi' + LineEnding +
+      'if [ "$1" = "--version" ]; then echo "zero 0.13.0"; exit 0; fi' + LineEnding +
+      'echo "unknown command \"$1\"" >&2' + LineEnding + 'exit 2' + LineEnding);
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseDoctorArgs([]);
+    AssertFalse(RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertEquals(ExitDoctorFail, Code);
+    AssertTrue(OutT, Pos('[fail] harness-acp', OutT) > 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.Test57_13_DoctorExecSubcommandProbed;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    WriteOpencodeStub(StubDir);
+    KpSetEnv('KP_HARNESS_CMD', 'opencode');
+    KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', 'run');
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseDoctorArgs([]);
+    AssertTrue(OutT + ErrT, RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertTrue(OutT, Pos('[ok] harness-exec — opencode run', OutT) > 0);
+    { The default zero stub rejects an unknown subcommand with exit 2. }
+    WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
+      '#!/bin/sh' + LineEnding +
+      'if [ "$1" = "acp" ]; then echo "zero acp - serve ACP"; exit 0; fi' + LineEnding +
+      'if [ "$1" = "--version" ]; then echo "zero 0.13.0"; exit 0; fi' + LineEnding +
+      'exit 2' + LineEnding);
+    KpSetEnv('KP_HARNESS_CMD', 'zero');
+    KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', 'nope');
+    AssertFalse(RunDoctor(Root, Opt, OutT, ErrT, Code));
+    AssertTrue(OutT, Pos('[fail] harness-exec', OutT) > 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.Test57_14_StatusUsesHarnessCmd;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    WriteOpencodeStub(StubDir);
+    KpSetEnv('KP_HARNESS_CMD', 'opencode');
+    Opt := ParseDoctorArgs([]);
+    AssertTrue(OutT + ErrT, RunStatus(Root, Opt, OutT, ErrT, Code));
+    AssertTrue(OutT, Pos('opencode v2.3.0', OutT) > 0);
+  finally
     Restore(OldPath, OldHome);
   end;
 end;

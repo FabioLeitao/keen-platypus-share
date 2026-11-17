@@ -5,7 +5,7 @@ unit testkpinstall;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, kpinstall, kpcommon, kpharness, kphealth;
+  Classes, SysUtils, fpcunit, testregistry, kptesttmp, kpinstall, kpcommon, kpharness, kphealth;
 
 type
   TTestInstall = class(TTestCase)
@@ -64,6 +64,7 @@ begin
     AssertTrue(Pos('SETUP.md', ErrT) > 0);
   finally
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Empty);
   end;
 end;
 
@@ -92,6 +93,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('CI', OldCi);
+    RemoveTestTree(Stub);
   end;
 end;
 
@@ -122,6 +124,7 @@ begin
     AssertEquals('zero-user-script', PickInstallTag(ikZero));
   finally
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Stub);
   end;
 end;
 
@@ -140,6 +143,7 @@ begin
     AssertEquals('ollama-brew', PickInstallTag(ikOllama));
   finally
     KpSetEnv('PATH', OldPath);
+    RemoveTestTree(Stub);
   end;
 end;
 
@@ -164,7 +168,7 @@ end;
 
 procedure TTestInstall.TestZeroUserScriptUsesPrivateInstallDir;
 var
-  Stub, OldPath, OutLog, DirLog, OutT, ErrT, ScriptPath, ParentDir, ModeLine: string;
+  Stub, OldPath, OldHome, Home, OutLog, DirLog, OutT, ErrT, ScriptPath, ParentDir, ModeLine: string;
   SL: TStringList;
   Code: Integer;
 begin
@@ -191,9 +195,10 @@ begin
     'if [ -x /bin/chmod ]; then /bin/chmod 700 "$out"; fi' + LineEnding +
     'exit 0' + LineEnding);
   OldPath := KpGetenv('PATH');
+  OldHome := KpGetenv('HOME');
+  Home := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-install-home-' + IntToStr(GetProcessID);
   try
-    KpSetEnv('HOME', IncludeTrailingPathDelimiter(GetTempDir) + 'kp-install-home-' +
-      IntToStr(GetProcessID));
+    KpSetEnv('HOME', Home);
     ForceDirectories(KpGetenv('HOME') + DirectorySeparator + '.local' + DirectorySeparator + 'bin');
     KpSetEnv('PATH', Stub);
     if not TryInstallDep(ikZero, True, False, OutT, ErrT, Code) then
@@ -225,6 +230,10 @@ begin
     end;
   finally
     KpSetEnv('PATH', OldPath);
+    { HOME pointed at a dir this test removes; later tests must not inherit it. }
+    KpSetEnv('HOME', OldHome);
+    RemoveTestTree(Stub);
+    RemoveTestTree(Home);
   end;
 {$ELSE}
   { Unix-only }
@@ -290,6 +299,8 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('KP_HOST_POSTURE', OldPosture);
+    RemoveTestTree(Stub);
+    RemoveTestTree(Root);
   end;
 end;
 
@@ -326,6 +337,7 @@ begin
     AssertEquals('', ScapContentResolved);
   finally
     KpSetEnv('KP_OSCAP_CONTENT', OldContent);
+    RemoveTestTree(Dir);
   end;
 end;
 

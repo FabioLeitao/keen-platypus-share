@@ -31,8 +31,8 @@ portable_run() {
   local root stub empty_home state skills_lock out_file status_val
   root="$(portable_kp_root)"
   stub="${root}/tests/fixtures/bin-stubs"
-  empty_home="$(mktemp -d "${BATS_TMPDIR}/kp-portable-home.XXXXXX")"
-  state="$(mktemp -d "${BATS_TMPDIR}/kp-portable-state.XXXXXX")"
+  empty_home="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-portable-home.XXXXXX")"
+  state="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-portable-state.XXXXXX")"
   # Non-existent lock → skill checks are [info], not [fail] (keen-platypus#101/#102).
   skills_lock="${state}/does-not-exist-skills.lock"
   mkdir -p "${state}/health-state"
@@ -72,12 +72,12 @@ portable_run() {
 @test "portable env: kp-code-review runs against a temp example file" {
   local root example_repo sample
   root="$(portable_kp_root)"
-  example_repo="$(mktemp -d "${BATS_TMPDIR}/kp-example-repo.XXXXXX")"
+  example_repo="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-example-repo.XXXXXX")"
   sample="${example_repo}/sample.md"
   printf '# sample\n\nNo secrets here.\n' >"$sample"
   stub="${root}/tests/fixtures/bin-stubs"
-  empty_home="$(mktemp -d "${BATS_TMPDIR}/kp-portable-home.XXXXXX")"
-  state="$(mktemp -d "${BATS_TMPDIR}/kp-portable-state.XXXXXX")"
+  empty_home="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-portable-home.XXXXXX")"
+  state="$(mktemp -d "${BATS_TEST_TMPDIR}/kp-portable-state.XXXXXX")"
   out_file="${state}/combined.out"
   (
     cd /tmp || exit 1

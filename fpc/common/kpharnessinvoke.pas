@@ -17,6 +17,10 @@ const
 
 function HarnessCmd: string;
 function HarnessSubcommand: string;
+{ True when KP_HARNESS_CMD (default zero) names the zero, by base name. Checks that
+  exist only in the zero (skills.lock, exec --plan --list-tools, its installer)
+  run only then (keen-platypus#469). }
+function HarnessIsZero: Boolean;
 procedure FillHarnessArgv(const Extra: array of string; Args: TStrings);
 function InvokeHarness(const Extra: array of string; out Combined: string;
   out Code: Integer): Boolean;
@@ -52,6 +56,16 @@ begin
   Result := Trim(KpGetenv('KP_HARNESS_EXEC_SUBCOMMAND'));
   if Result = '' then
     Result := DefaultHarnessSub;
+end;
+
+function HarnessIsZero: Boolean;
+var
+  Base: string;
+begin
+  Base := ExtractFileName(HarnessCmd);
+  if LowerCase(ExtractFileExt(Base)) = '.exe' then
+    Base := ChangeFileExt(Base, '');
+  Result := Base = DefaultHarnessCmd;
 end;
 
 procedure FillHarnessArgv(const Extra: array of string; Args: TStrings);

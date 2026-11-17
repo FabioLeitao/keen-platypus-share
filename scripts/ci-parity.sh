@@ -46,9 +46,10 @@ EOF
 }
 
 host_home="${HOME}"
-# run-kp-tests.sh puts clones under $HOME/.cache when BATS_TMPDIR is unset.
-# The room sets HOME to an empty dir on /tmp; keep the host cache so the
-# suite does not fill the tmpfs. The runner's own HOME is a real disk.
+# run-kp-tests.sh creates the run's TMPDIR under BATS_TMPDIR, else under
+# $HOME/.cache/bats-tmp (keen-platypus#463). The room sets HOME to an empty dir
+# on /tmp; pass the host cache so the suite does not fill the tmpfs. The
+# runner's own HOME is a real disk.
 HOST_BATS_TMPDIR="${BATS_TMPDIR:-${host_home}/.cache/bats-tmp}"
 
 host_lookup() {
@@ -303,7 +304,10 @@ run_fpc_job() {
     cd "$SRC/fpc/tests"
     units="$(mktemp -d)"
     fpc -Mobjfpc -Scghi -O1 -B -dKP_LICENSE_TEST_OVERRIDE -Fu"$SRC/fpc/common" -FU"$units" -FE. run_fpc_tests.pas
-    ./run_fpc_tests --all --format=plain
+    # shellcheck source=scripts/lib/kp-tmp-hygiene.sh
+    source "$SRC/scripts/lib/kp-tmp-hygiene.sh"
+    # Own TMPDIR: a test that leaves anything behind fails the job (#461, #463).
+    kp_run_tmp_hygiene "ci-parity fpcunit" ./run_fpc_tests --all --format=plain
     "$SRC/scripts/license-override-rebuild.sh"
     rm -rf "$units"
   )

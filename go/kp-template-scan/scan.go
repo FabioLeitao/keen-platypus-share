@@ -194,14 +194,7 @@ func runTemplateScan(args []string, argv0 string, stdout, stderr io.Writer) int 
 		}
 		cap, pcapPath, captureActive := startExfilCapture()
 		out, st := kpscan.RunArgv(argv, nTO+30, strings.NewReader(""))
-		if cap != nil && cap.Process != nil {
-			_ = cap.Process.Signal(os.Interrupt)
-			_ = cap.Wait()
-		}
-		if captureActive && pcapPath != "" {
-			reportDNSExfil(pcapPath, stderr)
-			_ = os.Remove(pcapPath)
-		}
+		stopExfilCapture(cap, pcapPath, captureActive, stderr)
 		if err := kpscan.RedactBytesPrefixed(redactBin, out, "    ", stdout); err != nil {
 			fmt.Fprintln(stderr, "    [!] kp-redact falhou ao processar saída do scanner — metadados omitidos")
 		}

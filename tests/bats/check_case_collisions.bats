@@ -11,7 +11,7 @@ setup_repo() {
 }
 
 @test "check-case-collisions fails on tracked paths that differ only by case" {
-  local repo="${BATS_TMPDIR}/kp-case-collision-${BATS_TEST_NUMBER}"
+  local repo="${BATS_TEST_TMPDIR}/kp-case-collision-${BATS_TEST_NUMBER}"
   setup_repo "$repo"
   printf 'upper\n' >"$repo/A.md"
   printf 'lower\n' >"$repo/a.md"
@@ -25,7 +25,7 @@ setup_repo() {
 }
 
 @test "check-case-collisions accepts unique paths with spaces and accents" {
-  local repo="${BATS_TMPDIR}/kp-case-collision-${BATS_TEST_NUMBER}"
+  local repo="${BATS_TEST_TMPDIR}/kp-case-collision-${BATS_TEST_NUMBER}"
   setup_repo "$repo"
   printf 'one\n' >"$repo/space name.md"
   printf 'two\n' >"$repo/árvore.md"

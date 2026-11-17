@@ -23,11 +23,17 @@ if ! command -v bats >/dev/null 2>&1; then
   exit 1
 fi
 
-# Hermetic tests clone the full repo under BATS_TMPDIR (kp_lint_only, kp_clone_test_repo, …).
-# Default /tmp is often a small tmpfs; a full check-all can fill it and git clone fails with
-# exit 128 ("No space left on device") — misread as gofmt/lint failures. Prefer disk under $HOME.
-export BATS_TMPDIR="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"
-mkdir -p "$BATS_TMPDIR"
+# Where the temp files go (keen-platypus#463). bats 1.11 ignores BATS_TMPDIR from the
+# environment and sets it to ${TMPDIR:-/tmp}, so the old `export BATS_TMPDIR=...` here
+# never took effect: the suite always wrote to /tmp. Now the bats run alone gets
+# TMPDIR, TMP and TEMP set to a directory of its own (kp_run_tmp_hygiene below),
+# which the tests and the binaries they run both see. That directory sits under
+# KP_TEST_TMP_BASE: BATS_TMPDIR when the caller sets it (ci-parity.sh keeps the
+# host cache there), else $HOME/.cache/bats-tmp, on disk, because the hermetic
+# tests clone the full repo and /tmp is often a small tmpfs. The run fails listing
+# whatever the suite left there, any name, and the directory is always removed.
+KP_TEST_TMP_BASE="${BATS_TMPDIR:-$HOME/.cache/bats-tmp}"
+mkdir -p "$KP_TEST_TMP_BASE"
 
 # CI does not set KP_RUN_NO_OTEL. Inheriting a developer opt-out skips the
 # default kp-otel wrap, so stdout/stderr regressions never fail locally (PR #354).
@@ -59,10 +65,9 @@ echo "run-kp-tests: cargo build --release (kp-otel)" >&2
 (cd "$ROOT/rust/kp-otel" && cargo build --release)
 
 # Run the files in parallel, never the tests inside one file: the tests of a file use
-# fixed paths under BATS_TMPDIR (kp-tshark-stub.log, kp-lynx/kp.db, stage45/in.json), and
-# 3 of 380 failed on 2026-11-12 when --jobs also split a file; across files only, 4 of 4
-# runs passed. Different files also share BATS_TMPDIR, so if one flakes, KP_BATS_JOBS=1
-# runs serially. The cap of 4 keeps a many-core host from starving its other work.
+# fixed paths when a file shares one, and 3 of 380 failed on 2026-11-12 when --jobs also
+# split a file; across files only, 4 of 4 runs passed. Different files also share the
+# run's TMPDIR, so if one flakes, KP_BATS_JOBS=1 runs serially. The cap of 4 keeps a many-core host from starving its other work.
 # shellcheck source=scripts/lib/kp-bats-verify.sh
 source "$ROOT/scripts/lib/kp-bats-verify.sh"
 BATS_JOBS="${KP_BATS_JOBS:-$(nproc 2>/dev/null || echo 1)}"
@@ -76,20 +81,42 @@ if (( BATS_JOBS > 1 )); then
   bats_args+=(--jobs "$BATS_JOBS" --no-parallelize-within-files)
 fi
 
-tap="$(mktemp "$BATS_TMPDIR/run-kp-tests.XXXXXX")"
-trap 'rm -f "$tap"' EXIT
+# shellcheck source=scripts/lib/kp-tmp-hygiene.sh
+source "$ROOT/scripts/lib/kp-tmp-hygiene.sh"
+# The TAP file stays outside the directory the detector examines.
+tap="$(mktemp "$KP_TEST_TMP_BASE/run-kp-tests.XXXXXX")"
+KP_TMP_HYGIENE_DIR=""
+cleanup() {
+  rm -f "$tap"
+  if [[ -n "$KP_TMP_HYGIENE_DIR" && -d "$KP_TMP_HYGIENE_DIR" ]]; then
+    chmod -R u+w "$KP_TMP_HYGIENE_DIR"
+    rm -rf "$KP_TMP_HYGIENE_DIR"
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+bats_rc=0
+run_suite() {
+  bats "${bats_args[@]}" "$ROOT/tests/bats" | tee "$tap"
+  bats_rc="${PIPESTATUS[0]}"
+}
 
 start=$SECONDS
-rc=0
-bats "${bats_args[@]}" "$ROOT/tests/bats" | tee "$tap" || rc="${PIPESTATUS[0]}"
+hygiene_rc=0
+TMPDIR="$KP_TEST_TMP_BASE" kp_run_tmp_hygiene "run-kp-tests" run_suite || hygiene_rc=$?
 elapsed=$((SECONDS - start))
 
 echo "run-kp-tests: ${elapsed}s wall time (jobs=${BATS_JOBS})"
 # An exit code alone cannot tell a real run from a stub bats that exits 0.
 kp_bats_verify_tap "$tap" || exit 1
-kp_bats_verify_exit "$rc" "$tap" || exit 1
+kp_bats_verify_exit "$bats_rc" "$tap" || exit 1
 if (( elapsed > MAX_WALL_SEC )); then
   echo "run-kp-tests: FALHA — suite excedeu ${MAX_WALL_SEC}s (design hermético)" >&2
   exit 1
 fi
-exit "$rc"
+if ((bats_rc == 0 && hygiene_rc != 0)); then
+  echo "run-kp-tests: FALHA — a suíte deixou entradas no TMPDIR da execução (lista acima; keen-platypus#463)" >&2
+  exit 1
+fi
+exit "$bats_rc"

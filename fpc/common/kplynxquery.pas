@@ -118,7 +118,7 @@ function DefaultReconDir: string;
 begin
   Result := Trim(KpGetenv('ZERO_RECON_OUT_DIR'));
   if Result = '' then
-    Result := ExpandTildePath('~/Projects/dev/obsidian-vault/lab-op/infra/recon-reports');
+    Result := ExpandTildePath('~/Projects/dev/recon-reports');
 end;
 
 procedure CollectSources(const RepoRoot: string; Paths: TStrings);

@@ -19,6 +19,8 @@ source "$REPO_ROOT/scripts/lib/kp-git-hooks.sh"
 source "$REPO_ROOT/scripts/lib/kp-gates.sh"
 # shellcheck source=scripts/lib/kp-pre-push-stamp.sh
 source "$REPO_ROOT/scripts/lib/kp-pre-push-stamp.sh"
+# shellcheck source=scripts/lib/kp-tmp-hygiene.sh
+source "$REPO_ROOT/scripts/lib/kp-tmp-hygiene.sh"
 
 FAST=0
 SKIP_SEMGREP=0
@@ -350,7 +352,8 @@ run_fpc_rewrite() {
     cd "$REPO_ROOT/fpc/tests"
     units="$(mktemp -d)"
     fpc -Mobjfpc -Scghi -O1 -B -dKP_LICENSE_TEST_OVERRIDE -Fu"$REPO_ROOT/fpc/common" -FU"$units" -FE. run_fpc_tests.pas
-    ./run_fpc_tests --all --format=plain
+    # Own TMPDIR: a test that leaves anything behind fails the gate (#461, #463).
+    kp_run_tmp_hygiene "fpcunit" ./run_fpc_tests --all --format=plain
     rm -rf "$units"
     "$REPO_ROOT/scripts/license-override-rebuild.sh"
   )

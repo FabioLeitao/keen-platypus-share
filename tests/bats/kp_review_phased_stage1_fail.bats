@@ -4,15 +4,15 @@
 load test_helper
 
 phased_env() {
-  export HOME="${BATS_TMPDIR}/kp-phased-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-phased-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
   export KP_REVIEW_ROOT="${KP_ROOT}"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-phased-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-phased-${BATS_TEST_NUMBER}.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_HARNESS_CMD="zero-phased"
   export KP_HARNESS_TRANSPORT="exec"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-phased-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-phased-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_FAIL_PROVIDER KP_GH_STUB_DIFF_FAIL \
@@ -23,7 +23,7 @@ phased_env() {
 @test "kp-review-phased reports stage 1 kp-code-review failure (rc and stderr)" {
   phased_env
   local stub
-  stub="${BATS_TMPDIR}/kp-cr-211-${BATS_TEST_NUMBER}"
+  stub="${BATS_TEST_TMPDIR}/kp-cr-211-${BATS_TEST_NUMBER}"
   cat >"$stub" <<'EOF'
 #!/bin/sh
 echo "cthreads regression stub" >&2

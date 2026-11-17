@@ -9,7 +9,7 @@ verify() {
 }
 
 tap_file() {
-  local f="${BATS_TMPDIR}/kp-bats-verify-${BATS_TEST_NUMBER}.tap"
+  local f="${BATS_TEST_TMPDIR}/kp-bats-verify-${BATS_TEST_NUMBER}.tap"
   printf '%b' "$1" >"$f"
   printf '%s' "$f"
 }
@@ -55,7 +55,7 @@ tap_file() {
 }
 
 @test "kp_bats_verify_tap refuses a missing file" {
-  verify "${BATS_TMPDIR}/kp-bats-verify-does-not-exist.tap"
+  verify "${BATS_TEST_TMPDIR}/kp-bats-verify-does-not-exist.tap"
   [ "$status" -eq 1 ]
   [[ "$output" == *"did not run the suite"* ]]
 }

@@ -619,7 +619,7 @@ kp-status --json                     # foto desta máquina; exit 0 quando a foto
 kp-doctor --json                     # controle declarado contra o que este host impõe; exit 1 na contradição
 ```
 
-`kp-status` não sonda alvo e não instala. `kp-doctor` fica com o hash da skill, a sombra de PATH, a tag de perfil em loopback ausente no `ollama list` (uma linha por tag), e a linha do cliente Pipelock. Também roda `zero exec --plan --list-tools` (sem modelo) e falha quando a tool `skill` não está visível (keen-platypus#393). `kp-health` faz a mesma sonda. A escada phased continua em ACP; essa sonda não troca o transporte. Binário do checkout que perde o `PATH` para outro arquivo vira **`warn`** no `kp-health`, com os dois caminhos. Pipelock ausente é info, salvo `KP_PIPELOCK_REQUIRED=1`. Doctor limpo não libera execução de skill.
+`kp-status` não sonda alvo e não instala. `kp-doctor` fica com o hash da skill, a sombra de PATH, a tag de perfil em loopback ausente no `ollama list` (uma linha por tag), e a linha do cliente Pipelock. Toda sonda do harness usa `KP_HARNESS_CMD` (padrão `zero`). A regra de versão só existe para harness conhecido: o `zero` precisa de `X.Y.Z >= 0.10.0` (timeout de header e usage no ACP, Twigpine/zero#1106 e #1137, tag `v0.10.0`) ou do sufixo legado `hdrtimeout`/`acpusage`. Outro harness vira **`info`** com a linha do `--version`: usage e timeout de header só se confirmam pelo relatório (`tokens=n/d` indica falta de usage). Sondas de capacidade sem modelo: `<harness> acp --help` precisa sair 0 com a ajuda do próprio subcomando, e `<harness> <sub> --help` também, quando `KP_HARNESS_EXEC_SUBCOMMAND` está definido; saída 0 com a ajuda da raiz é **`info`**. Com o `zero`, roda ainda `zero exec --plan --list-tools` (sem modelo) e falha quando a tool `skill` não está visível (keen-platypus#393); o `kp-health` faz a mesma sonda, também só para o `zero`; com qualquer outro harness `harness-tools` é **`info`** (keen-platypus#467, #469). Com outro harness, a checagem do `skills.lock` é **`info`**: esse lock é do zero. A escada phased continua em ACP; essa sonda não troca o transporte. Binário do checkout que perde o `PATH` para outro arquivo vira **`warn`** no `kp-health`, com os dois caminhos. Pipelock ausente é info, salvo `KP_PIPELOCK_REQUIRED=1`. Doctor limpo não libera execução de skill.
 
 `grype` é SCA do diretório alvo e `--install-missing` oferece o pacote quando o binário falta. `oscap` e `lynis` auditam o host onde o KP roda, não o repositório. Ficam desligados sem `KP_HOST_POSTURE=1`, que também liga a instalação deles. Sem a variável, health e doctor imprimem uma linha info com o interruptor. O conteúdo SCAP é `KP_OSCAP_CONTENT` ou `/usr/share/xml/scap/ssg/content`. Perfil ou conteúdo declarado e incompleto falha o `kp-doctor` só com a postura ligada. Pacotes: brew `grype` / `lynis` / `openscap`; apt e dnf `lynis` e `openscap-scanner`; conteúdo no apt `ssg-base` (derivada Debian: `ssg-debderived`); dnf `scap-security-guide`. O apt não tem pacote `grype`. O KP não roda script de instalação baixado.
 
@@ -948,6 +948,10 @@ distinguem status HTTP de erro TLS/conexão (sem texto enganoso `curl_ok`).
 
 Webhook ou endpoint OTLP ausente é falha **barulhenta** (exit 3), não skip silencioso. Exit de `kp-otel` é sempre o comando encapsulado; falha de exportação só em stderr. Após qualquer edição em `skills/*/SKILL.md`,
 execute `kp-harness-setup` para o store global do harness coincidir com o clone (#101/#102).
+O `kp-harness-setup` usa `KP_HARNESS_CMD` (padrão `zero`). Ele instala as skills com `zero skills add`,
+e o `--install-deps` só instala o `zero`; com qualquer outro harness cada skill é **`info`** (carregue-as
+por esse harness) e um harness ausente falha com o nome dele. O `kp-health --install-missing` também
+só instala o `zero` e nomeia qualquer outro harness ausente (keen-platypus#469).
 
 ### Provedores `zero` (não a escada de review do KP)
 

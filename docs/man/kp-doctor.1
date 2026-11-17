@@ -5,7 +5,7 @@ kp-doctor \- Compare declared lab controls with what this host can enforce
 .SH SYNOPSIS
 .B kp-doctor [--json]
 .SH DESCRIPTION
-Compare declared lab controls with what this host can enforce. Exit 1 on a contradiction. Does not install and does not probe a scan target. Optional Pipelock is info when absent; KP_PIPELOCK_REQUIRED=1 promotes that absence to fail. oscap and lynis audit this host, not a repository; without KP_HOST_POSTURE=1 the doctor prints one info line and does not install them.
+Compare declared lab controls with what this host can enforce. Exit 1 on a contradiction. Does not install and does not probe a scan target. Optional Pipelock is info when absent; KP_PIPELOCK_REQUIRED=1 promotes that absence to fail. oscap and lynis audit this host, not a repository; without KP_HOST_POSTURE=1 the doctor prints one info line and does not install them. Harness probes use KP_HARNESS_CMD (default zero). Only known harnesses have a version rule: zero needs X.Y.Z >= 0.10.0 or the legacy hdrtimeout/acpusage build suffix. Any other harness is info: usage and header timeout are confirmed only by the report (tokens=n/d means no usage). Model-free probes: <harness> acp --help, and <harness> <sub> --help when KP_HARNESS_EXEC_SUBCOMMAND is set, must exit 0 with that subcommand's own help.
 .P
 Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
 Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.

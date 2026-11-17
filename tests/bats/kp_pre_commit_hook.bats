@@ -17,7 +17,7 @@ load test_helper
 }
 
 @test "pre-commit blocks a staged Python file with a ruff violation" {
-  local repo="${BATS_TMPDIR}/kp-pre-commit-ruff-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-pre-commit-ruff"
   mkdir -p "$repo"
   git -C "$repo" init -q
   git -C "$repo" config user.email "kp-pre-commit@test.invalid"
@@ -35,7 +35,7 @@ load test_helper
 }
 
 @test "pre-commit allows a clean staged Python file" {
-  local repo="${BATS_TMPDIR}/kp-pre-commit-clean-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-pre-commit-clean"
   mkdir -p "$repo"
   git -C "$repo" init -q
   git -C "$repo" config user.email "kp-pre-commit@test.invalid"
@@ -51,7 +51,7 @@ load test_helper
 }
 
 @test "pre-commit blocks a staged markdown file with a lint violation" {
-  local repo="${BATS_TMPDIR}/kp-pre-commit-md-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-pre-commit-md"
   mkdir -p "$repo/tests"
   git -C "$repo" init -q
   git -C "$repo" config user.email "kp-pre-commit@test.invalid"
@@ -69,7 +69,7 @@ load test_helper
 }
 
 @test "git hooks installed gate fails when hooksPath is unset on a checkout" {
-  local repo="${BATS_TMPDIR}/kp-hooks-gate-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-hooks-gate"
   mkdir -p "$repo/.githooks"
   git -C "$repo" init -q
   # shellcheck source=scripts/lib/kp-git-hooks.sh

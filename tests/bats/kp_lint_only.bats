@@ -14,7 +14,7 @@ load test_helper
 }
 
 @test "lint-only fails on a docs-guards probe and names docs-guards" {
-  local repo="${BATS_TMPDIR}/kp-lint-only-docs-guards-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-lint-only-docs-guards"
   kp_clone_test_repo "$repo"
   cp "$KP_ROOT/scripts/lib/kp-gates.sh" "$repo/scripts/lib/kp-gates.sh"
   cat >"$repo/tests/test_docs_zz_probe.py" <<'PY'
@@ -39,7 +39,7 @@ PY
 }
 
 @test "lint-only fails on unformatted Go and names gofmt" {
-  local repo="${BATS_TMPDIR}/kp-lint-only-gofmt-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-lint-only-gofmt"
   kp_clone_test_repo "$repo"
   cp "$KP_ROOT/scripts/lint-only.sh" "$repo/scripts/lint-only.sh"
   cp "$KP_ROOT/scripts/lib/kp-gates.sh" "$repo/scripts/lib/kp-gates.sh"
@@ -64,7 +64,7 @@ MOD
 }
 
 @test "lint-only fails on a ruff violation and names ruff-check" {
-  local repo="${BATS_TMPDIR}/kp-lint-only-ruff-$$"
+  local repo="${BATS_TEST_TMPDIR}/kp-lint-only-ruff"
   mkdir -p "$repo/scripts/lib"
   git -C "$repo" init -q
   cp "$KP_ROOT/scripts/lint-only.sh" "$repo/scripts/"

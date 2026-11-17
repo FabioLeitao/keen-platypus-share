@@ -14,7 +14,7 @@ setup_repo() {
   # shellcheck source=scripts/lib/kp-pre-push-stamp.sh
   source "$KP_ROOT/scripts/lib/kp-pre-push-stamp.sh"
   local repo stamp
-  repo="${BATS_TMPDIR}/stamp-write-${BATS_TEST_NUMBER}"
+  repo="${BATS_TEST_TMPDIR}/stamp-write-${BATS_TEST_NUMBER}"
   setup_repo "$repo"
   (
     cd "$repo"
@@ -51,7 +51,7 @@ setup_repo() {
   # shellcheck source=scripts/lib/kp-pre-push-stamp.sh
   source "$KP_ROOT/scripts/lib/kp-pre-push-stamp.sh"
   local repo stamp
-  repo="${BATS_TMPDIR}/stamp-fast-${BATS_TEST_NUMBER}"
+  repo="${BATS_TEST_TMPDIR}/stamp-fast-${BATS_TEST_NUMBER}"
   setup_repo "$repo"
   (
     cd "$repo"
@@ -72,8 +72,8 @@ setup_repo() {
 
 @test "pre-push skips when the stamp names HEAD and runs when it does not" {
   local repo marker sha stamp
-  repo="${BATS_TMPDIR}/stamp-hook-${BATS_TEST_NUMBER}"
-  marker="${BATS_TMPDIR}/stamp-hook-ran-${BATS_TEST_NUMBER}"
+  repo="${BATS_TEST_TMPDIR}/stamp-hook-${BATS_TEST_NUMBER}"
+  marker="${BATS_TEST_TMPDIR}/stamp-hook-ran-${BATS_TEST_NUMBER}"
   rm -f "$marker"
   setup_repo "$repo"
   mkdir -p "$repo/scripts" "$repo/.githooks"

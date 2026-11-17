@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "${1:-}" == "--version" ]]; then
-  echo "zero stub ${KP_ZERO_STUB_VERSION:-0.8.0+hdrtimeout.acpusage}"
+  # Real format is "zero X.Y.Z+..."; the default keeps the legacy-suffix line (#382, #467).
+  echo "zero ${KP_ZERO_STUB_VERSION:-stub 0.8.0+hdrtimeout.acpusage}"
+  exit 0
+fi
+if [[ "${1:-}" == "acp" && "${2:-}" == "--help" ]]; then
+  if [[ -n "${KP_ZERO_STUB_NO_ACP:-}" ]]; then
+    echo 'unknown command "acp"' >&2
+    exit 2
+  fi
+  echo 'zero acp — serve the Agent Client Protocol (ACP) over stdio'
   exit 0
 fi
 if [[ "${1:-}" == "exec" && "${2:-}" == "--plan" && "${3:-}" == "--list-tools" ]]; then

@@ -3,7 +3,7 @@
 load test_helper
 
 install_stub_path() {
-  local stubdir="${BATS_TMPDIR}/kp-install-curl-stub"
+  local stubdir="${BATS_TEST_TMPDIR}/kp-install-curl-stub"
   local out_log="${stubdir}/curl-out.log"
   local dir_log="${stubdir}/curl-dir.log"
   mkdir -p "$stubdir"
@@ -37,7 +37,7 @@ EOF
 }
 
 @test "kp-harness-setup --install-deps uses private dir for zero-user-script curl output (#277)" {
-  export HOME="${BATS_TMPDIR}/kp-install-home"
+  export HOME="${BATS_TEST_TMPDIR}/kp-install-home"
   mkdir -p "$HOME/.local/bin"
   local stubdir
   stubdir="$(install_stub_path)"
@@ -57,16 +57,16 @@ EOF
 }
 
 @test "kp-install zero-user-script does not follow symlink at legacy temp path (#277)" {
-  export HOME="${BATS_TMPDIR}/kp-install-home-symlink"
+  export HOME="${BATS_TEST_TMPDIR}/kp-install-home-symlink"
   mkdir -p "$HOME/.local/bin"
-  local tmp="${BATS_TMPDIR}/kp-install-tmp"
-  local victim="${BATS_TMPDIR}/kp-install-victim.txt"
+  local tmp="${BATS_TEST_TMPDIR}/kp-install-tmp"
+  local victim="${BATS_TEST_TMPDIR}/kp-install-victim.txt"
   rm -rf "$tmp"
   mkdir -p "$tmp"
   printf 'unchanged\n' >"$victim"
   ln -s "$victim" "$tmp/kp-zero-install.sh"
   local stubdir
   stubdir="$(install_stub_path)"
-  TMPDIR="$tmp" PATH="${stubdir}:/usr/bin:/bin:${KP_BIN}" kp_run "$KP_ROOT/fpc/kp-harness-setup/kp_harness_setup" --install-deps --yes
+  TMPDIR="$tmp" TMP="$tmp" TEMP="$tmp" PATH="${stubdir}:/usr/bin:/bin:${KP_BIN}" kp_run "$KP_ROOT/fpc/kp-harness-setup/kp_harness_setup" --install-deps --yes
   [[ "$(cat "$victim")" == 'unchanged' ]]
 }

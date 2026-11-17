@@ -5,7 +5,7 @@ kp-harness-setup \- Copy skills into the harness store
 .SH SYNOPSIS
 .B kp-harness-setup [--dry-run] [--json] [--install-deps [--yes]]
 .SH DESCRIPTION
-Copy skills into the harness store. --install-deps is TTY unless --yes.
+Copy skills into the harness store. --install-deps is TTY unless --yes. The harness is KP_HARNESS_CMD (default zero). Skills are installed with zero skills add and --install-deps installs only zero; with any other harness each skill is info and a missing harness fails naming it.
 .P
 Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
 Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.

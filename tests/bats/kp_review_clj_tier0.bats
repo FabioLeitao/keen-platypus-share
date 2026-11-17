@@ -4,14 +4,14 @@ load test_helper
 
 review_tier0_env_setup() {
   unset KP_REVIEW_SKIP_CLJ KP_REVIEW_CLJ_REQUIRED KP_REVIEW_CLJ_STUB_VERDICT
-  export XDG_CONFIG_HOME="${BATS_TMPDIR}/kp-review-tier0-xdg"
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/kp-review-tier0-xdg"
   mkdir -p "${XDG_CONFIG_HOME}/databoar"
-  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TMPDIR}/test-valid.lic"
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/test-valid.lic"
   printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
   export KP_LICENSE_CHECK_BIN="${KP_STUB_PATH}/kp-license-check-stub"
-  export KP_LICENSE_ED25519_PUB="${BATS_TMPDIR}/dummy-ed25519.pub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy-ed25519.pub"
   : >"$KP_LICENSE_ED25519_PUB"
-  export KP_SAGE_REMORA_DIR="${BATS_TMPDIR}/fake-remora-dir"
+  export KP_SAGE_REMORA_DIR="${BATS_TEST_TMPDIR}/fake-remora-dir"
   mkdir -p "$KP_SAGE_REMORA_DIR"
   export KP_REVIEW_CLJ_STUB_VERDICT=monitor
 }
@@ -38,9 +38,9 @@ review_tier0_env_setup() {
 
 @test "kp-review refuses a bare path before tier-0 (#390)" {
   review_tier0_env_setup
-  export HOME="${BATS_TMPDIR}/kp-review-home-tier0"
+  export HOME="${BATS_TEST_TMPDIR}/kp-review-home-tier0"
   mkdir -p "$HOME"
-  local target="${BATS_TMPDIR}/review-target-tier0.sh"
+  local target="${BATS_TEST_TMPDIR}/review-target-tier0.sh"
   printf '#!/usr/bin/env bash\necho ok\n' >"$target"
   chmod +x "$target"
   kp_run_stdout "$KP_BIN/kp-review" "$target" --profile stub-profile

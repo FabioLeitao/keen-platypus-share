@@ -3,11 +3,11 @@
 load test_helper
 
 @test "regression #89: subject_type+line together always 422" {
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-stub.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-stub.log"
   export KP_GH_STUB_PR_FILE="scan-target.sh"
   : >"$KP_GH_STUB_LOG"
 
-  local scan_target="${BATS_TMPDIR}/scan-target.sh"
+  local scan_target="${BATS_TEST_TMPDIR}/scan-target.sh"
   printf '#!/usr/bin/env bash\necho ok\n' >"$scan_target"
   chmod +x "$scan_target"
 

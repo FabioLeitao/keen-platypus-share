@@ -6,14 +6,14 @@ load test_helper
 # if a bare path reaches the harness again. ReviewAnswerSane stays in TTestKpReview.
 
 phased_env() {
-  export HOME="${BATS_TMPDIR}/kp-review-home-${BATS_TEST_NUMBER}"
+  export HOME="${BATS_TEST_TMPDIR}/kp-review-home-${BATS_TEST_NUMBER}"
   mkdir -p "$HOME"
-  export KP_GH_STUB_LOG="${BATS_TMPDIR}/gh-review-${BATS_TEST_NUMBER}.log"
+  export KP_GH_STUB_LOG="${BATS_TEST_TMPDIR}/gh-review-${BATS_TEST_NUMBER}.log"
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_HARNESS_CMD="zero-phased"
   export KP_HARNESS_TRANSPORT="exec"
-  export KP_ZERO_STUB_LOG="${BATS_TMPDIR}/zero-review-alias-${BATS_TEST_NUMBER}.jsonl"
+  export KP_ZERO_STUB_LOG="${BATS_TEST_TMPDIR}/zero-review-alias-${BATS_TEST_NUMBER}.jsonl"
   : >"$KP_ZERO_STUB_LOG"
   unset KP_REVIEW_LADDER_PROFILES KP_REVIEW_MATRIX KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT \
     ZERO_RESPONSE_HEADER_TIMEOUT ZERO_STREAM_IDLE_TIMEOUT
@@ -39,7 +39,7 @@ zcount() {
 
 @test "kp-review refuses a bare path and does not call the harness (#390)" {
   phased_env
-  local target="${BATS_TMPDIR}/review-target-${BATS_TEST_NUMBER}.sh"
+  local target="${BATS_TEST_TMPDIR}/review-target-${BATS_TEST_NUMBER}.sh"
   printf '#!/usr/bin/env bash\necho ok\n' >"$target"
   chmod +x "$target"
   kp_run "$KP_BIN/kp-review" "$target"
