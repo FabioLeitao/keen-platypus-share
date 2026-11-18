@@ -17,6 +17,7 @@ type
     procedure TestSelectPorts;
     procedure TestSkillHashParser;
     procedure TestSkillLockMissingIsInfo;
+    procedure Test59_ToolProbeUsesHarnessSubcommand;
     procedure TestSkillLockMissingEntryFails;
     procedure TestSkillLockStaleFails;
     procedure TestSkillLockMatchOk;
@@ -151,6 +152,41 @@ begin
   OldHome := KpGetenv('HOME');
   KpSetEnv('PATH', StubDir + PathSeparator + OldPath);
   KpSetEnv('KP_HEALTH_STATE_DIR', Root + '-state');
+end;
+
+{ 5.9 item 3 (keen-platypus#471): the tool-list probe uses KP_HARNESS_EXEC_SUBCOMMAND, as the doctor }
+procedure TTestHealth.Test59_ToolProbeUsesHarnessSubcommand;
+var
+  Opt: THealthOptions;
+  OutT, ErrT, OldSub: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  OldSub := KpGetenv('KP_HARNESS_EXEC_SUBCOMMAND');
+  try
+    { this zero lists its tools only under "run" }
+    WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
+      '#!/bin/sh' + LineEnding +
+      'echo "zero stub 0.1"' + LineEnding +
+      'if [ "$1" = run ]; then case " $* " in *" --list-tools "*) printf "%s\n" read_file skill ;; esac; exit 0; fi' +
+      LineEnding + 'if [ "$1" = exec ]; then exit 3; fi' + LineEnding +
+      'exit 0' + LineEnding);
+    KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', 'run');
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
+    Opt := ParseHealthArgs([]);
+    RunHealth(Root, Opt, OutT, ErrT, Code);
+    AssertTrue('a sonda usa o subcomando configurado: ' + OutT, Pos('run --plan --list-tools falhou', OutT + ErrT) = 0);
+    AssertTrue(OutT, Pos('exec --plan --list-tools falhou', OutT + ErrT) = 0);
+  finally
+    KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', OldSub);
+    KpSetEnv('PATH', OldPath);
+    KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
+  end;
 end;
 
 procedure TTestHealth.TestSkillLockMissingIsInfo;

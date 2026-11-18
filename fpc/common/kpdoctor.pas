@@ -318,13 +318,8 @@ const
   UnknownHarnessNote = 'capacidades (usage por chamada, timeout de header) não verificáveis ' +
     'por versão; confirme pelo relatório: tokens=n/d indica falta de usage';
 
-{ Binary name of KP_HARNESS_CMD, which may be a path; ".exe" dropped. }
-function HarnessBaseName(const Cmd: string): string;
-begin
-  Result := ExtractFileName(Cmd);
-  if LowerCase(ExtractFileExt(Result)) = '.exe' then
-    Result := ChangeFileExt(Result, '');
-end;
+{ HarnessBaseName (kpharnessinvoke) is the one normalization of the harness name: lowercase, ".exe"
+  dropped in any case, so Zero.exe is the zero here as in HarnessIsZero (keen-platypus#471). }
 
 function FindKnownHarness(const Cmd: string; out H: TKnownHarness): Boolean;
 var
@@ -387,6 +382,26 @@ begin
   Result := True;
 end;
 
+{ "name X.Y.Z-pre..." : the X.Y.Z token is followed by "-" (a "+" is build metadata) }
+function VersionIsPreRelease(const VersionLine: string): Boolean;
+var
+  Tok: string;
+  P, i: Integer;
+begin
+  Result := False;
+  Tok := Trim(VersionLine);
+  P := Pos(' ', Tok);
+  if P = 0 then
+    Exit;
+  Tok := TrimLeft(Copy(Tok, P + 1, MaxInt));
+  if (Tok <> '') and (Tok[1] in ['v', 'V']) then
+    Delete(Tok, 1, 1);
+  i := 1;
+  while (i <= Length(Tok)) and (Tok[i] in ['0'..'9', '.']) do
+    Inc(i);
+  Result := (i <= Length(Tok)) and (Tok[i] = '-');
+end;
+
 function HasAllMarkers(const Line, CsvMarkers: string): Boolean;
 var
   SL: TStringList;
@@ -419,8 +434,10 @@ begin
     Exit;
   end;
   Parsed := ParseHarnessSemver(Line, Ma, Mi, Pa);
+  { semver precedence: X.Y.Z-pre is below X.Y.Z, so a pre-release of the minimum does not meet it
+    (keen-platypus#471); build metadata (+...) does not count }
   if Parsed and ((Ma > H.MinMajor) or ((Ma = H.MinMajor) and ((Mi > H.MinMinor) or
-    ((Mi = H.MinMinor) and (Pa >= H.MinPatch))))) then
+    ((Mi = H.MinMinor) and ((Pa > H.MinPatch) or ((Pa = H.MinPatch) and not VersionIsPreRelease(Line))))))) then
   begin
     Status := 'ok';
     Detail := Line;

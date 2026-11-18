@@ -72,7 +72,7 @@
         "confirmed": { "type": "integer", "minimum": 0 },
         "refuted": { "type": "integer", "minimum": 0 },
         "unverified": { "type": "integer", "minimum": 0 },
-        "skipped_by_cap": { "type": "integer", "minimum": 0 },
+        "skipped_by_cap": { "type": "integer", "minimum": 0, "description": "Claims cut by KP_REVIEW_PHASED_MAX_CLAIMS, per answer and in total; equals len(capped_claims) when stage 2 ran (keen-platypus#464)." },
         "format_errors": { "type": "integer", "minimum": 0 }
       }
     },
@@ -84,6 +84,16 @@
       "type": "array",
       "description": "Changed paths left out of review, each with the reason (keen-platypus#372).",
       "items": { "$ref": "#/$defs/isolated_file" }
+    },
+    "skipped_files": {
+      "type": "array",
+      "description": "Files stage 2 did not review, in diff order, each with the stdout reason and a stable code (keen-platypus#464). Present when stage 2 ran; absent on tier0_only. Not isolated_files: those are grounding isolation only.",
+      "items": { "$ref": "#/$defs/skipped_file" }
+    },
+    "capped_claims": {
+      "type": "array",
+      "description": "Claims cut by KP_REVIEW_PHASED_MAX_CLAIMS (keen-platypus#464): per_answer (past the limit of one answer) or total (past the run budget, lowest severity). counters.skipped_by_cap equals its length. Present when stage 2 ran.",
+      "items": { "$ref": "#/$defs/capped_claim" }
     },
     "claims": {
       "type": "array",
@@ -103,8 +113,65 @@
       "properties": {
         "label": { "type": "string", "minLength": 1, "maxLength": 1024 },
         "secs": { "type": "integer", "minimum": 0 },
-        "skill_loaded": { "type": "boolean" }
+        "skill_loaded": { "type": "boolean" },
+        "profile": { "type": "string", "maxLength": 128 },
+        "session_id": { "type": "string", "maxLength": 80 },
+        "model_requested": { "type": "string", "maxLength": 128 },
+        "models_responded": {
+          "type": "array",
+          "description": "Models that answered, from the source in model_source (keen-platypus#465); never the requested model nor the profile's.",
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "model_source": { "type": "string", "enum": ["session", "proxy", "alias"] },
+        "model_alias": { "type": "string", "maxLength": 128 },
+        "proxy_join": { "type": "string", "enum": ["not_consulted", "off", "matched", "ambiguous", "no_match", "unavailable"] },
+        "providers_responded": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "usage_source": { "type": "string", "enum": ["session_events", "transport", "none"] },
+        "prompt_tokens": { "type": "integer", "minimum": 0 },
+        "completion_tokens": { "type": "integer", "minimum": 0 },
+        "cached_tokens": { "type": "integer", "minimum": 0 },
+        "total_tokens": { "type": "integer", "minimum": 0 }
       }
+    },
+    "opinion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "profile", "models_responded", "model_source", "model_alias", "kind", "note"],
+      "properties": {
+        "stage": { "type": "string", "maxLength": 64 },
+        "profile": { "type": "string", "maxLength": 128 },
+        "models_responded": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "model_source": { "type": "string", "enum": ["session", "proxy", "alias"] },
+        "model_alias": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["confirmed", "refuted", "unverifiable", "unparseable", "call_failed"] },
+        "note": { "type": "string", "maxLength": 8192 }
+      }
+    },
+    "skipped_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "reason", "code"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "code": { "type": "string", "enum": ["lockfile", "binary", "max_file_bytes", "max_files"] }
+      }
+    },
+    "capped_claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "file", "line", "claim", "cap"],
+      "properties": {
+        "severity": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "file": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "line": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "claim": { "type": "string", "maxLength": 8192 },
+        "cap": { "type": "string", "enum": ["per_answer", "total"] },
+        "stage": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "source_file": { "type": "string", "minLength": 1, "maxLength": 1024 }
+      },
+      "if": { "properties": { "cap": { "const": "per_answer" } } },
+      "then": { "required": ["stage", "source_file"] }
     },
     "isolated_file": {
       "type": "object",
@@ -145,7 +212,12 @@
         "evidence": { "type": "string", "maxLength": 8192 },
         "refutation": { "type": "string", "maxLength": 8192 },
         "tier": { "type": "string", "maxLength": 64 },
-        "profile": { "type": "string", "maxLength": 128 }
+        "profile": { "type": "string", "maxLength": 128 },
+        "opinions": {
+          "type": "array",
+          "description": "Each per_claim row that called the harness, and a second opinion that refused without calling, in matrix order (keen-platypus#465). verdict/tier/profile still follow ADR-0015.",
+          "items": { "$ref": "#/$defs/opinion" }
+        }
       }
     }
   }

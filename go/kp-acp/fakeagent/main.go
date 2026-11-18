@@ -10,6 +10,13 @@
 //	FAKE_ACP_ANSWER         answer to any other question
 //	FAKE_ACP_FAIL_PROVIDER  the prompt fails when ZERO_PROVIDER equals this name
 //	FAKE_ACP_NO_USAGE       do not report token usage (like zero acp)
+//	FAKE_ACP_VERDICT_REQUIRES  a VALIDATE/REFUTE prompt without this text answers UNVERIFIABLE
+//	FAKE_ACP_SESSION_EVENTS_DIR  each prompt appends to <dir>/<session>/events.jsonl a "message" line
+//	                        (the prompt) and, unless the call fails, a "provider_usage" line, in the
+//	                        envelope of the real zero (keen-platypus#465)
+//	FAKE_ACP_RESOLVED_MODELS  comma list; the resolvedModel of each provider_usage, in turn
+//	FAKE_ACP_ON_PROMPT_CMD  executable run (no shell) at each prompt before answering, with
+//	                        FAKE_ACP_SESSION and FAKE_ACP_SEQ set; a non-zero exit fails the prompt
 package main
 
 import (
@@ -17,6 +24,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +41,8 @@ type fake struct {
 	model   map[string]string
 	mode    map[string]string
 	cancels map[string]context.CancelFunc
+	prompts int // prompts received by this process, for the resolvedModel rotation and FAKE_ACP_SEQ
+	events  int // event ids of the session files
 }
 
 var _ acp.Agent = (*fake)(nil)
@@ -55,14 +67,85 @@ func (f *fake) Initialize(context.Context, acp.InitializeRequest) (acp.Initializ
 }
 
 func (f *fake) options(sid string) []acp.SessionConfigOption {
-	vals := acp.SessionConfigSelectOptionsUngrouped{
-		{Name: "A", Value: "m-a"}, {Name: "B", Value: "m-b"},
-	}
+	vals := modelOptions()
 	return []acp.SessionConfigOption{{Select: &acp.SessionConfigOptionSelect{
 		Id: "model", Name: "Model", Type: "select",
 		CurrentValue: acp.SessionConfigValueId(f.model[sid]),
 		Options:      acp.SessionConfigSelectOptions{Ungrouped: &vals},
 	}}}
+}
+
+// modelOptions is the model list of every fake session; "auto" is the router alias (keen-platypus#465).
+func modelOptions() acp.SessionConfigSelectOptionsUngrouped {
+	return acp.SessionConfigSelectOptionsUngrouped{
+		{Name: "A", Value: "m-a"}, {Name: "B", Value: "m-b"}, {Name: "Auto", Value: "auto"},
+	}
+}
+
+// resolvedModelAt is the n-th (1-based) model of FAKE_ACP_RESOLVED_MODELS, in turn; "" when unset.
+func resolvedModelAt(list string, n int) string {
+	var models []string
+	for _, m := range strings.Split(list, ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			models = append(models, m)
+		}
+	}
+	if len(models) == 0 || n < 1 {
+		return ""
+	}
+	return models[(n-1)%len(models)]
+}
+
+// appendSessionEvents writes what the real zero writes to its session store for one prompt:
+// a "message" line with the prompt and, when the provider answered, a "provider_usage" line.
+func appendSessionEvents(dir, sid string, firstID int, prompt, resolved string, in, out int, failed bool) error {
+	sd := filepath.Join(dir, sid)
+	if err := os.MkdirAll(sd, 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(sd, "events.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //#nosec G304 -- test fake; directory set by the test
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	lines := []map[string]any{{
+		"id": fmt.Sprintf("ev-%d", firstID), "sessionId": sid, "sequence": firstID, "type": "message",
+		"createdAt": now, "payload": map[string]any{"role": "user", "content": prompt},
+	}}
+	if !failed {
+		payload := map[string]any{"promptTokens": in, "completionTokens": out, "reasoningTokens": 0, "totalTokens": in + out}
+		if resolved != "" {
+			payload["resolvedModel"] = resolved
+		}
+		lines = append(lines, map[string]any{
+			"id": fmt.Sprintf("ev-%d", firstID+1), "sessionId": sid, "sequence": firstID + 1, "type": "provider_usage",
+			"createdAt": now, "payload": payload,
+		})
+	}
+	for _, l := range lines {
+		b, err := json.Marshal(l)
+		if err != nil {
+			return err
+		}
+		if _, err := f.Write(append(b, '\n')); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runOnPromptCmd runs FAKE_ACP_ON_PROMPT_CMD, without a shell, as the test's stand-in for the proxy.
+func runOnPromptCmd(cmd, sid string, seq int) error {
+	if cmd == "" {
+		return nil
+	}
+	c := exec.Command(cmd) //#nosec G204 -- test fake; executable chosen by the test
+	c.Env = append(os.Environ(), "FAKE_ACP_SESSION="+sid, "FAKE_ACP_SEQ="+strconv.Itoa(seq))
+	if out, err := c.CombinedOutput(); err != nil {
+		return fmt.Errorf("on-prompt command failed: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 func (f *fake) NewSession(_ context.Context, p acp.NewSessionRequest) (acp.NewSessionResponse, error) {
@@ -138,8 +221,24 @@ func (f *fake) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptRespo
 	defer cancel()
 	first := strings.SplitN(text, "\n", 2)[0]
 	logf("prompt", map[string]any{"session": sid, "first_line": first, "chars": len(text), "text": text, "provider": os.Getenv("ZERO_PROVIDER")})
-	if fp := os.Getenv("FAKE_ACP_FAIL_PROVIDER"); fp != "" && fp == os.Getenv("ZERO_PROVIDER") {
-		return acp.PromptResponse{}, fmt.Errorf("provider error: fake %s overloaded", fp)
+	f.mu.Lock()
+	f.prompts++
+	seq := f.prompts
+	evID := f.events + 1
+	f.events += 2
+	f.mu.Unlock()
+	failProvider := os.Getenv("FAKE_ACP_FAIL_PROVIDER")
+	failed := failProvider != "" && failProvider == os.Getenv("ZERO_PROVIDER")
+	if dir := os.Getenv("FAKE_ACP_SESSION_EVENTS_DIR"); dir != "" {
+		if err := appendSessionEvents(dir, sid, evID, text, resolvedModelAt(os.Getenv("FAKE_ACP_RESOLVED_MODELS"), seq), 100, 7, failed); err != nil {
+			return acp.PromptResponse{}, err
+		}
+	}
+	if err := runOnPromptCmd(os.Getenv("FAKE_ACP_ON_PROMPT_CMD"), sid, seq); err != nil {
+		return acp.PromptResponse{}, err
+	}
+	if failed {
+		return acp.PromptResponse{}, fmt.Errorf("provider error: fake %s overloaded", failProvider)
 	}
 
 	if strings.Contains(text, "FAKE_ERROR") {
@@ -158,6 +257,24 @@ func (f *fake) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptRespo
 		perms = append(perms, f.permission(ctx, sid, "edit", "Edit file"))
 		perms = append(perms, f.permission(ctx, sid, "execute", "Run command"))
 	}
+	answer := stageAnswer(text)
+	out := fmt.Sprintf("%s\nmeta model=%s mode=%s session=%s first=%s perms=%s", answer, model, mode, sid, first, strings.Join(perms, ","))
+	_ = f.conn.SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.UpdateAgentMessageText("thinking aloud, ")})
+	_ = f.conn.SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.UpdateAgentMessageText(out)})
+	if os.Getenv("FAKE_ACP_NO_USAGE") != "" {
+		return acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
+	}
+	in, outTok := 100, 7
+	cached := 60
+	return acp.PromptResponse{StopReason: acp.StopReasonEndTurn, Usage: &acp.Usage{
+		InputTokens: in, OutputTokens: outTok, TotalTokens: in + outTok, CachedReadTokens: &cached,
+	}}, nil
+}
+
+// stageAnswer is the canned answer to one prompt. With FAKE_ACP_VERDICT_REQUIRES set, a VALIDATE or
+// REFUTE prompt that lacks that text gets UNVERIFIABLE: the stand-in for a model that needs the code
+// of the claimed line in the prompt to confirm (keen-platypus#466).
+func stageAnswer(text string) string {
 	answer := os.Getenv("FAKE_ACP_ANSWER")
 	switch {
 	case strings.Contains(text, "Stage CANDIDATES"):
@@ -180,22 +297,14 @@ func (f *fake) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptRespo
 		if answer == "" {
 			answer = "VERDICT|CONFIRMED|README.md:1|fake evidence"
 		}
+		if req := os.Getenv("FAKE_ACP_VERDICT_REQUIRES"); req != "" && !strings.Contains(text, req) {
+			answer = "VERDICT|UNVERIFIABLE||no code in prompt"
+		}
 	}
 	if answer == "" {
 		answer = "FAKE-ANSWER"
 	}
-	answer = strings.ReplaceAll(answer, "\\n", "\n")
-	out := fmt.Sprintf("%s\nmeta model=%s mode=%s session=%s first=%s perms=%s", answer, model, mode, sid, first, strings.Join(perms, ","))
-	_ = f.conn.SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.UpdateAgentMessageText("thinking aloud, ")})
-	_ = f.conn.SessionUpdate(ctx, acp.SessionNotification{SessionId: p.SessionId, Update: acp.UpdateAgentMessageText(out)})
-	if os.Getenv("FAKE_ACP_NO_USAGE") != "" {
-		return acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, nil
-	}
-	in, outTok := 100, 7
-	cached := 60
-	return acp.PromptResponse{StopReason: acp.StopReasonEndTurn, Usage: &acp.Usage{
-		InputTokens: in, OutputTokens: outTok, TotalTokens: in + outTok, CachedReadTokens: &cached,
-	}}, nil
+	return strings.ReplaceAll(answer, "\\n", "\n")
 }
 
 func (f *fake) Cancel(_ context.Context, p acp.CancelNotification) error {

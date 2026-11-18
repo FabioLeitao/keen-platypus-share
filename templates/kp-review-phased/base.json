@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "subject": "base",
-  "description": "KP question matrix for kp-review-phased --base (pre-PR local diff, #233). Same row fields as pr.json. Placeholders: per_file {base_ref} {repo} {title} {base_sha} {head_sha} {file} {scanner} {diff} {max_claims} {prior_claims}; per_claim adds {claim_loc} {claim_severity} {claim_text} {evidence_note} {prior_verdicts}.",
+  "description": "KP question matrix for kp-review-phased --base (pre-PR local diff, #233). Same row fields as pr.json. Placeholders: per_file {base_ref} {repo} {title} {base_sha} {head_sha} {file} {scanner} {diff} {max_claims} {prior_claims}; per_claim adds {claim_loc} {claim_severity} {claim_text} {evidence_note} {prior_verdicts}. {evidence_note} carries, for every per_claim row, a numbered excerpt of the claimed line from the new side of the diff (\"<n>| code\") and the diff of that file, in every transport and mode; with a checkout the read tools are a complement (keen-platypus#466).",
   "stages": [
     {
       "id": "candidates",

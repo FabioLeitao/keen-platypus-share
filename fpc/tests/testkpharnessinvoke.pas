@@ -19,6 +19,7 @@ type
     procedure TestProductionCodeDoesNotPinHarnessPath;
     { Tarefa 5.8 (#469) D5.8-8: zero-only checks key on the harness base name. }
     procedure Test58_HarnessIsZero;
+    procedure Test59_HarnessIsZeroIgnoresCase;
   end;
 
 implementation
@@ -277,6 +278,27 @@ begin
     AssertFalse(HarnessIsZero);
     KpSetEnv('KP_HARNESS_CMD', '/usr/local/bin/zero-fork');
     AssertFalse(HarnessIsZero);
+  finally
+    KpSetEnv('KP_HARNESS_CMD', OldCmd);
+  end;
+end;
+
+{ 5.9 item 2 (keen-platypus#471): one "is it the zero?", without regard to case }
+procedure TTestHarnessInvoke.Test59_HarnessIsZeroIgnoresCase;
+var
+  OldCmd: string;
+begin
+  OldCmd := KpGetenv('KP_HARNESS_CMD');
+  try
+    KpSetEnv('KP_HARNESS_CMD', '/opt/tools/Zero.exe');
+    AssertTrue('Zero.exe', HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', 'ZERO');
+    AssertTrue('ZERO', HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', 'zero.EXE');
+    AssertTrue('zero.EXE', HarnessIsZero);
+    KpSetEnv('KP_HARNESS_CMD', 'Zero-Fork.exe');
+    AssertFalse(HarnessIsZero);
+    AssertEquals('zero', HarnessBaseName('/opt/tools/Zero.EXE'));
   finally
     KpSetEnv('KP_HARNESS_CMD', OldCmd);
   end;

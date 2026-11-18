@@ -31,7 +31,12 @@ kp_run_tmp_hygiene() {
   local label="$1"
   shift
   local dir rc=0 left
-  dir="$(mktemp -d "${TMPDIR:-/tmp}/tmp-hygiene.XXXXXX")"
+  # The caller's `|| rc=$?` turns set -e off in here: a failed mktemp must stop it explicitly, or
+  # CMD would run with an empty TMPDIR (writing to /tmp) and pass unchecked (keen-platypus#471).
+  if ! dir="$(mktemp -d "${TMPDIR:-/tmp}/tmp-hygiene.XXXXXX")" || [[ -z "$dir" || ! -d "$dir" ]]; then
+    echo "${label}: mktemp -d falhou em ${TMPDIR:-/tmp}; nada foi rodado nem conferido (keen-platypus#471)" >&2
+    return 1
+  fi
   # shellcheck disable=SC2034 # read by the caller's signal trap (run-kp-tests.sh)
   KP_TMP_HYGIENE_DIR="$dir"
   # FPC GetTempDir reads TEMP, then TMP, then TMPDIR: set all three.

@@ -58,11 +58,13 @@ type
 
 function LocateAcpHelper(const RepoDir, Argv0: string): string;
 procedure ParsePromptResponse(Resp: TJSONObject; out R: TAcpPromptResult);
+{ One kp-acp response line to a JSON object, with its texts kept as UTF-8 bytes (keen-platypus#464). }
+function ParseAcpResponseLine(const Line: string; out Resp: TJSONObject; out Err: string): Boolean;
 
 implementation
 
 uses
-  kpcommon;
+  kpcommon, kpjsonutf8;
 
 const
   HelperName = 'kp-acp';
@@ -204,7 +206,6 @@ function TAcpHelper.Call(Req: TJSONObject; TimeoutMs: Integer; out Resp: TJSONOb
   out Err: string): Boolean;
 var
   Line, Text: string;
-  Data: TJSONData;
 begin
   Resp := nil;
   Err := '';
@@ -238,22 +239,8 @@ begin
       Err := 'kp-acp terminou sem responder (rc=' + IntToStr(FProc.ExitCode) + ')';
     Exit;
   end;
-  try
-    Data := GetJSON(Line);
-  except
-    on E: Exception do
-    begin
-      Err := 'kp-acp: resposta inválida: ' + E.Message;
-      Exit;
-    end;
-  end;
-  if not (Data is TJSONObject) then
-  begin
-    Data.Free;
-    Err := 'kp-acp: resposta não é um objeto JSON';
+  if not ParseAcpResponseLine(Line, Resp, Err) then
     Exit;
-  end;
-  Resp := TJSONObject(Data);
   { every request carries an id and the helper echoes it: a line that answers another request would pair a
     prompt with somebody else's verdict, so anything else is a broken protocol, never skipped }
   if Resp.Get('id', 0) <> FNextId then
@@ -321,6 +308,32 @@ begin
   end;
 end;
 
+function ParseAcpResponseLine(const Line: string; out Resp: TJSONObject; out Err: string): Boolean;
+var
+  Data: TJSONData;
+begin
+  Resp := nil;
+  Err := '';
+  Result := False;
+  try
+    Data := KpJsonParseUtf8(Line);
+  except
+    on E: Exception do
+    begin
+      Err := 'kp-acp: resposta inválida: ' + E.Message;
+      Exit;
+    end;
+  end;
+  if not (Data is TJSONObject) then
+  begin
+    Data.Free;
+    Err := 'kp-acp: resposta não é um objeto JSON';
+    Exit;
+  end;
+  Resp := TJSONObject(Data);
+  Result := True;
+end;
+
 procedure ParsePromptResponse(Resp: TJSONObject; out R: TAcpPromptResult);
 var
   U: TJSONObject;
@@ -329,9 +342,9 @@ var
   D: TJSONObject;
 begin
   R.Ok := Resp.Get('ok', False);
-  R.Text := Resp.Get('text', '');
-  R.Stop := Resp.Get('stop', '');
-  R.Err := Resp.Get('error', '');
+  R.Text := KpJsonGetUtf8(Resp, 'text');
+  R.Stop := KpJsonGetUtf8(Resp, 'stop');
+  R.Err := KpJsonGetUtf8(Resp, 'error');
   R.Secs := Resp.Get('secs', 0.0);
   R.HaveUsage := False;
   R.Input := 0;
@@ -358,8 +371,8 @@ begin
         D := TJSONObject(Den.Items[i]);
         if R.Denied <> '' then
           R.Denied := R.Denied + '; ';
-        R.Denied := R.Denied + D.Get('kind', '?') + ' "' + D.Get('title', '') + '" (' +
-          D.Get('reason', '') + ')';
+        R.Denied := R.Denied + KpJsonGetUtf8(D, 'kind', '?') + ' "' + KpJsonGetUtf8(D, 'title') + '" (' +
+          KpJsonGetUtf8(D, 'reason') + ')';
       end;
 end;
 

@@ -21,6 +21,8 @@ function HarnessSubcommand: string;
   exist only in the zero (skills.lock, exec --plan --list-tools, its installer)
   run only then (keen-platypus#469). }
 function HarnessIsZero: Boolean;
+{ Binary name of a harness command (may be a path), lowercase, ".exe" dropped in any case. }
+function HarnessBaseName(const Cmd: string): string;
 procedure FillHarnessArgv(const Extra: array of string; Args: TStrings);
 function InvokeHarness(const Extra: array of string; out Combined: string;
   out Code: Integer): Boolean;
@@ -58,14 +60,17 @@ begin
     Result := DefaultHarnessSub;
 end;
 
-function HarnessIsZero: Boolean;
-var
-  Base: string;
+function HarnessBaseName(const Cmd: string): string;
 begin
-  Base := ExtractFileName(HarnessCmd);
-  if LowerCase(ExtractFileExt(Base)) = '.exe' then
-    Base := ChangeFileExt(Base, '');
-  Result := Base = DefaultHarnessCmd;
+  Result := LowerCase(ExtractFileName(Trim(Cmd)));
+  if ExtractFileExt(Result) = '.exe' then
+    Result := ChangeFileExt(Result, '');
+end;
+
+{ the one "is it the zero?" of the KP (keen-platypus#469, #471): the doctor uses HarnessBaseName too }
+function HarnessIsZero: Boolean;
+begin
+  Result := HarnessBaseName(HarnessCmd) = DefaultHarnessCmd;
 end;
 
 procedure FillHarnessArgv(const Extra: array of string; Args: TStrings);

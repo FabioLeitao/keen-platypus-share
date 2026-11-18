@@ -36,6 +36,8 @@ type
     procedure Test57_12_DoctorHarnessWithoutAcpFails;
     procedure Test57_13_DoctorExecSubcommandProbed;
     procedure Test57_14_StatusUsesHarnessCmd;
+    procedure Test59_KnownHarnessIgnoresCase;
+    procedure Test59_PreReleaseOfTheMinimumFails;
   end;
 
 implementation
@@ -646,6 +648,33 @@ begin
   finally
     Restore(OldPath, OldHome);
   end;
+end;
+
+{ 5.9 item 2 (keen-platypus#471): the doctor's "is it the zero?" is the HarnessIsZero one }
+procedure TTestDoctor.Test59_KnownHarnessIgnoresCase;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('/opt/tools/Zero.exe', 'zero 0.13.0', St, Det);
+  AssertEquals('Zero.exe é o zero conhecido', 'ok', St);
+  JudgeHarnessVersion('ZERO', 'zero 0.9.0', St, Det);
+  AssertEquals('ZERO com versão baixa falha como o zero', 'fail', St);
+end;
+
+{ 5.9 item 4 (keen-platypus#471): a pre-release is below its release (semver precedence), so
+  0.10.0-rc1 does not meet the 0.10.0 minimum; build metadata (+...) does not count. }
+procedure TTestDoctor.Test59_PreReleaseOfTheMinimumFails;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.10.0-rc1', St, Det);
+  AssertEquals('0.10.0-rc1 < 0.10.0', 'fail', St);
+  JudgeHarnessVersion('zero', 'zero 0.10.0-rc.2+up.1', St, Det);
+  AssertEquals('fail', St);
+  JudgeHarnessVersion('zero', 'zero 0.10.0+up.1', St, Det);
+  AssertEquals('metadado de build não é pré-release', 'ok', St);
+  JudgeHarnessVersion('zero', 'zero 0.13.0-rc1', St, Det);
+  AssertEquals('pré-release de versão acima do mínimo', 'ok', St);
 end;
 
 initialization

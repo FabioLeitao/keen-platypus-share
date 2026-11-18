@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "pass-54",
+  "repo": "databoar/example",
+  "pr": "7",
+  "base_ref": null,
+  "head_sha": "abcdef0123456789abcdef0123456789abcdef01",
+  "status": "ok",
+  "counters": {
+    "files_reviewed": 1,
+    "claims": 1,
+    "confirmed": 1,
+    "refuted": 0,
+    "unverified": 0,
+    "skipped_by_cap": 2,
+    "format_errors": 0
+  },
+  "tiers_used": ["acp", "p", "validate"],
+  "isolated_files": [],
+  "skipped_files": [
+    {"path": "go.sum", "reason": "lockfile ou artefato gerado", "code": "lockfile"},
+    {"path": "img.bin", "reason": "arquivo binário", "code": "binary"},
+    {"path": "big.txt", "reason": "diff grande demais (4000 bytes > 3000)", "code": "max_file_bytes"},
+    {"path": "r2.txt", "reason": "acima de KP_REVIEW_PHASED_MAX_FILES=1", "code": "max_files"}
+  ],
+  "capped_claims": [
+    {"severity": "LOW", "file": "a.go", "line": "3", "claim": "tres", "cap": "per_answer", "stage": "candidates", "source_file": "a.go"},
+    {"severity": "LOW", "file": "b.go", "line": "9", "claim": "outra", "cap": "total"}
+  ],
+  "claims": [
+    {
+      "id": "claim-1",
+      "severity": "HIGH",
+      "file": "a.go",
+      "line": "1",
+      "in_diff": true,
+      "verdict": "confirmed",
+      "claim": "não 😀",
+      "evidence": "ok",
+      "refutation": "",
+      "tier": "validate",
+      "profile": "p"
+    }
+  ],
+  "calls": [
+    {"label": "candidates a.go", "secs": 1, "skill_loaded": true}
+  ]
+}

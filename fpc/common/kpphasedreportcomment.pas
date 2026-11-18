@@ -8,9 +8,20 @@ uses
   Classes, SysUtils;
 
 type
+  { one answer to one claim, with the model text already made (keen-platypus#465) }
+  TPhasedReportOpinion = record
+    Stage, Profile, Kind, Note, ModelText: string;
+  end;
+
   TPhasedReportClaim = record
     ID, Severity, FilePath, Line, Verdict, Claim, Evidence, Refutation, Tier, Profile: string;
     InDiff: Boolean;
+    Opinions: array of TPhasedReportOpinion;
+  end;
+
+  TPhasedReportCall = record
+    LabelText, Profile, ModelText: string;
+    TotalTokens: Integer;  { -1 when the call has no token source }
   end;
 
   TPhasedReportDoc = record
@@ -18,6 +29,7 @@ type
     FilesReviewed, ClaimCount, Confirmed, Refuted, Unverified, SkippedByCap: Integer;
     TiersUsed: string;
     ClaimRows: array of TPhasedReportClaim;
+    Calls: array of TPhasedReportCall;
   end;
 
 function LoadPhasedReportDoc(const Path: string; out Doc: TPhasedReportDoc; out Err: string): Boolean;
@@ -25,10 +37,34 @@ function FindPhasedClaim(const Doc: TPhasedReportDoc; const ID: string): Integer
 function BuildPhasedInlineComment(const Doc: TPhasedReportDoc; const ClaimIdx: Integer): string;
 function BuildPhasedSummaryComment(const Doc: TPhasedReportDoc): string;
 function PhasedSeverityPT(const S: string): string;
+{ "modelo: X (fonte: sessão|proxy|alias…)" of one call or opinion (keen-platypus#465) }
+function PhasedModelText(const Source, Alias, ProxyJoin: string; const Models: array of string): string;
 implementation
 
 uses
-  fpjson, jsonparser;
+  fpjson, jsonparser, kpjsonutf8;
+
+{ strings come back as the report's UTF-8 bytes; a plain AsString loses every accent (keen-platypus#464) }
+function JsonStr(Obj: TJSONObject; const Key: string): string; forward;
+
+{ the model text of a call or opinion object of the report }
+function ModelTextOf(Obj: TJSONObject): string;
+var
+  Arr: TJSONArray;
+  Models: array of string;
+  i: Integer;
+begin
+  Models := nil;
+  if Obj.Find('models_responded') is TJSONArray then
+  begin
+    Arr := TJSONArray(Obj.Find('models_responded'));
+    SetLength(Models, Arr.Count);
+    for i := 0 to Arr.Count - 1 do
+      Models[i] := KpJsonValueUtf8(Arr.Items[i]);
+  end;
+  Result := PhasedModelText(JsonStr(Obj, 'model_source'), JsonStr(Obj, 'model_alias'), JsonStr(Obj, 'proxy_join'),
+    Models);
+end;
 
 function JsonStr(Obj: TJSONObject; const Key: string): string;
 var
@@ -39,6 +75,8 @@ begin
     Exit('');
   if N is TJSONNull then
     Exit('');
+  if N.JSONType = jtString then
+    Exit(KpJsonValueUtf8(N));
   Result := N.AsString;
 end;
 
@@ -46,8 +84,8 @@ function LoadPhasedReportDoc(const Path: string; out Doc: TPhasedReportDoc; out 
 var
   SL: TStringList;
   Data: TJSONData;
-  Root, Counters, Item: TJSONObject;
-  Arr: TJSONArray;
+  Root, Counters, Item, Op: TJSONObject;
+  Arr, Ops: TJSONArray;
   Tiers: TJSONArray;
   i, j: Integer;
   TierList: TStringList;
@@ -63,7 +101,7 @@ begin
   SL := TStringList.Create;
   try
     SL.LoadFromFile(Path);
-    Data := GetJSON(SL.Text);
+    Data := KpJsonParseUtf8(SL.Text);
   finally
     SL.Free;
   end;
@@ -100,7 +138,7 @@ begin
       begin
         Tiers := Root.Find('tiers_used') as TJSONArray;
         for i := 0 to Tiers.Count - 1 do
-          TierList.Add(Tiers.Items[i].AsString);
+          TierList.Add(KpJsonValueUtf8(Tiers.Items[i]));
       end;
       Doc.TiersUsed := '';
       for i := 0 to TierList.Count - 1 do
@@ -130,12 +168,68 @@ begin
         Doc.ClaimRows[i].Tier := JsonStr(Item, 'tier');
         Doc.ClaimRows[i].Profile := JsonStr(Item, 'profile');
         Doc.ClaimRows[i].InDiff := Item.Get('in_diff', False);
+        Doc.ClaimRows[i].Opinions := nil;
+        if Item.Find('opinions') is TJSONArray then
+        begin
+          Ops := TJSONArray(Item.Find('opinions'));
+          SetLength(Doc.ClaimRows[i].Opinions, Ops.Count);
+          for j := 0 to Ops.Count - 1 do
+            if Ops.Items[j] is TJSONObject then
+            begin
+              Op := TJSONObject(Ops.Items[j]);
+              Doc.ClaimRows[i].Opinions[j].Stage := JsonStr(Op, 'stage');
+              Doc.ClaimRows[i].Opinions[j].Profile := JsonStr(Op, 'profile');
+              Doc.ClaimRows[i].Opinions[j].Kind := JsonStr(Op, 'kind');
+              Doc.ClaimRows[i].Opinions[j].Note := JsonStr(Op, 'note');
+              Doc.ClaimRows[i].Opinions[j].ModelText := ModelTextOf(Op);
+            end;
+        end;
       end;
+    end;
+    if Root.Find('calls') is TJSONArray then
+    begin
+      Arr := Root.Find('calls') as TJSONArray;
+      SetLength(Doc.Calls, Arr.Count);
+      for i := 0 to Arr.Count - 1 do
+        if Arr.Items[i] is TJSONObject then
+        begin
+          Item := TJSONObject(Arr.Items[i]);
+          Doc.Calls[i].LabelText := JsonStr(Item, 'label');
+          Doc.Calls[i].Profile := JsonStr(Item, 'profile');
+          Doc.Calls[i].ModelText := ModelTextOf(Item);
+          Doc.Calls[i].TotalTokens := Item.Get('total_tokens', -1);
+        end;
     end;
     Result := True;
   finally
     Root.Free;
   end;
+end;
+
+{ The same text in the log, the markdown and the comment (docs/desenho/5.5.md, contract 7). }
+function PhasedModelText(const Source, Alias, ProxyJoin: string; const Models: array of string): string;
+var
+  i: Integer;
+  Names, Shown: string;
+begin
+  Names := '';
+  for i := 0 to High(Models) do
+  begin
+    if Names <> '' then
+      Names := Names + ', ';
+    Names := Names + Models[i];
+  end;
+  if (Source = 'session') and (Names <> '') then
+    Exit('modelo: ' + Names + ' (fonte: sessão)');
+  if (Source = 'proxy') and (Names <> '') then
+    Exit('modelo: ' + Names + ' (fonte: proxy)');
+  Shown := Alias;
+  if Shown = '' then
+    Shown := 'não informado';
+  if ProxyJoin = 'ambiguous' then
+    Result := 'modelo: ' + Shown + ' (fonte: alias, não resolvido; proxy ambíguo)'
+  else
+    Result := 'modelo: ' + Shown + ' (fonte: alias, não resolvido)';
 end;
 
 function FindPhasedClaim(const Doc: TPhasedReportDoc; const ID: string): Integer;
@@ -159,6 +253,41 @@ begin
   end;
 end;
 
+{ a refuted claim that some row confirmed: the two answers are shown, the KP does not resolve them }
+function ClaimIsDivergent(const C: TPhasedReportClaim): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if C.Verdict <> 'refuted' then
+    Exit;
+  for i := 0 to High(C.Opinions) do
+    if C.Opinions[i].Kind = 'confirmed' then
+      Exit(True);
+end;
+
+function OpinionLines(const C: TPhasedReportClaim; const Indent: string): string;
+var
+  i: Integer;
+  Prof, Verb: string;
+begin
+  Result := '';
+  for i := 0 to High(C.Opinions) do
+  begin
+    if C.Opinions[i].Kind = 'confirmed' then
+      Verb := 'confirmou'
+    else if C.Opinions[i].Kind = 'refuted' then
+      Verb := 'refutou'
+    else
+      Continue;
+    Prof := C.Opinions[i].Profile;
+    if Prof = '' then
+      Prof := 'sem perfil';
+    Result := Result + Indent + C.Opinions[i].Stage + ' (' + Prof + '; ' + C.Opinions[i].ModelText + ') ' + Verb +
+      ': ' + C.Opinions[i].Note + LineEnding;
+  end;
+end;
+
 function BuildPhasedInlineComment(const Doc: TPhasedReportDoc; const ClaimIdx: Integer): string;
 var
   C: TPhasedReportClaim;
@@ -169,6 +298,9 @@ begin
     C.Claim + LineEnding + LineEnding;
   if Trim(C.Evidence) <> '' then
     Result := Result + '**Evidência:** ' + C.Evidence + LineEnding + LineEnding;
+  if ClaimIsDivergent(C) then
+    Result := Result + '**Divergência** (o KP mantém refutada e não decide):' + LineEnding +
+      OpinionLines(C, '- ') + LineEnding;
   Result := Result +
     'KP revisão faseada · commit `' + Doc.HeadSHA + '` · tiers `' + Doc.TiersUsed + '`' +
     LineEnding + LineEnding +
@@ -178,8 +310,8 @@ end;
 
 function BuildPhasedSummaryComment(const Doc: TPhasedReportDoc): string;
 var
-  i: Integer;
-  Badge: string;
+  i, NDiv: Integer;
+  Badge, Div_: string;
   Refuted: TStringList;
   C: TPhasedReportClaim;
 begin
@@ -216,6 +348,33 @@ begin
     end;
   finally
     Refuted.Free;
+  end;
+  Div_ := '';
+  NDiv := 0;
+  for i := 0 to High(Doc.ClaimRows) do
+    if ClaimIsDivergent(Doc.ClaimRows[i]) then
+    begin
+      Inc(NDiv);
+      Div_ := Div_ + '- `' + Doc.ClaimRows[i].FilePath + ':' + Doc.ClaimRows[i].Line + '` — ' +
+        Doc.ClaimRows[i].Claim + LineEnding + OpinionLines(Doc.ClaimRows[i], '  - ');
+    end;
+  if NDiv > 0 then
+    Result := Result + LineEnding + '<details><summary>Divergências (' + IntToStr(NDiv) + ')</summary>' +
+      LineEnding + LineEnding + Div_ + LineEnding + '</details>' + LineEnding;
+  if Length(Doc.Calls) > 0 then
+  begin
+    Result := Result + LineEnding + '<details><summary>Modelos por chamada (' + IntToStr(Length(Doc.Calls)) +
+      ')</summary>' + LineEnding + LineEnding;
+    for i := 0 to High(Doc.Calls) do
+    begin
+      Result := Result + '- ' + Doc.Calls[i].LabelText + ' · ' + Doc.Calls[i].Profile + ' · ' +
+        Doc.Calls[i].ModelText + ' · tokens ';
+      if Doc.Calls[i].TotalTokens >= 0 then
+        Result := Result + IntToStr(Doc.Calls[i].TotalTokens) + LineEnding
+      else
+        Result := Result + 'n/d' + LineEnding;
+    end;
+    Result := Result + LineEnding + '</details>' + LineEnding;
   end;
   Result := Result + LineEnding +
     'KP revisão faseada · commit `' + Doc.HeadSHA + '` · tiers `' + Doc.TiersUsed + '`' +

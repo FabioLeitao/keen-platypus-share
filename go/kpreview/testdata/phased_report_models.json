@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "pass-55",
+  "repo": "databoar/example",
+  "pr": "7",
+  "base_ref": null,
+  "head_sha": "abcdef0123456789abcdef0123456789abcdef01",
+  "status": "ok",
+  "counters": {"files_reviewed": 1, "claims": 1, "confirmed": 0, "refuted": 1, "unverified": 0, "skipped_by_cap": 0, "format_errors": 0},
+  "tiers_used": ["acp", "auto-2nd", "second_opinion"],
+  "isolated_files": [],
+  "skipped_files": [],
+  "capped_claims": [],
+  "claims": [
+    {
+      "id": "claim-1", "severity": "HIGH", "file": "a.go", "line": "3", "in_diff": true,
+      "verdict": "refuted", "claim": "sqli", "evidence": "", "refutation": "parametrizada",
+      "tier": "second_opinion", "profile": "auto-2nd",
+      "opinions": [
+        {"stage": "validate", "profile": "gpt-dec", "models_responded": ["gpt-5.6-luna"], "model_source": "session", "model_alias": "gpt-5", "kind": "confirmed", "note": "linha 3"},
+        {"stage": "second_opinion", "profile": "auto-2nd", "models_responded": ["vendor-p/m9"], "model_source": "proxy", "model_alias": "auto", "kind": "refuted", "note": "parametrizada"}
+      ]
+    }
+  ],
+  "calls": [
+    {"label": "validate a.go:3", "secs": 2, "skill_loaded": true, "profile": "gpt-dec", "session_id": "fake-2",
+     "model_requested": "", "models_responded": ["gpt-5.6-luna"], "model_source": "session", "model_alias": "gpt-5",
+     "proxy_join": "off", "providers_responded": [], "usage_source": "session_events",
+     "prompt_tokens": 100, "completion_tokens": 7, "cached_tokens": 0, "total_tokens": 107},
+    {"label": "second_opinion a.go:3", "secs": 3, "skill_loaded": true, "profile": "auto-2nd", "session_id": "fake-3",
+     "model_requested": "", "models_responded": ["vendor-p/m9"], "model_source": "proxy", "model_alias": "auto",
+     "proxy_join": "matched", "providers_responded": ["prov-z"], "usage_source": "transport",
+     "prompt_tokens": 100, "completion_tokens": 7, "cached_tokens": 60, "total_tokens": 107}
+  ]
+}

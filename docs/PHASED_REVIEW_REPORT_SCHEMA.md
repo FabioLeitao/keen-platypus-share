@@ -32,6 +32,57 @@ seconds the markdown prints as `em Ns` (keen-platypus#386). `skill_loaded` is tr
 that call's prompt embedded the required `SKILL.md` (keen-platypus#389). The code-security
 receipt schema stays 1.2.
 
+## What the review left out (keen-platypus#464)
+
+Present when stage 2 ran, possibly empty; absent on `tier0_only`. Both are additive: a report
+without them stays valid.
+
+- `skipped_files`: one `{path, reason, code}` per file stage 2 did not review, in diff order.
+  `code` is `lockfile`, `binary`, `max_file_bytes` (`KP_REVIEW_PHASED_MAX_FILE_BYTES`) or
+  `max_files` (`KP_REVIEW_PHASED_MAX_FILES`); `reason` is the pt-BR text of the stdout
+  `skipped` section. These files are not in `isolated_files`, which stays the grounding
+  isolation of `kp-diff-prep` only: a consumer that counts isolated files as incomplete
+  coverage must not see a lockfile-only change as incomplete.
+- `capped_claims`: one `{severity, file, line, claim, cap}` per claim cut by
+  `KP_REVIEW_PHASED_MAX_CLAIMS`. `cap` is `per_answer` (past the limit of one answer; also
+  carries `stage` and `source_file`, the diff file that was asked) or `total` (past the run
+  budget after sorting by severity, the lowest ones). A cut claim is never in `claims`.
+- `counters.skipped_by_cap` counts **claims**, never files: it equals `len(capped_claims)`,
+  and is 0 when no stage 2 call succeeded. The files past the limit are the
+  `skipped_files` with `code` `max_files`.
+
+The stdout line of the total cut is unchanged byte for byte
+(`  - N alegação(ões) de menor severidade não validadas (KP_REVIEW_PHASED_MAX_CLAIMS=M)`); a
+per-answer cut gets its own line in the call log, which does not match that one.
+
+## Model and tokens of each call (keen-platypus#465)
+
+All optional; an older report stays valid.
+
+- `calls[]` items may carry `profile` (the profile tried, `(ativo)` for the active one),
+  `session_id`, `model_requested` (`""` when KP asked for none), `models_responded` (the models
+  that answered, from one source only; never the requested model nor the profile's),
+  `model_source` (`session` > `proxy` > `alias`; `alias` whenever `models_responded` is empty),
+  `model_alias` (the requested model, else the profile's), `proxy_join` (`off`, `unavailable`,
+  `not_consulted`, `matched`, `ambiguous`, `no_match`), `providers_responded` (the proxy's
+  `platform` values when the source is `proxy`), `usage_source` (`session_events`, `transport`,
+  `none`) and, when there is a token source, `prompt_tokens`, `completion_tokens`,
+  `cached_tokens` and `total_tokens`.
+- `claims[].opinions`: one `{stage, profile, models_responded, model_source, model_alias, kind,
+  note}` per per_claim row that called the harness, and for a second opinion that refused without
+  calling (`kind` `unverifiable`, `profile` `""`, the reason in `note`). `kind` is `confirmed`,
+  `refuted`, `unverifiable`, `unparseable` or `call_failed`. `verdict`, `tier` and `profile` of the
+  claim still follow ADR-0015: a claim confirmed by `validate` and refuted by `second_opinion` is
+  `refuted`/`second_opinion`, and `opinions` keeps both answers.
+
+## Encoding
+
+The file is ASCII only: every non-ASCII character is a `\uXXXX` escape (a surrogate pair above
+U+FFFF) written from the UTF-8 bytes, so it is valid UTF-8 whatever the locale or the input.
+A byte sequence that is not UTF-8 at the source (a model answer, a git path) becomes one
+character, never an invalid byte. Read it with a JSON decoder, not with `grep` on accented text.
+The `kp-code-review-pr-comment` body is UTF-8 with the texts of the report.
+
 ## Claim row
 
 Each claim includes `severity` (`HIGH` / `MEDIUM` / `LOW`), `file`, `line`, `in_diff`,
@@ -41,7 +92,9 @@ Each claim includes `severity` (`HIGH` / `MEDIUM` / `LOW`), `file`, `line`, `in_
 ## Validation
 
 - JSON Schema: `schemas/kp-phased-review-report.v1.schema.json`
-- Go: `go/kpreview` — `ValidatePhasedReviewReport` and enum parity tests
+- Go: `go/kpreview` — `ValidatePhasedReviewReport` and enum parity tests;
+  `go/kpreview/cmd/kp-phased-report-validate <file>` decodes with unknown fields refused, then
+  validates (exit 0 and `ok`, 1 invalid, 2 unreadable). Test entry point only, not shipped.
 - FPC: `BuildPhasedReviewReportJSON` unit tests in `fpc/tests/testkpreviewphased.pas`
 
 ## Consumers

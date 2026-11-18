@@ -1,0 +1,44 @@
+{
+  "_comment": "Forma (nome e tipo) do --json-out do kp-review-phased antes das tarefas 5.4, 5.5 e 5.6, gerada em 2026-11-17 na base b774b849 com o cenario A5.6-1 (SQLi plantada, ACP, --base, matriz candidates+validate+refute). Subconjunto: campos novos sao permitidos, os daqui nao podem sumir nem mudar de tipo.",
+  "top": {
+    "schema_version": "str",
+    "pass_id": "str",
+    "repo": "str",
+    "pr": "NoneType",
+    "base_ref": "str",
+    "head_sha": "str",
+    "status": "str",
+    "counters": "dict",
+    "isolated_files": "list",
+    "tiers_used": "list",
+    "claims": "list",
+    "calls": "list"
+  },
+  "counters": {
+    "files_reviewed": "int",
+    "claims": "int",
+    "confirmed": "int",
+    "refuted": "int",
+    "unverified": "int",
+    "skipped_by_cap": "int",
+    "format_errors": "int"
+  },
+  "claim": {
+    "id": "str",
+    "severity": "str",
+    "file": "str",
+    "line": "str",
+    "in_diff": "bool",
+    "verdict": "str",
+    "claim": "str",
+    "evidence": "str",
+    "refutation": "str",
+    "tier": "str",
+    "profile": "str"
+  },
+  "call": {
+    "label": "str",
+    "secs": "int",
+    "skill_loaded": "bool"
+  }
+}

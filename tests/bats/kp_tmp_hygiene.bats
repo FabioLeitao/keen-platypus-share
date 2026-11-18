@@ -136,3 +136,11 @@ bats_twice() {
   [ "$status" -eq 1 ]
   grep -qE 'kp_run_tmp_hygiene "run-kp-tests" run_suite' "$f"
 }
+
+@test "5.9 a mktemp -d that fails stops the detector: rc 1, a clear message, the command never runs (#471)" {
+  local marker="${BATS_TEST_TMPDIR}/ran"
+  TMPDIR="${BATS_TEST_TMPDIR}/nao-existe/sub" run kp_run_tmp_hygiene probe bash -c ': >"$1"' _ "$marker"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"mktemp -d falhou"* ]]
+  [ ! -e "$marker" ]
+}

@@ -795,16 +795,18 @@ begin
     AppendCheck(Sub, 'ok', HarnessName, Exe + ' - ' + VerLine);
   end;
   { keen-platypus#469: the model-free tool list is the zero's; other harnesses get info. }
+  { the subcommand the doctor probes too: KP_HARNESS_EXEC_SUBCOMMAND (keen-platypus#471) }
   if not HarnessIsZero then
     AppendCheck(Sub, 'info', 'harness-tools',
-      'sonda exec --plan --list-tools é do zero; não verificada para ' + HarnessName)
-  else if not InvokeHarnessRaw(['exec', '--plan', '--list-tools'], 8000, Combined, Code) or
+      'sonda ' + HarnessSubcommand + ' --plan --list-tools é do zero; não verificada para ' + HarnessName)
+  else if not InvokeHarnessRaw([HarnessSubcommand, '--plan', '--list-tools'], 8000, Combined, Code) or
     (Code <> 0) then
-    AppendCheck(Sub, 'fail', 'harness-tools', 'exec --plan --list-tools falhou')
+    AppendCheck(Sub, 'fail', 'harness-tools', HarnessSubcommand + ' --plan --list-tools falhou')
   else
   begin
     if not ToolListHasName(Combined, 'skill') then
-      AppendCheck(Sub, 'fail', 'harness-tools', 'tool skill ausente em exec --plan --list-tools')
+      AppendCheck(Sub, 'fail', 'harness-tools', 'tool skill ausente em ' + HarnessSubcommand +
+        ' --plan --list-tools')
     else
       AppendCheck(Sub, 'ok', 'harness-tools', 'skill');
     if ToolListHasName(Combined, 'ask_user') then
