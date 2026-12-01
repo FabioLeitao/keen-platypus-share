@@ -55,7 +55,8 @@ ra_env_common() {
   unset KP_HARNESS_TRANSPORT KP_REVIEW_LADDER_PROFILES KP_REVIEW_LADDER_ALLOW_EXTERNAL KP_REVIEW_MATRIX \
     KP_REVIEW_PHASED_MAX_FILES KP_REVIEW_PHASED_MAX_CLAIMS KP_REVIEW_PHASED_MAX_FILE_BYTES \
     KP_HARNESS_SESSION_EVENTS KP_PROXY_REQUESTS_DB KP_PROXY_BASE_URL KP_PROXY_CLIENT_UA \
-    FAKE_ACP_CLAIMS FAKE_ACP_VERDICT FAKE_ACP_ANSWER FAKE_ACP_FAIL_PROVIDER FAKE_ACP_NO_USAGE \
+    FAKE_ACP_CLAIMS FAKE_ACP_VERDICT FAKE_ACP_ANSWER FAKE_ACP_FAIL_PROVIDER FAKE_ACP_FAIL_MESSAGE FAKE_ACP_NO_USAGE \
+    KP_REVIEW_PHASED_DEADLINE_S KP_REVIEW_PHASED_BUDGET_PCT KP_REVIEW_PHASED_CHRONIC_N KP_GH_STUB_FILES \
     FAKE_ACP_VERDICT_REQUIRES FAKE_ACP_SESSION_EVENTS_DIR FAKE_ACP_RESOLVED_MODELS FAKE_ACP_ON_PROMPT_CMD \
     KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_REFUTE KP_ZERO_STUB_SECOND KP_ZERO_STUB_FAIL_PROVIDER \
     KP_ZERO_STUB_PROVIDERS KP_GH_STUB_DIFF_FAIL KP_GH_STUB_FILES KP_GH_STUB_DIFF_PAYLOAD_FILE \
@@ -100,7 +101,8 @@ ra_env_base() {
   git -C "$RA_REPO" config user.name "qa"
   git -C "$RA_REPO" remote add origin "https://github.com/DataBoar/example.git"
   cp "$KP_ROOT/AGENTS.md" "$RA_REPO/AGENTS.md"
-  # o --base le a tabela de familias do repositorio revisado (RootDir), nao do KP: sem ela toda familia e desconhecida
+  # desde a 5.5 o --base le a tabela de familias do KP instalado, nunca do checkout revisado; a copia aqui so
+  # mantem o checkout igual ao de antes (um checkout sem a tabela nao muda a revisao)
   mkdir -p "$RA_REPO/templates/kp-review-phased"
   cp "$KP_ROOT/templates/kp-review-phased/model-families.json" "$RA_REPO/templates/kp-review-phased/model-families.json"
   printf 'a\n' >"$RA_REPO/a.txt"
@@ -194,21 +196,26 @@ ra_providers() { export KP_ZERO_STUB_PROVIDERS="$1"; }
 
 # Forma de um relatório v1 (nome e tipo dos campos que o cliente do relatório já lê): subconjunto,
 # nunca igualdade (campos novos podem existir). ra_shape_check <relatório>
+# RA_SHAPE_LOOSE=1: aceita relatório sem alegação e sem calls[] (rodada em que nenhuma pergunta foi respondida).
 ra_shape_check() {
   ra_json "$1" '
+import os
+loose = os.environ.get("RA_SHAPE_LOOSE") == "1"
 for k, t in {"schema_version": str, "pass_id": str, "repo": str, "status": str, "counters": dict, "tiers_used": list,
              "claims": list, "isolated_files": list, "calls": list}.items():
+    if loose and k == "calls" and k not in doc:
+        continue
     assert isinstance(doc[k], t), (k, type(doc[k]))
 for k in ("files_reviewed", "claims", "confirmed", "refuted", "unverified", "skipped_by_cap"):
     assert type(doc["counters"][k]) is int and doc["counters"][k] >= 0, (k, doc["counters"].get(k))
 keys = {"id", "severity", "file", "line", "in_diff", "verdict", "claim", "evidence", "refutation", "tier", "profile"}
-assert doc["claims"], "o cenário tem de ter alegação"
+assert loose or doc["claims"], "o cenário tem de ter alegação"
 for c in doc["claims"]:
     assert keys <= set(c), sorted(keys - set(c))
     assert isinstance(c["in_diff"], bool) and all(isinstance(c[k], str) for k in keys - {"in_diff"}), c
 assert doc["counters"]["claims"] == len(doc["claims"])
-assert doc["calls"], "sem calls[]"
-for c in doc["calls"]:
+assert loose or doc["calls"], "sem calls[]"
+for c in doc.get("calls", []):
     assert isinstance(c["label"], str) and type(c["secs"]) is int and isinstance(c["skill_loaded"], bool), c
 '
 }

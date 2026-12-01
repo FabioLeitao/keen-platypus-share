@@ -125,6 +125,7 @@ EOF
     "$KP_ROOT/fpc/kp-layer-a/kp_layer_a.pas" \
     "$KP_ROOT/fpc/kp-stage45/kp_stage45.pas" \
     "$KP_ROOT/fpc/common/kpreviewphased.pas" \
+    "$KP_ROOT"/fpc/common/kpphased*.pas \
     "$KP_ROOT/fpc/kp-review-phased/kp_review_phased.pas" \
     "$KP_ROOT/templates/kp-review-phased/pr.json"
   [ "$status" -eq 1 ]

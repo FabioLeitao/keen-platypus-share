@@ -73,3 +73,42 @@ func TestMissingArgOrFileExitsTwo(t *testing.T) {
 		t.Fatalf("arquivo inexistente: rc=%d", rc)
 	}
 }
+
+// D5.25-10 (docs/desenho/5.25.md): the report with signals, unanswered, outcome and the 5.24 fields passes.
+func TestSignalsReportExitsZero(t *testing.T) {
+	rc, out, errs := runValidate(fixture(t, "phased_report_signals.json"))
+	if rc != 0 || out != "ok\n" {
+		t.Fatalf("rc=%d out=%q err=%q", rc, out, errs)
+	}
+}
+
+// D5.28-13: --log <file> checks a run log; 0 with the testdata, 1 with a refused line.
+func TestLogFlag(t *testing.T) {
+	rc, out, errOut := runValidate("--log", fixture(t, "phased_run_log_full.jsonl"))
+	if rc != 0 || out != "ok\n" {
+		t.Fatalf("rc=%d out=%q err=%q", rc, out, errOut)
+	}
+	b, err := os.ReadFile(fixture(t, "phased_run_log_refused.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{
+		strings.Replace(string(b), `"reason":"usage_error"`, `"reason":"outro"`, 1),
+		strings.Replace(string(b), `"v":1,"ev":"outcome"`, `"v":1,"ev":"outcome","extra":true`, 1),
+	} {
+		p := filepath.Join(t.TempDir(), "l.jsonl")
+		if err := os.WriteFile(p, []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rc, _, errOut := runValidate("--log", p)
+		if rc != 1 {
+			t.Fatalf("rc=%d", rc)
+		}
+		if strings.Count(strings.TrimRight(errOut, "\n"), "\n") != 0 || strings.Contains(errOut, "outro") {
+			t.Fatalf("stderr: uma linha, sem o conteúdo do log: %q", errOut)
+		}
+	}
+	if rc, _, _ := runValidate("--log"); rc != 2 {
+		t.Fatalf("--log sem arquivo: rc=%d", rc)
+	}
+}

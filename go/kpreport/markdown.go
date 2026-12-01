@@ -32,16 +32,17 @@ func RenderMarkdown(receipt *kpreceipt.RunReceipt, opts Options) string {
 	}
 
 	b.WriteString("## Tool coverage\n\n")
-	b.WriteString("| Tool | Version | Coverage |\n")
-	b.WriteString("| --- | --- | --- |\n")
+	toolRows := make([][]string, 0, len(receipt.Tools))
 	for _, tool := range receipt.Tools {
 		ver := tool.Version
 		if ver == "" {
 			ver = "—"
 		}
-		b.WriteString(fmt.Sprintf("| %s | %s | %s |\n",
-			mdCell(tool.Name), mdCell(ver), mdCell(string(tool.Coverage))))
+		toolRows = append(toolRows, []string{
+			mdCell(tool.Name), mdCell(ver), mdCell(string(tool.Coverage)),
+		})
 	}
+	b.WriteString(mdTable([]string{"Tool", "Version", "Coverage"}, toolRows))
 	b.WriteString("\n")
 
 	classByRule := classificationIndex(opts.Classification)
@@ -125,4 +126,43 @@ func classificationIndex(c *kpbaseline.Classification) map[string]*kpbaseline.Cl
 
 func findingKey(f kpreceipt.Finding) string {
 	return f.Tool + "\x00" + f.RuleID + "\x00" + f.Location.Path + "\x00" + fmt.Sprintf("%d", f.Location.StartLine)
+}
+
+// mdTable renders a Markdown table with columns padded to the widest cell,
+// including the header, so the source stays readable. Cells are assumed to be
+// already escaped by mdCell/mdCodeSpan and must not contain raw '|' characters.
+func mdTable(header []string, rows [][]string) string {
+	cols := len(header)
+	widths := make([]int, cols)
+	for i, cell := range header {
+		widths[i] = len(cell)
+	}
+	for _, row := range rows {
+		for i, cell := range row {
+			if i < cols && len(cell) > widths[i] {
+				widths[i] = len(cell)
+			}
+		}
+	}
+	for i := range widths {
+		widths[i] = max(3, widths[i])
+	}
+	var b strings.Builder
+	writeRow := func(cells []string) {
+		b.WriteString("|")
+		for i, cell := range cells {
+			fmt.Fprintf(&b, " %-*s |", widths[i], cell)
+		}
+		b.WriteString("\n")
+	}
+	writeRow(header)
+	b.WriteString("|")
+	for _, w := range widths {
+		fmt.Fprintf(&b, " %-*s |", w, "---")
+	}
+	b.WriteString("\n")
+	for _, row := range rows {
+		writeRow(row)
+	}
+	return b.String()
 }

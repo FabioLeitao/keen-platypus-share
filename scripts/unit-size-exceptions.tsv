@@ -1,0 +1,11 @@
+# Source size exceptions (ADR-0023). Format: path<TAB>ceiling<TAB>#issue<TAB>reason. The ceiling only goes down.
+# path	ceiling	issue	reason
+fpc/tests/testkpreviewphased.pas	6201	#505	legacy, above the limit when ADR-0023 was adopted
+fpc/common/kpreviewtier0.pas	2280	#505	legacy, above the limit when ADR-0023 was adopted
+tui/main.go	2140	#505	legacy, above the limit when ADR-0023 was adopted
+fpc/common/kpcodereview.pas	1721	#505	legacy, above the limit when ADR-0023 was adopted
+go/kp-striker/kp_striker_test.go	1497	#505	legacy, above the limit when ADR-0023 was adopted
+fpc/common/kphealth.pas	1456	#505	legacy, above the limit when ADR-0023 was adopted
+fpc/tests/testkpcodereview.pas	1424	#505	legacy, above the limit when ADR-0023 was adopted
+fpc/tests/testkpreviewtier0.pas	1380	#505	legacy, above the limit when ADR-0023 was adopted
+go/kp-striker/kp_striker.go	1366	#505	legacy, above the limit when ADR-0023 was adopted

@@ -4,6 +4,7 @@
 //
 // Exit 0 and "ok" on stdout when the report is valid; 1 with one line on stderr when it is not;
 // 2 when the argument is missing or the file cannot be read. The error never quotes the report.
+// With --log <file> it checks a run log of kp-review-phased --log-dir (docs/desenho/5.28.md) the same way.
 package main
 
 import (
@@ -23,8 +24,11 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) >= 1 && args[0] == "--log" {
+		return runLog(args[1:], stdout, stderr)
+	}
 	if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
-		_, _ = fmt.Fprintln(stderr, "uso: kp-phased-report-validate <relatório.json>")
+		_, _ = fmt.Fprintln(stderr, "uso: kp-phased-report-validate <relatório.json> | --log <log.jsonl>")
 		return 2
 	}
 	b, err := os.ReadFile(args[0])
@@ -46,6 +50,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if err := kpreview.ValidatePhasedReviewReport(&r); err != nil {
 		_, _ = fmt.Fprintln(stderr, "kp-phased-report-validate: inválido: "+oneLine(err.Error()))
+		return 1
+	}
+	_, _ = fmt.Fprintln(stdout, "ok")
+	return 0
+}
+
+// runLog checks a run log of kp-review-phased --log-dir (docs/desenho/5.28.md, contract 2). The error names
+// the line and the field, never the content.
+func runLog(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
+		_, _ = fmt.Fprintln(stderr, "uso: kp-phased-report-validate --log <log.jsonl>")
+		return 2
+	}
+	f, err := os.Open(args[0])
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "kp-phased-report-validate: log ilegível")
+		return 2
+	}
+	defer func() { _ = f.Close() }()
+	if err := kpreview.ValidatePhasedRunLog(f); err != nil {
+		_, _ = fmt.Fprintln(stderr, "kp-phased-report-validate: log inválido: "+oneLine(err.Error()))
 		return 1
 	}
 	_, _ = fmt.Fprintln(stdout, "ok")

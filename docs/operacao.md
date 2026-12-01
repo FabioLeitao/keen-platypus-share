@@ -3,7 +3,7 @@ Modo: supervisionado
 Desde: 2026-11-11
 Decidido por: operador (briefing dos PMs por repo, 2026-11-11)
 Duelo: nenhum
-Dev externo: nenhum
+Dev externo: opencode (plano B: pi), só para a 5.10 (#472), a 5.14 (#477), a 5.15 (#480), a 5.17 (#488) e a 5.18 (#489), todas na mesma PR de épico (#483); decidido pelo operador em 2026-11-18 e ampliado em 2026-11-20, direto no chat ("Vai, pode ser o opencode"). Ampliado de novo em 2026-11-20, direto no chat ("vai" e "depois siga a ordem sugeria"), para a 5.20 (#492, S1 a S6), numa PR de épico própria, um ponto por passo. Modelo: sempre o **Auto** do FreeLLMAPI (o rotador absorve a franquia estourada); fixar modelo só como exceção, depois de o Auto falhar com resultado conferido, registrada no evento. Operar pelas skills `operar-opencode` e `operar-pi`, na TUI no herdr (split), nunca em modo headless. Segunda opinião só leitura: o Hermes como `adversarial-senior` (wrapper `hermes-review-pr`), sobre a PR inteira e depois do push, antes do revisor-senior; gate no SHA exato; uma PR por épico. As tarefas dele levam o rótulo `dev-externo`. Ampliado em 2026-11-25, direto no chat ("poderia usar o opencode nas próximas missões de dev?"): o opencode passa a ser o dev das próximas missões de dev do KP, com o FreeLLMAPI local `localhost/freellmapi:up-7c9a3805.databoar-60b09c97.m1.1-blockcause` (patches nossos, antes da PR ao upstream), em `127.0.0.1:3001`, sempre no Auto. A forma da tarefa continua: 1 a 2 arquivos e 1 método por missão; o que passar disso fica com o `backend-dev-senior`.
 Segurança: modo=ativo
 Paradas adiadas: ver "Decisões pendentes do operador" abaixo; nenhuma delas bloqueia o fluxo.
 
@@ -26,6 +26,12 @@ com o vai dele"). Gate do repo: `./scripts/check-all.sh --fast` verde antes de q
 - O KP não tem check de atestação SSHSIG (conferido na #455: nenhum workflow nem script do repo o
   implementa, e a PR não mostra esse check). O `attest-kombi` e o `pedir-selo` valem para o
   `data-boar`. Mudança em workflow ou script de gate pede o `check-all.sh` inteiro e a revisão, não selo.
+- Estratégia, não só tática (ordem do operador, 2026-11-24): antes de cada épica, o PM confere o
+  tamanho e o histórico dos arquivos que o desenho vai tocar (`wc -l` e `git log --oneline -- <arquivo> | wc -l`).
+  Código novo vai para uma unit nova; o arquivo grande só recebe as chamadas. Arquivo grande ou que só
+  cresce vira refatoração ANTES da feature, ou pergunta ao operador. Motivo: o
+  `fpc/common/kpreviewphased.pas` chegou a 8.719 linhas em 82 commits sem ninguém pedir a quebra (5.29, #505).
+  O limite por unit e o formato da exceção saem da ADR da 5.29 e valem também no projectAgents ([2.36]).
 - Este repo é privado: nada daqui vai para repo, issue ou site públicos.
 
 ## Decisões pendentes do operador

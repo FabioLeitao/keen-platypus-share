@@ -13,9 +13,9 @@
 
 ## Tool coverage
 
-| Tool | Version | Coverage |
-| --- | --- | --- |
-| `semgrep` | `1.72.0` | `failed` |
+| Tool       | Version  | Coverage    |
+| ---        | ---      | ---         |
+| `semgrep`  | `1.72.0` | `failed`    |
 | `gitleaks` | `8.21.2` | `completed` |
 
 ## Findings

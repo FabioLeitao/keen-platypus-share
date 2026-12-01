@@ -17,6 +17,11 @@ setup() {
   export PATH="${KP_STUB_PATH}:${KP_BIN}:${PATH}"
   export KP_TEST_STUB_SLEEP=0
   export KP_NO_STALE_WARN=1
+  # 5.24/5.25: a sonda do tier 1, o disjuntor (N alto) e o historico do autodiagnostico ficam desligados no
+  # setup comum; so os testes dessas tarefas ligam o que querem.
+  export KP_REVIEW_PHASED_PROBE=0
+  export KP_REVIEW_PHASED_BREAKER_N=100
+  export KP_REVIEW_PHASED_HISTORY=off
   export KP_HEALTH_STATE_DIR="${BATS_TMPDIR}/kp-health-state"
   mkdir -p "$KP_HEALTH_STATE_DIR"
   if git -C "$KP_ROOT" rev-parse HEAD >/dev/null 2>&1; then

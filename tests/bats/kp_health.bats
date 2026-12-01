@@ -667,3 +667,29 @@ assert names.get("harness-tools") == "info", names
   [[ "$output" == *"--install-missing só instala o zero"* ]]
   [[ "$output" != *"zero-install"* ]]
 }
+
+@test "D5.10-4 kp-health warns about the recommended release on 0.13.0 and keeps exit 0 (#472)" {
+  health_harness_providers_env
+  export KP_ZERO_STUB_VERSION=0.13.0
+  kp_run "$KP_BIN/kp-health"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[warn] harness-recommended"* ]]
+  [[ "$output" == *"0.14.0"* ]]
+}
+
+@test "D5.10-5 kp-health omits harness-recommended on 0.14.0 and keeps exit 0 (#472)" {
+  health_harness_providers_env
+  export KP_ZERO_STUB_VERSION=0.14.0
+  kp_run "$KP_BIN/kp-health"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"harness-recommended"* ]]
+}
+
+@test "D5.10-1 kp-health --json --install-missing keeps stdout one JSON document; the human text goes to stderr" {
+  health_harness_providers_env
+  export KP_HARNESS_CMD=kp-harness-inexistente-58
+  run --separate-stderr "$KP_BIN/kp-health" --json --install-missing --dry-run
+  printf '%s' "$output" | python3 -c 'import json,sys; json.load(sys.stdin)'
+  [[ "$output" != *"--install-missing só instala o zero"* ]]
+  [[ "$stderr" == *"--install-missing só instala o zero"* ]]
+}

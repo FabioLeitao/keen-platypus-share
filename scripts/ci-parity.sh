@@ -34,14 +34,17 @@ usage() {
   cat <<'EOF'
 Uso: ./scripts/ci-parity.sh [--print-path JOB]
      ./scripts/ci-parity.sh --prove-negation
+     ./scripts/ci-parity.sh --prove-isolation
 
 Sem argumentos, cria uma sala cujo pai não tem license-studio-main e roda
 os três jobs que ficaram vermelhos na PR #407: go test+vet+fmt, fpcunit e bats.
 O PATH de cada job sai do workflow mais a imagem ubuntu-24.04.
 
 --print-path JOB   imprime o diretório de PATH daquele job e sai.
---prove-negation   reintroduz o replace sem vendor e o Which('bandit') e
-                   exige que esses dois testes falhem.
+--prove-negation   reintroduz o replace sem vendor e o Which('bandit'), tira o
+                   stub do kp-issue-prep e exige que esses três testes falhem.
+--prove-isolation  cria um artefato de build simulado, refaz a árvore do job e
+                   exige que o artefato não apareça na árvore nova.
 EOF
 }
 
@@ -277,6 +280,7 @@ room_env() {
 }
 
 run_go_job() {
+  fresh_src
   local dir
   room_env "$PATH_GO"
   for dir in "$SRC"/go/*/ "$SRC"/tui/; do
@@ -298,6 +302,7 @@ run_go_job() {
 }
 
 run_fpc_job() {
+  fresh_src
   room_env "$PATH_FPC"
   echo "ci-parity: fpcunit"
   (
@@ -314,6 +319,7 @@ run_fpc_job() {
 }
 
 run_bats_job() {
+  fresh_src
   room_env "$PATH_BATS"
   export BATS_TMPDIR="$HOST_BATS_TMPDIR"
   mkdir -p "$BATS_TMPDIR"
@@ -329,6 +335,7 @@ run_bats_job() {
 }
 
 run_case_collisions() {
+  fresh_src
   room_env "$PATH_BATS"
   echo "ci-parity: case-insensitive filename collisions"
   (
@@ -376,8 +383,20 @@ if needle not in body:
     sys.stderr.write("ci-parity: prova não achou o teste do bandit\n")
     sys.exit(2)
 pas.write_text(body.replace(needle, insert, 1), encoding="utf-8")
+stub_pas = root / "fpc/tests/testkpreviewphased.pas"
+stub_body = stub_pas.read_text(encoding="utf-8")
+stub_block = (
+    "  WriteExec(IncludeTrailingPathDelimiter(Dir) + \'kp-issue-prep\',\n"
+    "    \'#!/bin/sh\' + LineEnding +\n"
+    "    \'/bin/cat \"$KP_STUB_DIR/prep-issue.json\"\' + LineEnding +\n"
+    "    \'exit 0\' + LineEnding);\n"
+)
+if stub_body.count(stub_block) != 1:
+    sys.stderr.write("ci-parity: prova não achou o stub do kp-issue-prep\n")
+    sys.exit(2)
+stub_pas.write_text(stub_body.replace(stub_block, "", 1), encoding="utf-8")
 PY
-  local go_rc=0 fpc_rc=0
+  local go_rc=0 fpc_rc=0 issue_rc=0 issue_out
   room_env "$PATH_GO"
   (
     cd "$src/go/kpbuildstamp"
@@ -388,14 +407,40 @@ PY
     cd "$src/fpc/tests"
     units="$(mktemp -d)"
     fpc -Mobjfpc -Scghi -O1 -B -dKP_LICENSE_TEST_OVERRIDE -Fu"$src/fpc/common" -FU"$units" -FE. run_fpc_tests.pas
-    ./run_fpc_tests --suite=TTestCodeReview --format=plain
+    rc=0
+    ./run_fpc_tests --suite=TTestCodeReview --format=plain || rc=$?
     rm -rf "$units"
+    exit "$rc"
   ) || fpc_rc=$?
-  if (( go_rc == 0 || fpc_rc == 0 )); then
-    echo "ci-parity: prova por negação falhou (go=$go_rc fpc=$fpc_rc); os dois testes tinham de ficar vermelhos" >&2
+  issue_out="$(cd "$src/fpc/tests" && ./run_fpc_tests --suite=TTestReviewPhased.TestGhStderrNoiseIssueMode --format=plain 2>&1)" || issue_rc=$?
+  if ! grep -q 'kp-issue-prep não encontrado' <<<"$issue_out"; then
+    issue_rc=0
+  fi
+  if (( go_rc == 0 || fpc_rc == 0 || issue_rc == 0 )); then
+    echo "ci-parity: prova por negação falhou (go=$go_rc fpc=$fpc_rc issue=$issue_rc); os três testes tinham de ficar vermelhos" >&2
     return 1
   fi
-  echo "ci-parity: prova por negação ok (replace sem vendor e Which(bandit) ficaram vermelhos)"
+  echo "ci-parity: prova por negação ok (replace sem vendor, Which(bandit) e stub do kp-issue-prep ficaram vermelhos)"
+}
+
+fresh_src() {
+  # Remove a árvore anterior, se SRC já existe.
+  if [[ -n "${SRC:-}" ]]; then
+    git -C "$ROOT" worktree remove --force "$SRC" >/dev/null 2>&1 || true
+  fi
+  # Garanta que a pasta sumiu antes de recriar.
+  if [[ -d "$SRC" ]]; then
+    rm -rf "$SRC"
+  fi
+  # Cria um worktree novo e destacado no HEAD. O --force vale só para este
+  # caminho: um registro órfão (o remove falhou e a pasta sumiu) faria o add
+  # falhar, e um prune global mexeria nos outros worktrees do clone.
+  git -C "$ROOT" worktree add --force --detach "$ROOM_PARENT/src" HEAD
+  SRC="$ROOM_PARENT/src"
+  # A sala tem de ver as correções ainda não commitadas; um worktree só do HEAD retestaria o commit vermelho.
+  if [[ -n "$(git -C "$ROOT" diff HEAD)" ]]; then
+    git -C "$ROOT" diff HEAD | git -C "$SRC" apply --whitespace=nowarn
+  fi
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -414,8 +459,21 @@ if [[ "${1:-}" == "--print-path" ]]; then
   exit 0
 fi
 
+if [[ $# -gt 0 && "$1" != "--prove-isolation" && "$1" != "--prove-negation" ]]; then
+  echo "ci-parity: opção desconhecida: $1" >&2
+  usage >&2
+  exit 2
+fi
+
+if [[ $# -gt 1 ]]; then
+  echo "ci-parity: argumento inesperado: $2" >&2
+  usage >&2
+  exit 2
+fi
+
 HOST_GOMODCACHE="$(go env GOMODCACHE 2>/dev/null || true)"
 ROOM_PARENT="$(mktemp -d "${TMPDIR:-/tmp}/kp-ci-parity.XXXXXX")"
+SRC=""
 cleanup() {
   if [[ -n "${SRC:-}" ]]; then
     git -C "$ROOT" worktree remove --force "$SRC" >/dev/null 2>&1 || true
@@ -438,11 +496,22 @@ if [[ -e "$ROOM_PARENT/license-studio-main" ]]; then
   exit 1
 fi
 
-git -C "$ROOT" worktree add --detach "$ROOM_PARENT/src" HEAD
-SRC="$ROOM_PARENT/src"
-# The room must see uncommitted fixes. A bare HEAD worktree would retest the red commit.
-if [[ -n "$(git -C "$ROOT" diff HEAD)" ]]; then
-  git -C "$ROOT" diff HEAD | git -C "$SRC" apply --whitespace=nowarn
+fresh_src
+
+if [[ "${1:-}" == "--prove-isolation" ]]; then
+  # Cria um artefato de build simulado após o primeiro fresh_src
+  mkdir -p "$SRC/go/kp-issue-prep"
+  touch "$SRC/go/kp-issue-prep/kp-issue-prep"
+  # Chama fresh_src novamente para criar árvore isolada
+  fresh_src
+  # Verifica se o artefato persiste na nova árvore
+  if [[ -f "$SRC/go/kp-issue-prep/kp-issue-prep" ]]; then
+    echo "ci-parity: o artefato do job anterior continua visível" >&2
+    exit 1
+  else
+    echo "ci-parity: isolação provada"
+    exit 0
+  fi
 fi
 
 PATH_GO="$(build_room_path go-rewrite "$ROOM_PARENT/path-go")"

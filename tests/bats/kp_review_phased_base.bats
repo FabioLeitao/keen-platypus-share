@@ -380,3 +380,47 @@ json.dump(m, open(sys.argv[1],"w"))
   [[ "$output" == *"real claim on b"* ]]
   [[ "$output" != *"THOUGHT:"* ]]
 }
+
+# 5.28 (#504), D5.28-12: the tier-0 absent or without a license is a normal case in the receipt of --base.
+base_t0_env() {
+  base_env
+  unset KP_REVIEW_SKIP_CLJ KP_SAGE_REMORA_DIR KP_SAGE_LICENSE_JWT_FILE SAGE_LICENSE_JWT_FILE KP_SAGE_BIN \
+    KP_LICENSE_CHECK_BIN KP_LICENSE_ED25519_PUB KP_REVIEW_CLJ_REQUIRED KP_REVIEW_CLJ_STUB_VERDICT
+  export XDG_CONFIG_HOME="${HOME}/.config"
+  mkdir -p "$XDG_CONFIG_HOME"
+  export KP_ZERO_STUB_CLAIMS="NO_CLAIMS"
+}
+
+base_t0_coverage() {
+  python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print([t["coverage"] for t in d["tools"] if t["name"] == "kp-review-clj-tier0"][0])' "$1"
+}
+
+@test "D5.28-12: --base --receipt sem licença: kp-review-clj-tier0 not_authorized, recibo válido, saída 0" {
+  base_t0_env
+  local rcpt="${BATS_TEST_TMPDIR}/rcpt-unlicensed.json"
+  base_run --base HEAD~1 --repo DataBoar/example --receipt "$rcpt"
+  [ "$status" -eq 0 ]
+  [ "$(base_t0_coverage "$rcpt")" = "not_authorized" ]
+  run "$KP_RECEIPT_VALIDATE" "$rcpt"
+  [[ "$output" == *'"valid":true'* ]]
+  [[ "$output" == *'"verdict":"incomplete"'* ]]
+}
+
+@test "D5.28-12: --base --receipt com licença do stub e sem Remora: kp-review-clj-tier0 not_installed, saída 0" {
+  base_t0_env
+  export KP_SAGE_LICENSE_JWT_FILE="${BATS_TEST_TMPDIR}/t0.lic"
+  printf 'valid-test-license' >"$KP_SAGE_LICENSE_JWT_FILE"
+  export KP_LICENSE_CHECK_BIN="${KP_BASE_STUB_PATH}/kp-license-check-stub"
+  export KP_LICENSE_ED25519_PUB="${BATS_TEST_TMPDIR}/dummy.pub"
+  : >"$KP_LICENSE_ED25519_PUB"
+  export KP_SAGE_BIN=kp-no-such-sage
+  local rcpt="${BATS_TEST_TMPDIR}/rcpt-absent.json"
+  base_run --base HEAD~1 --repo DataBoar/example --receipt "$rcpt"
+  [ "$status" -eq 0 ]
+  [ "$(base_t0_coverage "$rcpt")" = "not_installed" ]
+  run "$KP_RECEIPT_VALIDATE" "$rcpt"
+  [[ "$output" == *'"valid":true'* ]]
+}

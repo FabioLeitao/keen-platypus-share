@@ -14,17 +14,13 @@ type
   TKpSqlRows = array of TKpSqlRow;
 
 var
-  { the library file; a parameter only so a test can point it at a name that does not exist }
-  KpSqliteLibName: string =
-{$IFDEF WINDOWS}
-    'sqlite3.dll';
-{$ELSE}
-{$IFDEF DARWIN}
-    'libsqlite3.dylib';
-{$ELSE}
-    'libsqlite3.so.0';
-{$ENDIF}
-{$ENDIF}
+  { the library file (KpSqliteLibPathFor of the running OS, set at start); a variable only so a test
+    can point it at a name that does not exist }
+  KpSqliteLibName: string = '';
+
+{ keen-platypus#476 item 1: the library path for a target OS ('linux', 'darwin', 'windows'); outside Linux
+  never a bare name, which Windows and macOS would also search in the current directory }
+function KpSqliteLibPathFor(const TargetOs, ExeDir: string): string;
 
 { Runs Sql with bound parameters ("i:<int64>" or "t:<text>", in ?1, ?2… order) on a read-only
   connection and returns up to MaxRows rows, every column as text. False on any failure, with
@@ -36,6 +32,30 @@ implementation
 
 uses
   SysUtils, dynlibs, kpcommon;
+
+{ Linux: the soname; dlopen of a name without '/' searches the loader paths, never the current
+  directory. macOS: the system library by absolute path. Windows: sqlite3.dll next to the KP
+  binary, by absolute path (LoadLibrary of a bare name also searches the current directory);
+  with no binary directory known, '' and the proxy join is "unavailable". }
+function KpSqliteLibPathFor(const TargetOs, ExeDir: string): string;
+var
+  Os: string;
+begin
+  Os := LowerCase(TargetOs);
+  if Os = 'darwin' then
+    Result := '/usr/lib/libsqlite3.dylib'
+  else if Copy(Os, 1, 3) = 'win' then
+  begin
+    if ExeDir = '' then
+      Result := ''
+    else if ExeDir[Length(ExeDir)] in ['\', '/'] then
+      Result := ExeDir + 'sqlite3.dll'
+    else
+      Result := ExeDir + '\sqlite3.dll';
+  end
+  else
+    Result := 'libsqlite3.so.0';
+end;
 
 const
   SQLITE_OK = 0;
@@ -81,7 +101,9 @@ begin
     UnloadLibrary(Lib);
     Lib := NilHandle;
   end;
-  Lib := LoadLibrary(KpSqliteLibName);
+  { never LoadLibrary(''): dlopen(NULL) is the running program itself }
+  if KpSqliteLibName <> '' then
+    Lib := LoadLibrary(KpSqliteLibName);
   if Lib = NilHandle then
   begin
     Err := 'biblioteca SQLite ausente';
@@ -216,5 +238,8 @@ begin
       FClose(Db);
   end;
 end;
+
+initialization
+  KpSqliteLibName := KpSqliteLibPathFor({$I %FPCTARGETOS%}, ExtractFilePath(ParamStr(0)));
 
 end.

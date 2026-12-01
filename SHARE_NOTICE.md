@@ -1,7 +1,6 @@
-# Shared snapshot — read-only evaluation copy
+# About this repository
 
-- **Source:** DataBoar/keen-platypus @ `f772248` (private). One commit per sync, **no upstream history**.
-- **License:** unchanged — see `LICENSE` (Proprietary and Confidential). Shared by invitation for evaluation; do not redistribute.
-- **Removed on purpose:** internal planning/ADRs/design notes (`docs/plans`, `docs/adr`, `docs/desenho`), agent memory and IDE rules, CI workflows, internal lessons-learned and model-evaluation notes, and local benchmark logs.
-- **Not verified:** this snapshot was **not** built or tested after trimming. Some tests and docs link to removed files, and `go/kp-license-check` uses a local `replace` path that does not exist here. Treat it as source to read, not a green build.
-- **Issues/PRs:** not included. Feedback goes to the owner directly.
+- **Source:** a snapshot of the Keen Platypus development tree at `5cfe45a`, republished by a sync script; one commit per sync, without the upstream history.
+- **License:** Apache-2.0 (see `LICENSE` and `NOTICE`).
+- **Not built here yet:** some modules use local `replace` paths that point at sibling modules of the development tree, and a few documents link to files that are not in this snapshot. Read it as source; a green build from a clean clone is not promised yet.
+- **Not included:** issues and pull requests of the development tree, and the internal CI workflows (this repository has its own, in `.github/`).

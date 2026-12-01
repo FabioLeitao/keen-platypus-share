@@ -5,16 +5,16 @@ unit kpdoctor;
 interface
 
 uses
-  Classes, SysUtils, kprecords;
+  Classes, SysUtils, kprecords, kpversion;
 
 const
   ExitDoctorFail = 1;
   ExitDoctorUsage = 2;
-  { Minimum zero release with response-header timeout (Twigpine/zero#1106) and ACP
-    token usage (Twigpine/zero#1137): both merged before tag v0.10.0. }
-  ZeroMinVersionMajor = 0;
-  ZeroMinVersionMinor = 10;
-  ZeroMinVersionPatch = 0;
+  { Minimum supported harness release: kept here for the existing public API;
+    the rule itself lives in kpversion (keen-platypus#472). }
+  ZeroMinVersionMajor = HarnessMinMajor;
+  ZeroMinVersionMinor = HarnessMinMinor;
+  ZeroMinVersionPatch = HarnessMinPatch;
 
 type
   TDoctorOptions = record
@@ -34,6 +34,9 @@ function RunStatus(const RepoRoot: string; const Opt: TDoctorOptions;
 function ParseHarnessSemver(const VersionLine: string; out Major, Minor, Patch: Integer): Boolean;
 { Version rule of the known-harness table. Status is ok, fail or info (unknown harness). }
 procedure JudgeHarnessVersion(const HarnessName, VersionLine: string; out Status, Detail: string);
+{ Recommended release rule: ok, warn (below recommendation) or info (unknown harness). }
+procedure JudgeHarnessRecommendation(const HarnessName, VersionLine: string;
+  out Status, Detail: string);
 { True when HelpText is the help of "<HarnessName> <Sub>", not the root help. }
 function HelpConfirmsSubcommand(const HarnessName, Sub, HelpText: string): Boolean;
 
@@ -297,167 +300,24 @@ begin
   end;
 end;
 
-type
-  { Known harnesses and their version rule. Only rules with a verified source go here:
-    the minimum of any other harness (opencode, ...) is not known, so it stays out. }
-  TKnownHarness = record
-    Name: string;
-    MinMajor, MinMinor, MinPatch: Integer;
-    { Legacy build suffix markers accepted below the minimum (patched 0.9.x builds). }
-    LegacyMarkers: string;
-    { Has the model-free tool-list probe (<sub> --plan --list-tools). }
-    ListTools: Boolean;
-  end;
-
-const
-  KnownHarnesses: array[0..0] of TKnownHarness = (
-    (Name: 'zero'; MinMajor: ZeroMinVersionMajor; MinMinor: ZeroMinVersionMinor;
-     MinPatch: ZeroMinVersionPatch; LegacyMarkers: 'hdrtimeout,acpusage'; ListTools: True)
-  );
-  HarnessAcpSubcommand = 'acp';
-  UnknownHarnessNote = 'capacidades (usage por chamada, timeout de header) não verificáveis ' +
-    'por versão; confirme pelo relatório: tokens=n/d indica falta de usage';
-
-{ HarnessBaseName (kpharnessinvoke) is the one normalization of the harness name: lowercase, ".exe"
-  dropped in any case, so Zero.exe is the zero here as in HarnessIsZero (keen-platypus#471). }
-
-function FindKnownHarness(const Cmd: string; out H: TKnownHarness): Boolean;
-var
-  i: Integer;
-  N: string;
-begin
-  N := HarnessBaseName(Cmd);
-  for i := 0 to High(KnownHarnesses) do
-    if KnownHarnesses[i].Name = N then
-    begin
-      H := KnownHarnesses[i];
-      Exit(True);
-    end;
-  Result := False;
-end;
+{ The whole version rule moved to kpversion (keen-platypus#472). The two functions
+  below stay as thin aliases so existing callers and tests keep working while
+  doctor and health share exactly one implementation. }
 
 function ParseHarnessSemver(const VersionLine: string; out Major, Minor, Patch: Integer): Boolean;
-var
-  Tok: string;
-  P, i, Part: Integer;
-  Nums: array[0..2] of Integer;
 begin
-  Major := 0;
-  Minor := 0;
-  Patch := 0;
-  Result := False;
-  Tok := Trim(VersionLine);
-  P := Pos(' ', Tok);
-  if P = 0 then
-    Exit;
-  Tok := TrimLeft(Copy(Tok, P + 1, MaxInt));
-  if (Tok <> '') and (Tok[1] in ['v', 'V']) then
-    Delete(Tok, 1, 1);
-  i := 1;
-  for Part := 0 to 2 do
-  begin
-    if (i > Length(Tok)) or not (Tok[i] in ['0'..'9']) then
-      Exit;
-    Nums[Part] := 0;
-    while (i <= Length(Tok)) and (Tok[i] in ['0'..'9']) do
-    begin
-      if Nums[Part] > 99999 then
-        Exit;
-      Nums[Part] := Nums[Part] * 10 + Ord(Tok[i]) - Ord('0');
-      Inc(i);
-    end;
-    if Part < 2 then
-    begin
-      if (i > Length(Tok)) or (Tok[i] <> '.') then
-        Exit;
-      Inc(i);
-    end;
-  end;
-  { X.Y.Z ends the token or is followed by build/pre-release metadata. }
-  if (i <= Length(Tok)) and not (Tok[i] in ['+', '-', ' ']) then
-    Exit;
-  Major := Nums[0];
-  Minor := Nums[1];
-  Patch := Nums[2];
-  Result := True;
-end;
-
-{ "name X.Y.Z-pre..." : the X.Y.Z token is followed by "-" (a "+" is build metadata) }
-function VersionIsPreRelease(const VersionLine: string): Boolean;
-var
-  Tok: string;
-  P, i: Integer;
-begin
-  Result := False;
-  Tok := Trim(VersionLine);
-  P := Pos(' ', Tok);
-  if P = 0 then
-    Exit;
-  Tok := TrimLeft(Copy(Tok, P + 1, MaxInt));
-  if (Tok <> '') and (Tok[1] in ['v', 'V']) then
-    Delete(Tok, 1, 1);
-  i := 1;
-  while (i <= Length(Tok)) and (Tok[i] in ['0'..'9', '.']) do
-    Inc(i);
-  Result := (i <= Length(Tok)) and (Tok[i] = '-');
-end;
-
-function HasAllMarkers(const Line, CsvMarkers: string): Boolean;
-var
-  SL: TStringList;
-  i: Integer;
-begin
-  Result := CsvMarkers <> '';
-  SL := TStringList.Create;
-  try
-    SL.CommaText := CsvMarkers;
-    for i := 0 to SL.Count - 1 do
-      if Pos(SL[i], Line) = 0 then
-        Exit(False);
-  finally
-    SL.Free;
-  end;
+  Result := kpversion.ParseHarnessSemver(VersionLine, Major, Minor, Patch);
 end;
 
 procedure JudgeHarnessVersion(const HarnessName, VersionLine: string; out Status, Detail: string);
-var
-  H: TKnownHarness;
-  Ma, Mi, Pa: Integer;
-  Line, MinS, Legacy: string;
-  Parsed: Boolean;
 begin
-  Line := Trim(VersionLine);
-  if not FindKnownHarness(HarnessName, H) then
-  begin
-    Status := 'info';
-    Detail := Line + ': ' + UnknownHarnessNote;
-    Exit;
-  end;
-  Parsed := ParseHarnessSemver(Line, Ma, Mi, Pa);
-  { semver precedence: X.Y.Z-pre is below X.Y.Z, so a pre-release of the minimum does not meet it
-    (keen-platypus#471); build metadata (+...) does not count }
-  if Parsed and ((Ma > H.MinMajor) or ((Ma = H.MinMajor) and ((Mi > H.MinMinor) or
-    ((Mi = H.MinMinor) and ((Pa > H.MinPatch) or ((Pa = H.MinPatch) and not VersionIsPreRelease(Line))))))) then
-  begin
-    Status := 'ok';
-    Detail := Line;
-    Exit;
-  end;
-  if HasAllMarkers(Line, H.LegacyMarkers) then
-  begin
-    Status := 'ok';
-    Detail := Line;
-    Exit;
-  end;
-  MinS := Format('%d.%d.%d', [H.MinMajor, H.MinMinor, H.MinPatch]);
-  Legacy := StringReplace(H.LegacyMarkers, ',', '/', [rfReplaceAll]);
-  Status := 'fail';
-  if Parsed then
-    Detail := Format('%s %d.%d.%d < %s: sem header timeout nem usage ACP', [H.Name, Ma, Mi, Pa, MinS])
-  else
-    Detail := Format('%s com versão não parseável (esperado X.Y.Z >= %s): sem header timeout nem usage ACP',
-      [H.Name, MinS]);
-  Detail := Detail + ' (sufixo legado ' + Legacy + ' ausente; linha: ' + Line + ')';
+  kpversion.JudgeHarnessVersion(HarnessName, VersionLine, Status, Detail);
+end;
+
+procedure JudgeHarnessRecommendation(const HarnessName, VersionLine: string;
+  out Status, Detail: string);
+begin
+  kpversion.JudgeHarnessRecommendation(HarnessName, VersionLine, Status, Detail);
 end;
 
 function HelpConfirmsSubcommand(const HarnessName, Sub, HelpText: string): Boolean;
@@ -524,7 +384,7 @@ begin
 end;
 
 { Every harness probe uses KP_HARNESS_CMD (default zero), never a fixed binary.
-  Version rule: known-harness table (zero >= 0.10.0, or the legacy patched-build suffix);
+  Version rule: known-harness table (zero >= 0.13.0, or the legacy patched-build suffix);
   any other harness is info. Capability probes that need no version and no model:
   "<harness> acp --help" and, when KP_HARNESS_EXEC_SUBCOMMAND is set, "<harness> <sub> --help". }
 procedure ProbeHarness(var Sub: TKpCheckList);
@@ -554,6 +414,11 @@ begin
     Line := Trim(FirstLine(Combined));
     JudgeHarnessVersion(Cmd, Line, St, Det);
     AppendCheck(Sub, St, 'harness-build', Det);
+    { 5.10 (#472): below the recommended release is a warning, not a support failure.
+      The rule is harness-agnostic (KP_HARNESS_CMD), not tied to zero symbols. }
+    JudgeHarnessRecommendation(Cmd, Line, St, Det);
+    if St = 'warn' then
+      AppendCheck(Sub, St, 'harness-recommended', Det);
   end;
   ProbeSubcommandHelp(Exe, Name, HarnessAcpSubcommand, 'harness-acp', Sub);
   if Trim(KpGetenv('KP_HARNESS_EXEC_SUBCOMMAND')) <> '' then

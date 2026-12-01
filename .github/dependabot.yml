@@ -1,0 +1,5 @@
+version: 2
+updates:
+  - { package-ecosystem: github-actions, directory: "/", schedule: { interval: weekly } }
+  - { package-ecosystem: cargo, directory: "/rust/kp-otel", schedule: { interval: weekly } }
+  - { package-ecosystem: gomod, directory: "/go/kp-acp", schedule: { interval: weekly } }

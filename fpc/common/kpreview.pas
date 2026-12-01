@@ -334,6 +334,7 @@ var
   SL: TStringList;
   TierIn: TReviewTier0Input;
   TierRes: TReviewTier0Result;
+  FilesStdErr, DiffStdErr, TitleStdErr: string;
 begin
   TextOut := '';
   TextErr := '';
@@ -398,17 +399,19 @@ begin
       Exit(False);
     end;
     FilesCode := 0;
-    if not RunCapture(GhBin, ['api', 'repos/' + Opt.PRRepo + '/pulls/' + Opt.PRNumber +
+    if not RunCaptureStreams(GhBin, ['api', 'repos/' + Opt.PRRepo + '/pulls/' + Opt.PRNumber +
       '/files', '--paginate', '--jq', '.[] | "\(.status)\t\(.filename)"'], 120000, Combined,
-      FilesCode) or
+      FilesStdErr, FilesCode) or
       (FilesCode <> 0) then
     begin
       TextErr := TextErr + 'kp-review: gh api repos/' + Opt.PRRepo + '/pulls/' + Opt.PRNumber +
-        '/files falhou (rc=' + IntToStr(FilesCode) + '): ' + Copy(Trim(Combined), 1, 300) + LineEnding;
+        '/files falhou (rc=' + IntToStr(FilesCode) + '): ' + Copy(Trim(FilesStdErr), 1, 300);
+      if Trim(FilesStdErr) = '' then
+        TextErr := TextErr + ' ' + Copy(Trim(Combined), 1, 300);
+      TextErr := TextErr + LineEnding;
       ExitCode := ExitReviewFail;
       Exit(False);
     end;
-    ChgFiles := ParseChangedFiles(Combined);
     if not GroundingCheck(RootDir, Opt.PRRepo, Opt.PRNumber, ChgFiles, Detail) then
     begin
       TextErr := TextErr + 'kp-review: grounding: ' + Detail + LineEnding;
@@ -467,17 +470,20 @@ begin
       TextErr := TextErr + Scanner + LineEnding + LineEnding +
         '=== kp-review: obtendo diff real (gh, não o modelo) ===' + LineEnding;
       DiffCode := 0;
-      if not RunCapture(GhBin, ['pr', 'diff', Opt.PRNumber, '--repo', Opt.PRRepo],
-        120000, Diff, DiffCode) or not GhPullDiffValid(Diff, DiffCode) then
+      if not RunCaptureStreams(GhBin, ['pr', 'diff', Opt.PRNumber, '--repo', Opt.PRRepo],
+        120000, Diff, DiffStdErr, DiffCode) or not GhPullDiffValid(Diff, DiffCode) then
       begin
         TextErr := TextErr + 'kp-review: gh pr diff falhou (rc=' + IntToStr(DiffCode) + '): ' +
-          Copy(Trim(Diff), 1, 300) + LineEnding;
+          Copy(Trim(DiffStdErr), 1, 300);
+        if Trim(DiffStdErr) = '' then
+          TextErr := TextErr + ' ' + Copy(Trim(Diff), 1, 300);
+        TextErr := TextErr + LineEnding;
         ExitCode := ExitReviewFail;
         Exit(False);
       end;
       TitleCode := 0;
-      if RunCapture(GhBin, ['pr', 'view', Opt.PRNumber, '--repo', Opt.PRRepo, '--json',
-        'title', '--jq', '.title'], 60000, Title, TitleCode) and (TitleCode = 0) then
+      if RunCaptureStreams(GhBin, ['pr', 'view', Opt.PRNumber, '--repo', Opt.PRRepo, '--json',
+        'title', '--jq', '.title'], 60000, Title, TitleStdErr, TitleCode) and (TitleCode = 0) then
         Title := Trim(Title)
       else
         Title := '';

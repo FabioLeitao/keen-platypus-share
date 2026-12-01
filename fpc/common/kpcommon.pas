@@ -43,6 +43,21 @@ function RunCaptureStreamsEx(const Exe: string; const Args: array of string;
   out Code: Integer): Boolean;
 function RunCaptureWhich(const Name: string; const Args: array of string;
   TimeoutMs: Integer; out Combined: string; out Code: Integer): Boolean;
+
+type
+  { docs/desenho/5.28.md, contract 3: how a process of a RunCapture* call ended }
+  TKpProcessOutcome = (kpoOk, kpoSpawnFailed, kpoTimeout, kpoExitNonzero);
+  { called by every RunCapture* at the end of the process: the executable as asked, the arguments, the
+    code (-1 when it never ran) and the duration. Never the input nor the output. }
+  TKpProcessObserver = procedure(const Exe: string; const Args: array of string; ExitCode: Integer;
+    Ms: Int64; Outcome: TKpProcessOutcome);
+
+{ nil (the default) turns it off: the other binaries never set one }
+procedure KpSetProcessObserver(Obs: TKpProcessObserver);
+{ what every RunCapture* does at the end of a process; a caller that runs its own TProcess (the parallel
+  stage 1 of the phased review) calls it the same way }
+procedure NotifyProcessObserver(const Exe: string; const Args: array of string; Code: Integer;
+  StartTick: QWord; Spawned, TimedOut: Boolean);
 procedure CollectSkillDirs(const RepoRoot: string; Names, Paths: TStrings);
 { Repo root from KP_ROOT or from BinPath under fpc/<tool>/ or bin/ (skills/ marker). Empty if unknown (#229). }
 function ResolveRepoRoot(const BinPath: string): string;
@@ -60,6 +75,10 @@ function KpBinAllowlisted(const Name: string): Boolean;
 function KpBinPosixSep(const Name: string): Boolean;
 procedure BuildKpBinArgv(const Name: string; const UserArgs: array of string; Args: TStrings);
 function ResolveKpBinPath(const Name, Argv0, EnvVar: string; out AbsPath, ErrMsg: string): Boolean;
+{ the failure line of RunKpBin ('kp-bin: <Name> falhou (rc=N) arquivo `<UserArgs[0]>`' and the output
+  head); the phased review parallel stage 1 (kpphasedstage1pool) gives the same line }
+function FormatKpBinRunFailure(const Name: string; const UserArgs: array of string;
+  Code: Integer; const Combined: string): string;
 function RunKpBin(const Name, Argv0, EnvVar: string; const UserArgs: array of string;
   TimeoutMs: Integer; out AbsPath, Combined: string; out Code: Integer;
   out ErrMsg: string): Boolean;
@@ -631,19 +650,20 @@ begin
   end;
 end;
 
-function RunCaptureExDir(const Exe: string; const Args: array of string;
+function RunCaptureExDirImpl(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; const StdInText, WorkDir: string; out Combined: string;
-  out Code: Integer): Boolean;
+  out Code: Integer; out Spawned, TimedOut: Boolean): Boolean;
 var
   P: TProcess;
   i: Integer;
   OutS, ErrS, ResolvedExe, SpawnErr: string;
   Pump: TProcessStdinPump;
-  TimedOut: Boolean;
 begin
   Combined := '';
   Code := 127;
   Result := False;
+  Spawned := False;
+  TimedOut := False;
   if Exe = '' then
     Exit;
   if not ResolveSpawnExecutable(Exe, ResolvedExe, SpawnErr) then
@@ -670,6 +690,7 @@ begin
         Exit;
       end;
     end;
+    Spawned := True;
     Pump := nil;
     if Length(StdInText) > 0 then
     begin
@@ -699,20 +720,21 @@ begin
   end;
 end;
 
-function RunCaptureStreamsEx(const Exe: string; const Args: array of string;
+function RunCaptureStreamsExImpl(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; const StdInText, WorkDir: string; out StdOut, StdErr: string;
-  out Code: Integer): Boolean;
+  out Code: Integer; out Spawned, TimedOut: Boolean): Boolean;
 var
   P: TProcess;
   i: Integer;
   OutS, ErrS, ResolvedExe, SpawnErr: string;
   Pump: TProcessStdinPump;
-  TimedOut: Boolean;
 begin
   StdOut := '';
   StdErr := '';
   Code := 127;
   Result := False;
+  Spawned := False;
+  TimedOut := False;
   if Exe = '' then
     Exit;
   if not ResolveSpawnExecutable(Exe, ResolvedExe, SpawnErr) then
@@ -739,6 +761,7 @@ begin
         Exit;
       end;
     end;
+    Spawned := True;
     Pump := nil;
     if Length(StdInText) > 0 then
     begin
@@ -769,6 +792,55 @@ begin
   end;
 end;
 
+var
+  GProcObserver: TKpProcessObserver = nil;
+
+procedure NotifyProcessObserver(const Exe: string; const Args: array of string; Code: Integer;
+  StartTick: QWord; Spawned, TimedOut: Boolean);
+var
+  Outcome: TKpProcessOutcome;
+begin
+  if not Assigned(GProcObserver) then
+    Exit;
+  if not Spawned then
+  begin
+    Outcome := kpoSpawnFailed;
+    Code := -1;
+  end
+  else if TimedOut then
+    Outcome := kpoTimeout
+  else if Code = 0 then
+    Outcome := kpoOk
+  else
+    Outcome := kpoExitNonzero;
+  GProcObserver(Exe, Args, Code, Int64(GetTickCount64 - StartTick), Outcome);
+end;
+
+function RunCaptureExDir(const Exe: string; const Args: array of string;
+  TimeoutMs: Integer; const StdInText, WorkDir: string; out Combined: string;
+  out Code: Integer): Boolean;
+var
+  T0: QWord;
+  Spawned, TimedOut: Boolean;
+begin
+  T0 := GetTickCount64;
+  Result := RunCaptureExDirImpl(Exe, Args, TimeoutMs, StdInText, WorkDir, Combined, Code, Spawned, TimedOut);
+  NotifyProcessObserver(Exe, Args, Code, T0, Spawned, TimedOut);
+end;
+
+function RunCaptureStreamsEx(const Exe: string; const Args: array of string;
+  TimeoutMs: Integer; const StdInText, WorkDir: string; out StdOut, StdErr: string;
+  out Code: Integer): Boolean;
+var
+  T0: QWord;
+  Spawned, TimedOut: Boolean;
+begin
+  T0 := GetTickCount64;
+  Result := RunCaptureStreamsExImpl(Exe, Args, TimeoutMs, StdInText, WorkDir, StdOut, StdErr, Code, Spawned,
+    TimedOut);
+  NotifyProcessObserver(Exe, Args, Code, T0, Spawned, TimedOut);
+end;
+
 function RunCaptureStreams(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; out StdOut, StdErr: string; out Code: Integer): Boolean;
 begin
@@ -794,6 +866,11 @@ begin
     Exit(False);
   end;
   Result := RunCapture(Exe, Args, TimeoutMs, Combined, Code);
+end;
+
+procedure KpSetProcessObserver(Obs: TKpProcessObserver);
+begin
+  GProcObserver := Obs;
 end;
 
 procedure CollectSkillDirs(const RepoRoot: string; Names, Paths: TStrings);

@@ -49,21 +49,31 @@ be installed in WSL2 Ubuntu to keep the same behavior as the scripts.
 
 ## 1. Recommended harness: `zero` and native companions
 
-`zero` is published by the Gitlawb/zero project. The official release installer downloads the
+`zero` is published by the upstream `Twigpine/zero` project. The official release installer downloads the
 platform artifact and matching `.sha256` before installing. On Linux it also copies, when present
 in the release, `zero-linux-sandbox`, `zero-seccomp`, and the `helpers` directory; on Windows the
 native package handles Windows companions. These files are auxiliaries from the same release and
 must not be downloaded from ad hoc URLs.
 
+**Supported minimum `0.13.0`; recommended `>= 0.14.0`** (operator decision, 2026-11-27). The
+reference release is `v0.14.0`, linux-x64 artifact `zero-v0.14.0-linux-x64.tar.gz`, sha256
+`978ef4cd3aea807cb28f98067b6971e130f53b074caa83c9d8509c26684d9573` (check with
+`gh release view v0.14.0 --repo Twigpine/zero`). `kp-doctor` ignores build metadata after `+` and
+rejects pre-releases; KP never downgrades a newer installed version. A development host may run a
+build ahead of upstream (`0.14.0+up.0…rmodel.sbxcompanion.acphard.ustats` on 2026-11-27): the
+suffix marks fork patches, not a public release. Pure upstream lacks `rmodel`, `acphard`,
+`sbxcompanion` (source builds only) and `ustats`; see the full table in
+[`docs/TECH_GUIDE.md`](docs/TECH_GUIDE.md#zero-version-and-fork-patches).
+
 ### Linux and macOS — verified release installer
 
-The example pins the release currently used by the project (`0.8.0`). Change the version only after
-reviewing the release and its checksums:
+The example pins the recommended release (`0.14.0`), which meets the supported minimum of
+`0.13.0`. Change the version only after reviewing the release and its checksums:
 
 ```bash
-ZERO_VERSION=0.8.0
+ZERO_VERSION=0.14.0
 curl --fail --location --silent --show-error \
-  "https://raw.githubusercontent.com/Gitlawb/zero/v${ZERO_VERSION}/scripts/install.sh" \
+  "https://raw.githubusercontent.com/Twigpine/zero/v${ZERO_VERSION}/scripts/install.sh" \
   --output /tmp/zero-install.sh
 chmod 700 /tmp/zero-install.sh
 /tmp/zero-install.sh --version "${ZERO_VERSION}" --install-dir "$HOME/.local/bin"
@@ -78,7 +88,7 @@ the checksum, and only then copies `zero` and available companions. If the machi
 Homebrew, the supported alternative is:
 
 ```bash
-brew install Gitlawb/homebrew-tap/zero
+brew install Twigpine/homebrew-tap/zero
 zero --version
 ```
 
@@ -98,7 +108,7 @@ Install Node.js LTS and `zero` via the native package, which downloads the match
 ```powershell
 winget install --id OpenJS.NodeJS.LTS --exact
 winget install --id Git.Git --exact
-npm install --global '@gitlawb/zero@0.8.0'
+npm install --global '@twigpine/zero@0.14.0'
 zero --version
 ```
 
@@ -286,15 +296,15 @@ CI and `tests/bats/kp_portable_bin_resolution.bats` exercise `kp-health` and `kp
 empty temporary directory (no operator `~/.local/share/zero` layout). Invoke shims by **absolute**
 path (`$KP_ROOT/bin/kp-health`, not a cwd-relative `./bin/...`).
 
-| Variable | Required | Role |
-| -------- | -------- | ---- |
-| `HOME` | yes | Writable empty directory (state must not assume the operator’s home tree). |
-| `PATH` | yes | At minimum `/usr/bin:/bin` plus `tests/fixtures/bin-stubs` from the checkout (stubs for `zero`, `ollama`, `semgrep`, etc.). |
-| `LANG` / `LC_ALL` | yes | e.g. `C.UTF-8` so `python3` dispatch works under `env -i`. |
-| `KP_BIN` | recommended | Absolute path to the checkout’s `bin/` (TUI and FPC spawn helpers; shims still resolve the tree from their own path). |
-| `KP_HEALTH_STATE_DIR` | for `kp-health` | Writable directory (avoids default `~/.local/share/kp-health`). |
-| `KP_HEALTH_ZERO_SKILLS_LOCK` | for `kp-health` | Path to a skills lock file or a non-existent path (see `kp_health.bats`). |
-| `KP_SEMGREP_STUB_LOG` / `KP_SEMGREP_STUB_EXIT` | for hermetic `kp-code-review` | Same pattern as `tests/bats/kp_code_review_*.bats`. |
+| Variable                                       | Required                      | Role                                                                                                                        |
+| --------                                       | --------                      | ----                                                                                                                        |
+| `HOME`                                         | yes                           | Writable empty directory (state must not assume the operator’s home tree).                                                  |
+| `PATH`                                         | yes                           | At minimum `/usr/bin:/bin` plus `tests/fixtures/bin-stubs` from the checkout (stubs for `zero`, `ollama`, `semgrep`, etc.). |
+| `LANG` / `LC_ALL`                              | yes                           | e.g. `C.UTF-8` so `python3` dispatch works under `env -i`.                                                                  |
+| `KP_BIN`                                       | recommended                   | Absolute path to the checkout’s `bin/` (TUI and FPC spawn helpers; shims still resolve the tree from their own path).       |
+| `KP_HEALTH_STATE_DIR`                          | for `kp-health`               | Writable directory (avoids default `~/.local/share/kp-health`).                                                             |
+| `KP_HEALTH_ZERO_SKILLS_LOCK`                   | for `kp-health`               | Path to a skills lock file or a non-existent path (see `kp_health.bats`).                                                   |
+| `KP_SEMGREP_STUB_LOG` / `KP_SEMGREP_STUB_EXIT` | for hermetic `kp-code-review` | Same pattern as `tests/bats/kp_code_review_*.bats`.                                                                         |
 
 Build FPC natives first: `./scripts/build-native-bins.sh`. Without them, the portable bats file
 **skips** unless `KP_TEST_REQUIRE_NATIVES=1` (then the gate fails loudly — same contract as
@@ -324,10 +334,10 @@ After `./scripts/install-hooks.sh`, `core.hooksPath` points at `.githooks/`. Run
 every clone (and again if hooks were never installed — a real incident produced a green local tree
 and red CI when hooks were missing).
 
-| Hook | When | What runs (staged-aware) | Typical time |
-| ---- | ---- | ------------------------ | ------------ |
-| **pre-commit** | `git commit` | Shellcheck on staged `bin/kp-*` / `scripts/*.sh`; if you staged Python → `ruff check` + `ruff format --check` + `bandit` on those paths; staged `.go` → `gofmt -l` on those paths; Markdown → markdown lint + docs guard tests; `docs/plans/` / `docs/adr/` / hub → plans drift + ADR index test; `docs/man/` or man generator → `check-man.sh`. Skips categories with nothing staged. Unsets `GIT_*` before checks (linked worktree safety). | ~2–15 s |
-| **pre-push** | `git push` | `./scripts/check-all.sh --fast` (shellcheck, Python guards, ruff, bandit, plans drift, hermetic bats, gitleaks, language rewrites, `scripts/ci-parity.sh`). Unsets `GIT_*` first. | see **Rituals** below |
+| Hook           | When         | What runs (staged-aware)                                                                                                                                                                                                                                                                                                                                                                                                                      | Typical time          |
+| ----           | ----         | ------------------------                                                                                                                                                                                                                                                                                                                                                                                                                      | ------------          |
+| **pre-commit** | `git commit` | Shellcheck on staged `bin/kp-*` / `scripts/*.sh`; if you staged Python → `ruff check` + `ruff format --check` + `bandit` on those paths; staged `.go` → `gofmt -l` on those paths; Markdown → markdown lint + docs guard tests; `docs/plans/` / `docs/adr/` / hub → plans drift + ADR index test; `docs/man/` or man generator → `check-man.sh`. Skips categories with nothing staged. Unsets `GIT_*` before checks (linked worktree safety). | ~2–15 s               |
+| **pre-push**   | `git push`   | `./scripts/check-all.sh --fast` (shellcheck, Python guards, ruff, bandit, plans drift, hermetic bats, gitleaks, language rewrites, `scripts/ci-parity.sh`). Unsets `GIT_*` first.                                                                                                                                                                                                                                                             | see **Rituals** below |
 
 Hooks block the commit or push on failure; they do not auto-fix (use `ruff format`, `python3 scripts/fix_markdown_sonar.py`, etc.). `./scripts/check-all.sh` also verifies hooks are installed (skipped when `CI=true`). Full `check-all` (no `--fast`) remains the pre-PR ritual when you want the complete mirror of `security.yml`.
 
@@ -335,13 +345,13 @@ Hooks block the commit or push on failure; they do not auto-fix (use `ruff forma
 
 Shared implementation: `scripts/lib/kp-gates.sh` (sourced by the pre-commit hook, `lint-only.sh`, and `check-all.sh`).
 
-| Ritual | When | Scope | Typical time (this machine, 2026-09-26) |
-| ------ | ---- | ----- | --------------------------------------- |
-| `./scripts/lint-only.sh` | Any time; docs/style iterations | Whole repo (read-only lint/docs gates, including `gofmt -l` on every `go/*/` module and `tui/`; `--staged` limits gofmt to staged `.go` paths) | ~3 s |
-| **pre-commit** hook | Automatic on `git commit` | Staged files only | ~2–15 s |
-| `./scripts/quick-test.sh <target>` | One failing test file | Single `.bats` or `tests/test_*.py` / `pywrap/tests/test_*.py` | Seconds (varies) |
-| `./scripts/check-all.sh --fast` | Pre-push hook and before any PR update (**authority** for publish) | Fast CI mirror (includes hermetic bats + rewrites + `scripts/ci-parity.sh`). Ci-parity reruns the go, fpcunit, and bats jobs on a PATH taken from `security.yml` and the Ubuntu 24.04 image, in a tree whose parent has no sibling checkout. `run-kp-tests.sh` runs bats with `TMPDIR` in a directory of its own under `$HOME/.cache/bats-tmp` (avoids filling `/tmp` tmpfs on full clones) and fails listing anything the suite leaves there (keen-platypus#463). | **~194 s** wall before ci-parity (`/usr/bin/time`, epic/docs-plans-sweep worktree); ci-parity adds the three jobs again |
-| `./scripts/check-all.sh` | Full local mirror of `security.yml` | All workflow jobs | ~6+ min (Semgrep varies) |
+| Ritual                             | When                                                               | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Typical time (this machine, 2026-09-26)                                                                                 |
+| ------                             | ----                                                               | -----                                                                                                                                                                                                                                                                                                                                                                                                                                                              | ---------------------------------------                                                                                 |
+| `./scripts/lint-only.sh`           | Any time; docs/style iterations                                    | Whole repo (read-only lint/docs gates, including `gofmt -l` on every `go/*/` module and `tui/`; `--staged` limits gofmt to staged `.go` paths)                                                                                                                                                                                                                                                                                                                     | ~3 s                                                                                                                    |
+| **pre-commit** hook                | Automatic on `git commit`                                          | Staged files only                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ~2–15 s                                                                                                                 |
+| `./scripts/quick-test.sh <target>` | One failing test file                                              | Single `.bats` or `tests/test_*.py` / `pywrap/tests/test_*.py`                                                                                                                                                                                                                                                                                                                                                                                                     | Seconds (varies)                                                                                                        |
+| `./scripts/check-all.sh --fast`    | Pre-push hook and before any PR update (**authority** for publish) | Fast CI mirror (includes hermetic bats + rewrites + `scripts/ci-parity.sh`). Ci-parity reruns the go, fpcunit, and bats jobs on a PATH taken from `security.yml` and the Ubuntu 24.04 image, in a tree whose parent has no sibling checkout. `run-kp-tests.sh` runs bats with `TMPDIR` in a directory of its own under `$HOME/.cache/bats-tmp` (avoids filling `/tmp` tmpfs on full clones) and fails listing anything the suite leaves there (keen-platypus#463). | **~194 s** wall before ci-parity (`/usr/bin/time`, epic/docs-plans-sweep worktree); ci-parity adds the three jobs again |
+| `./scripts/check-all.sh`           | Full local mirror of `security.yml`                                | All workflow jobs                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ~6+ min (Semgrep varies)                                                                                                |
 
 `lint-only.sh` runs every gate to completion and exits non-zero if any failed (fix hints on stderr). `quick-test.sh` prints the last 15 lines of tool output plus exit code; optional `--filter REGEX` applies to bats targets only.
 
@@ -565,7 +575,7 @@ pattern as the operator’s `~/.local/bin/signal-alert.sh` (`signal-api` contain
 | ---                    | ---                                                                                                                                                                  | ---                                |
 | `KP_SIGNAL_NUMBER`     | paired sender (**required**, BYO)                                                                                                                                    | — (without it: exit 3, no network) |
 | `KP_SIGNAL_RECIPIENTS` | comma-separated recipients (**required**, BYO)                                                                                                                       | — (without it: exit 3, no network) |
-| `KP_SIGNAL_API_URL`    | API base                                                                                                                                                             | `<http://127.0.0.1:808>0`            |
+| `KP_SIGNAL_API_URL`    | API base                                                                                                                                                             | `<http://127.0.0.1:808>0`          |
 | `KP_SIGNAL_AUTOSTART`  | `=1` starts the `signal-api` container if the API is down. Bind **only** `127.0.0.1:8080` and image pinned by digest (`0.100@sha256:2399d449…`, not `:latest`; #186) | `0` (LOUD failure, exit 4)         |
 | `KP_SIGNAL_TIMEOUT`    | POST timeout in seconds                                                                                                                                              | `15`                               |
 
@@ -619,16 +629,16 @@ same non-invasive pattern as `strix-otel`: generates a `scan.id` per execution
 (`cat /proc/sys/kernel/random/uuid`, or external `KP_SCAN_ID` to correlate
 runs) and exports a run span OTLP/HTTP+JSON (`POST {endpoint}/v1/traces`).
 
-| Env var                                   | Role                                                                                                      | Default                            |
-| ---                                       | ---                                                                                                       | ---                                |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`             | OTLP `http(s)` base (**required**, OTel standard)                                                         | — (without it: exit 3, no network) |
-| `KP_OTEL_ENDPOINT`                        | alternative when the OTel standard is not set                                                             | —                                  |
-| `OTEL_EXPORTER_OTLP_HEADERS`              | export headers, `k=v,k=v` (OTel standard; e.g. `Authorization` for HTTPS collector — values never logged) | —                                  |
+| Env var                                   | Role                                                                                                               | Default                            |
+| ---                                       | ---                                                                                                                | ---                                |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`             | OTLP `http(s)` base (**required**, OTel standard)                                                                  | — (without it: exit 3, no network) |
+| `KP_OTEL_ENDPOINT`                        | alternative when the OTel standard is not set                                                                      | —                                  |
+| `OTEL_EXPORTER_OTLP_HEADERS`              | export headers, `k=v,k=v` (OTel standard; e.g. `Authorization` for HTTPS collector — values never logged)          | —                                  |
 | `OTEL_EXPORTER_OTLP_CERTIFICATE`          | path to a PEM CA file for HTTPS collectors with a private CA (OTel standard; rustls does not read `SSL_CERT_FILE`) | —                                  |
-| `KP_SCAN_ID`                              | external `scan.id` (nested run correlation)                                                               | kernel uuid                        |
-| `KP_OTEL_ENVIRONMENT` / `KP_OTEL_SERVICE` | environment / service.name on the span                                                                    | `kp-local` / `keen-platypus`       |
-| `KP_OTEL_OPENLIT`                         | `=1` chains `openlit-instrument` on the target (**Python targets only** with supported LLM client)        | `0`                                |
-| `KP_OTEL_TIMEOUT`                         | export timeout in seconds                                                                                 | `10`                               |
+| `KP_SCAN_ID`                              | external `scan.id` (nested run correlation)                                                                        | kernel uuid                        |
+| `KP_OTEL_ENVIRONMENT` / `KP_OTEL_SERVICE` | environment / service.name on the span                                                                             | `kp-local` / `keen-platypus`       |
+| `KP_OTEL_OPENLIT`                         | `=1` chains `openlit-instrument` on the target (**Python targets only** with supported LLM client)                 | `0`                                |
+| `KP_OTEL_TIMEOUT`                         | export timeout in seconds                                                                                          | `10`                               |
 
 The span carries `scan.id`, command basename (never full argv — avoids
 leaking prompts to the collector), stage, exit code, and timestamps; exit ≠ 0 becomes
@@ -666,10 +676,10 @@ Substrate probes remain read-only except `--install-missing` (TTY s/N confirmati
 `winget --scope user` / Homebrew; apt/dnf/pacman only as privileged fallback. See
 `fpc/common/kpinstall.pas`.
 
-| Scope                         | What it checks                                                                                                                                                                                                                                                                                                                          |
-| ---                           | ---                                                                                                                                                                                                                                                                                                                                     |
-| Substrate (default)           | `zero` present + `--version`; `ollama list` up + model count; each repo `bin/*` executable (+ info if on PATH); last scan ok timestamp (`last-scan-ok` in `~/.local/share/kp-health`, via `--mark-scan-ok`)                                                                                                                             |
-| Target (`--target`)           | DNS + quick TCP connect (default 80+443, or `--port N`) + HEAD HTTP(S) with `--http`/`--https` — cheap pre-scan gate                                                                                                                                                                                                                    |
+| Scope                         | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---                           | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Substrate (default)           | `zero` present + `--version`; `ollama list` up + model count; each repo `bin/*` executable (+ info if on PATH); last scan ok timestamp (`last-scan-ok` in `~/.local/share/kp-health`, via `--mark-scan-ok`)                                                                                                                                                                                                                                                                                                                                                                                |
+| Target (`--target`)           | DNS + quick TCP connect (default 80+443, or `--port N`) + HEAD HTTP(S) with `--http`/`--https` — cheap pre-scan gate                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Install (`--install-missing`) | If `zero`/`ollama` missing: user-local first (`~/.local/bin`, `npm --prefix ~/.local`, `winget --scope user`, brew). Privileged fallback: apt/dnf/pacman / official script. TTY asks s/N; CI/non-TTY fails without `--yes`. No path: fails and points to this file. `kp-harness-setup --install-deps` installs harness and repo skills. `grype` is offered when missing (brew package only; apt has none). `lynis`, `openscap-scanner`/`openscap`, and SCAP content (`ssg-base` or `scap-security-guide`) are offered only when `KP_HOST_POSTURE=1`. No downloaded script for those tools. |
 
 Does not duplicate `kp-recon`: verified it runs `nmap -sV --open` (the heavy scan itself, no cheap

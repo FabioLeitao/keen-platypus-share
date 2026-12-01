@@ -3,10 +3,14 @@
 #
 # From repo root:
 #   ./scripts/check-all.sh              # all gates (respects --skip-*)
-#   ./scripts/check-all.sh --fast       # pre-push: shellcheck + bats + gitleaks + rewrites + semgrep
+#   ./scripts/check-all.sh --fast       # pre-push: shellcheck + unit size + bats + gitleaks + rewrites + semgrep
 #   ./scripts/check-all.sh --skip-semgrep
 #
 set -Eeuo pipefail
+
+# Minimum Go toolchain for the local gates. The host Go 1.27.2 stdlib has GO-2026-6859 (net/http, fixed in 1.27.4) and GO-2026-6809 (crypto/x509, fixed in 1.27.3), so govulncheck fails. '+auto' keeps a newer host Go and switches only when the host is older. A GOTOOLCHAIN set by the operator wins.
+KP_GO_MIN_TOOLCHAIN="${KP_GO_MIN_TOOLCHAIN:-go1.27.4}"
+export GOTOOLCHAIN="${GOTOOLCHAIN:-${KP_GO_MIN_TOOLCHAIN}+auto}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -43,7 +47,7 @@ Uso: ./scripts/check-all.sh [opções]
 Espelha os jobs de .github/workflows/security.yml localmente.
 
 Opções:
-  --fast              shellcheck + bats + gitleaks + rewrites + semgrep + ci-parity
+  --fast              shellcheck + unit size + bats + gitleaks + rewrites + semgrep + ci-parity
   --skip-semgrep      pula Semgrep (offline / dev rápido)
   --skip-zizmor       pula Zizmor
   --skip-actionlint   pula actionlint
@@ -56,6 +60,7 @@ Opções:
   --skip-cross-compile pula evidência de cross-compile (issue #138).
                        KP_SKIP_CROSS_COMPILE=1 equivale a esta flag; sem a
                        variável o gate continua rodando.
+  --print-go-toolchain  imprime o toolchain Go dos gates (KP_GO_MIN_TOOLCHAIN com +auto, ou o GOTOOLCHAIN do ambiente) e sai
   -h, --help          esta ajuda
 
 Deps (apt): shellcheck, bats, parallel, pandoc
@@ -78,6 +83,7 @@ while [[ $# -gt 0 ]]; do
     --skip-cross-compile) SKIP_CROSS_COMPILE=1; STAMP_OK=0 ;;
     --skip-gosec) SKIP_GOSEC=1; STAMP_OK=0 ;;
     --skip-govulncheck) SKIP_GOVULNCHECK=1; STAMP_OK=0 ;;
+    --print-go-toolchain) echo "$GOTOOLCHAIN"; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *)
       echo "check-all: opção desconhecida: $1" >&2
@@ -175,6 +181,11 @@ run_plans_drift() {
 run_case_collisions() {
   chmod +x scripts/check-case-collisions.sh
   ./scripts/check-case-collisions.sh "$REPO_ROOT"
+}
+
+run_unit_size() {
+  # ADR-0023: no source file past 1,200 lines unless listed in scripts/unit-size-exceptions.tsv.
+  ./scripts/check-unit-size.sh "$REPO_ROOT"
 }
 
 run_kp_tests() {
@@ -436,6 +447,7 @@ gate "ruff (python)" run_ruff_python
 gate "bandit (python)" run_bandit_python
 gate "plans hub + dashboard in sync" run_plans_drift
 gate "case-insensitive filename collisions" run_case_collisions
+gate "unit size limit (ADR-0023)" run_unit_size
 (( SKIP_KP_TESTS )) || gate "kp-* hermetic (bats)" run_kp_tests
 if kp_has_go_rewrite; then
   gate "go test+vet+fmt (go/*, tui)" run_go_rewrite

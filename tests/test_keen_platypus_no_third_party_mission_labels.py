@@ -25,6 +25,7 @@ SCAN_FILES = (
     REPO_ROOT / "fpc" / "common" / "kpcodereviewpr.pas",
     REPO_ROOT / "fpc" / "common" / "kpreview.pas",
     REPO_ROOT / "fpc" / "common" / "kpreviewphased.pas",
+    *sorted((REPO_ROOT / "fpc" / "common").glob("kpphased*.pas")),
     REPO_ROOT / "go" / "kpreview" / "strict_entrypoints.go",
     REPO_ROOT / "tests" / "bats" / "kp_code_review_pr_comment.bats",
 )

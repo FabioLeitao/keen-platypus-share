@@ -103,9 +103,182 @@
       "type": "array",
       "description": "Per ladder call, the stage label and wall seconds already printed as em Ns (keen-platypus#386). Optional; omitted when the run recorded none.",
       "items": { "$ref": "#/$defs/call" }
+    },
+    "signals": {
+      "type": "array",
+      "description": "Every signal the run raised, each with the state it ended in (keen-platypus#499): the claims (claims[] order), the capped claims (capped_claims[] order) and the classified scanner findings. Present in every written report; never repeats claim text, evidence or refutation.",
+      "items": { "$ref": "#/$defs/signal" }
+    },
+    "unanswered": {
+      "type": "array",
+      "description": "Each matrix question left without a valid answer, in the order asked (keen-platypus#499). Present when stage 2 ran. The per_file items equal calls_failed; the tier-1 probe never appears.",
+      "items": { "$ref": "#/$defs/unanswered" }
+    },
+    "outcome": {
+      "$ref": "#/$defs/outcome",
+      "description": "The KP's own result (not a verdict): conclusive or not, with the enumerated reasons in precedence order (keen-platypus#499). Present in every written report."
+    },
+    "tiers": {
+      "type": "array",
+      "description": "One per profile called, in the order of its first call, the tier-1 probe included (keen-platypus#498).",
+      "items": { "$ref": "#/$defs/tier" }
+    },
+    "probe": {
+      "$ref": "#/$defs/probe",
+      "description": "The tier-1 probe of --pr/--base (keen-platypus#498). Absent when stage 2 did not run."
+    },
+    "budget": {
+      "$ref": "#/$defs/budget",
+      "description": "The round budget (keen-platypus#498). Only when KP_REVIEW_PHASED_DEADLINE_S turned it on."
+    },
+    "reserve_used": {
+      "type": "array",
+      "description": "Profiles that answered some question from a tier other than the first of its ladder (keen-platypus#498). Present when stage 2 ran.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
     }
   },
   "$defs": {
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "stage", "tool", "rule", "file", "line", "severity", "state"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "source": { "type": "string", "enum": ["llm", "scanner"] },
+        "stage": { "type": "string", "maxLength": 64 },
+        "tool": { "type": "string", "maxLength": 128 },
+        "rule": { "type": "string", "maxLength": 128 },
+        "file": { "type": "string", "maxLength": 1024 },
+        "line": { "type": "string", "maxLength": 64 },
+        "severity": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW", "UNKNOWN"] },
+        "state": { "type": "string", "enum": ["raw", "validated", "refuted", "unverifiable", "not_evaluated"] },
+        "reason": { "type": "string", "enum": ["budget_exhausted", "call_capped", "breaker_open", "external_not_authorized", "format_error", "harness_error", "claim_cap"] },
+        "tier0": { "type": "string", "enum": ["resolved", "escalated", "skipped", "absent", "unlicensed", "failed"], "description": "5.28: only on scanner signals, the state of the tier-0 that judges their manifest (outcome.tier0.state). The state of the signal does not change with it." }
+      },
+      "if": { "properties": { "state": { "const": "not_evaluated" } } },
+      "then": { "required": ["reason"] },
+      "else": { "not": { "required": ["reason"] } }
+    },
+    "unanswered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "target", "reason"],
+      "properties": {
+        "stage": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "reason": { "type": "string", "enum": ["budget_exhausted", "call_capped", "breaker_open", "external_not_authorized", "format_error", "harness_error"] }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conclusive", "reason", "reasons"],
+      "properties": {
+        "conclusive": { "type": "boolean", "description": "True only when reasons is empty; then status is ok and unanswered is empty." },
+        "reason": { "type": ["string", "null"], "enum": ["run_error", "external_not_authorized", "tier_blocked", "budget_exhausted", "harness_error", "format_error", "nothing_reviewed", "llm_not_run", "unverified_claims", "claims_capped", "files_skipped", "files_isolated", null], "description": "reasons[0], or null." },
+        "reasons": { "type": "array", "items": { "type": "string", "enum": ["run_error", "external_not_authorized", "tier_blocked", "budget_exhausted", "harness_error", "format_error", "nothing_reviewed", "llm_not_run", "unverified_claims", "claims_capped", "files_skipped", "files_isolated"] } },
+        "chronic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["runs", "reason", "hint"],
+          "description": "The autodiagnosis: the last runs were not conclusive for the same reason. Informative only: nothing runs again because of it.",
+          "properties": {
+            "runs": { "type": "integer", "minimum": 2, "maximum": 50 },
+            "reason": { "type": "string", "enum": ["run_error", "external_not_authorized", "tier_blocked", "budget_exhausted", "harness_error", "format_error", "nothing_reviewed", "llm_not_run", "unverified_claims", "claims_capped", "files_skipped", "files_isolated"] },
+            "hint": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        },
+        "tier0": { "$ref": "#/$defs/tier0" },
+        "stage1": { "$ref": "#/$defs/outcome_stage1" },
+        "llm": { "$ref": "#/$defs/outcome_llm" }
+      }
+    },
+    "outcome_stage1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "files_scanned", "files_total", "findings"],
+      "description": "5.36 (keen-platypus#515): how far the deterministic stage 1 (kp-code-review and scanners) got. Optional; comes with outcome.llm. Its findings are the signals[] with source scanner.",
+      "properties": {
+        "state": { "type": "string", "enum": ["complete", "partial", "not_run"], "description": "complete: every changed file (removed ones aside) was scanned; partial: the deadline cut stage 1; not_run: stage 1 did not run." },
+        "files_scanned": { "type": "integer", "minimum": 0 },
+        "files_total": { "type": "integer", "minimum": 0, "description": "The changed files stage 1 had to scan (removed files are not counted)." },
+        "findings": { "type": "integer", "minimum": 0, "description": "The classified scanner findings: the signals[] with source scanner." }
+      }
+    },
+    "outcome_llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "description": "5.36 (keen-platypus#515): how far the LLM enrichment got. Optional; comes with outcome.stage1. stage1.state complete with llm.state other than complete reads as conclusive in stage 1, partial in the LLM.",
+      "properties": {
+        "state": { "type": "string", "enum": ["complete", "partial", "not_run", "in_progress"], "description": "in_progress only in the provisional report, written before the first stage 2 call and replaced by the final one." },
+        "reason": { "type": "string", "enum": ["run_error", "external_not_authorized", "tier_blocked", "budget_exhausted", "harness_error", "format_error", "nothing_reviewed", "llm_not_run", "unverified_claims", "claims_capped", "files_skipped", "files_isolated"], "description": "The first reason of outcome.reasons that is the LLM's; absent when none is." }
+      }
+    },
+    "tier0": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "effect"],
+      "description": "5.28 (docs/desenho/5.28.md, contract 5): the tier-0 (Remora) of the run. Optional: absent or without a license is a normal case and never a reason of outcome. Only resolved changes the path of the run (status tier0_only, effect closed_without_llm).",
+      "properties": {
+        "state": { "type": "string", "enum": ["resolved", "escalated", "skipped", "absent", "unlicensed", "failed"] },
+        "cause": { "type": "string", "enum": ["remora_not_installed", "clojure_missing", "license_missing", "license_invalid", "trust_anchor_missing", "timeout", "process_exit", "no_decision", "invalid_response"] },
+        "effect": { "type": "string", "enum": ["closed_without_llm", "none"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "state": { "enum": ["absent", "unlicensed", "failed"] } } }, "then": { "required": ["cause"] }, "else": { "not": { "required": ["cause"] } } },
+        { "if": { "properties": { "state": { "const": "absent" } } }, "then": { "properties": { "cause": { "enum": ["remora_not_installed", "clojure_missing"] } } } },
+        { "if": { "properties": { "state": { "const": "unlicensed" } } }, "then": { "properties": { "cause": { "enum": ["license_missing", "license_invalid", "trust_anchor_missing"] } } } },
+        { "if": { "properties": { "state": { "const": "failed" } } }, "then": { "properties": { "cause": { "enum": ["timeout", "process_exit", "no_decision", "invalid_response"] } } } },
+        { "if": { "properties": { "state": { "const": "resolved" } } }, "then": { "properties": { "effect": { "const": "closed_without_llm" } } }, "else": { "properties": { "effect": { "const": "none" } } } }
+      ]
+    },
+    "tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "calls", "ok", "secs", "breaker"],
+      "properties": {
+        "profile": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "calls": { "type": "integer", "minimum": 0 },
+        "ok": { "type": "integer", "minimum": 0 },
+        "secs": { "type": "integer", "minimum": 0 },
+        "breaker": { "type": "string", "enum": ["closed", "open"] },
+        "breaker_class": { "type": "string", "enum": ["usage_limit", "budget_exhausted", "no_tools", "timeout", "rate_limit", "empty_answer", "harness_error", "format_error"] }
+      },
+      "if": { "properties": { "breaker": { "const": "open" } } },
+      "then": { "required": ["breaker_class"] },
+      "else": { "not": { "required": ["breaker_class"] } }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "result", "secs"],
+      "properties": {
+        "profile": { "type": "string", "maxLength": 128 },
+        "result": { "type": "string", "enum": ["ok", "failed", "skipped", "off"] },
+        "secs": { "type": "integer", "minimum": 0 },
+        "class": { "type": "string", "enum": ["usage_limit", "budget_exhausted", "no_tools", "timeout", "rate_limit", "empty_answer", "harness_error", "format_error"] }
+      },
+      "if": { "properties": { "result": { "const": "failed" } } },
+      "then": { "required": ["class"] },
+      "else": { "not": { "required": ["class"] } }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deadline_s", "pct", "budget_s", "elapsed_s", "exhausted"],
+      "properties": {
+        "deadline_s": { "type": "integer", "minimum": 1, "maximum": 604800 },
+        "pct": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "budget_s": { "type": "integer", "minimum": 0 },
+        "elapsed_s": { "type": "integer", "minimum": 0 },
+        "exhausted": { "type": "boolean" },
+        "call_cap_s": { "type": "integer", "minimum": 1, "description": "5.44: the per-call cap of a question to an external profile, in seconds." },
+        "probe_cap_s": { "type": "integer", "minimum": 1, "description": "5.44: the per-call cap of the probe to an external profile, in seconds." },
+        "capped_calls": { "type": "integer", "minimum": 0, "description": "5.44: calls cut by the per-call cap, the probe and the retries included." },
+        "retried_calls": { "type": "integer", "minimum": 0, "description": "5.44: retries of a cut call that reached the profile; never above capped_calls." }
+      }
+    },
     "call": {
       "type": "object",
       "additionalProperties": false,
@@ -130,7 +303,9 @@
         "prompt_tokens": { "type": "integer", "minimum": 0 },
         "completion_tokens": { "type": "integer", "minimum": 0 },
         "cached_tokens": { "type": "integer", "minimum": 0 },
-        "total_tokens": { "type": "integer", "minimum": 0 }
+        "total_tokens": { "type": "integer", "minimum": 0 },
+        "ok": { "type": "boolean", "description": "The call answered within the contract (keen-platypus#498)." },
+        "failure": { "type": "string", "enum": ["usage_limit", "budget_exhausted", "no_tools", "timeout", "rate_limit", "empty_answer", "harness_error", "format_error"], "description": "With ok=false: the class of the failure (keen-platypus#498)." }
       }
     },
     "opinion": {

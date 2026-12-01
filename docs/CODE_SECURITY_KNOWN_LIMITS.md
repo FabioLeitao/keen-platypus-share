@@ -14,7 +14,7 @@ This page states what the current `kp-code-security` pre-PR release does **not**
 
 5. **Not verified in this repo.** No real scanner was run end-to-end against a real target in the tests (stubs and injected execution only). Nothing was run on Windows or macOS for this mission. The real path of the privacy adapter needs a Data Boar release that ships `--export-l1`.
 
-6. **Harness verdict vs mission `confirmed` (#239, ADR-0015).** Phased review harness tokens are **judgment**, not deterministic proof. `go/kpcandidate.FromHarnessVerdict` maps them for code-security orchestration only; it does not change `kpreviewphased.pas`.
+6. **Harness verdict vs mission `confirmed` (#239, ADR-0015).** Phased review harness tokens are **judgment**, not deterministic proof. `go/kpcandidate.FromHarnessVerdict` maps them for code-security orchestration only; it does not change the phased review units (`kpreviewphased.pas` and `kpphased*.pas`; the verdict parsing is in `kpphasedclaims.pas`).
 
    | Harness verdict | Mission `candidate_state` (helper map) |
    | --- | --- |

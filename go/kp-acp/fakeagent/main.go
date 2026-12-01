@@ -9,7 +9,13 @@
 //	FAKE_ACP_TRIAGE         answer to a "Stage TRIAGE" question (issue triage)
 //	FAKE_ACP_ANSWER         answer to any other question
 //	FAKE_ACP_FAIL_PROVIDER  the prompt fails when ZERO_PROVIDER equals this name
+//	FAKE_ACP_FAIL_MESSAGE   the error text of that failure (default: "provider error: fake <name> overloaded")
 //	FAKE_ACP_NO_USAGE       do not report token usage (like zero acp)
+//	FAKE_ACP_SLOW_PROMPTS   comma list of prompt numbers, counted from 1 in this process (one process
+//	                        per profile); those prompts wait like FAKE_SLOW: until the ACP cancel, or
+//	                        until the end of the wait, when they answer normally (keen-platypus#530)
+//	FAKE_ACP_SLOW_PROVIDER  FAKE_ACP_SLOW_PROMPTS only applies when ZERO_PROVIDER equals this name
+//	FAKE_ACP_SLOW_S         the wait of FAKE_SLOW and of FAKE_ACP_SLOW_PROMPTS, in seconds (default: 30)
 //	FAKE_ACP_VERDICT_REQUIRES  a VALIDATE/REFUTE prompt without this text answers UNVERIFIABLE
 //	FAKE_ACP_SESSION_EVENTS_DIR  each prompt appends to <dir>/<session>/events.jsonl a "message" line
 //	                        (the prompt) and, unless the call fails, a "provider_usage" line, in the
@@ -135,6 +141,29 @@ func appendSessionEvents(dir, sid string, firstID int, prompt, resolved string, 
 	return nil
 }
 
+// slowListed says whether the n-th (1-based) prompt of this process is in FAKE_ACP_SLOW_PROMPTS, for
+// the profile FAKE_ACP_SLOW_PROVIDER names (empty: every profile).
+func slowListed(list, only, provider string, n int) bool {
+	if only != "" && only != provider {
+		return false
+	}
+	for _, s := range strings.Split(list, ",") {
+		if v, err := strconv.Atoi(strings.TrimSpace(s)); err == nil && v == n {
+			return true
+		}
+	}
+	return false
+}
+
+// slowWait is how long a slow prompt waits for the cancel before answering: FAKE_ACP_SLOW_S seconds,
+// or 30 when unset or not a positive integer.
+func slowWait(s string) time.Duration {
+	if v, err := strconv.Atoi(s); err == nil && v > 0 {
+		return time.Duration(v) * time.Second
+	}
+	return 30 * time.Second
+}
+
 // runOnPromptCmd runs FAKE_ACP_ON_PROMPT_CMD, without a shell, as the test's stand-in for the proxy.
 func runOnPromptCmd(cmd, sid string, seq int) error {
 	if cmd == "" {
@@ -238,15 +267,19 @@ func (f *fake) Prompt(ctx context.Context, p acp.PromptRequest) (acp.PromptRespo
 		return acp.PromptResponse{}, err
 	}
 	if failed {
+		if msg := os.Getenv("FAKE_ACP_FAIL_MESSAGE"); msg != "" {
+			return acp.PromptResponse{}, fmt.Errorf("%s", msg)
+		}
 		return acp.PromptResponse{}, fmt.Errorf("provider error: fake %s overloaded", failProvider)
 	}
 
 	if strings.Contains(text, "FAKE_ERROR") {
 		return acp.PromptResponse{}, fmt.Errorf("provider error: fake upstream overloaded")
 	}
-	if strings.Contains(text, "FAKE_SLOW") {
+	if strings.Contains(text, "FAKE_SLOW") ||
+		slowListed(os.Getenv("FAKE_ACP_SLOW_PROMPTS"), os.Getenv("FAKE_ACP_SLOW_PROVIDER"), os.Getenv("ZERO_PROVIDER"), seq) {
 		select {
-		case <-time.After(30 * time.Second):
+		case <-time.After(slowWait(os.Getenv("FAKE_ACP_SLOW_S"))):
 		case <-ctx.Done():
 			return acp.PromptResponse{StopReason: acp.StopReasonCancelled}, nil
 		}

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "pass_id": "pass-525",
+  "repo": "databoar/example",
+  "pr": "9",
+  "base_ref": null,
+  "head_sha": "abcdef0123456789abcdef0123456789abcdef01",
+  "status": "partial",
+  "counters": {"files_reviewed": 3, "claims": 2, "confirmed": 1, "refuted": 0, "unverified": 1, "skipped_by_cap": 1, "format_errors": 0},
+  "tiers_used": ["acp", "p2", "val"],
+  "isolated_files": [],
+  "skipped_files": [],
+  "capped_claims": [
+    {"severity": "LOW", "file": "c.py", "line": "9", "claim": "cortada", "cap": "total"}
+  ],
+  "claims": [
+    {"id": "claim-1", "severity": "HIGH", "file": "a.py", "line": "3", "in_diff": true, "verdict": "confirmed",
+     "claim": "sqli", "evidence": "linha 3", "refutation": "", "tier": "val", "profile": "p2", "opinions": []},
+    {"id": "claim-2", "severity": "MEDIUM", "file": "b.py", "line": "5", "in_diff": true, "verdict": "unverified",
+     "claim": "xss", "evidence": "", "refutation": "", "tier": "", "profile": "", "opinions": []}
+  ],
+  "calls": [
+    {"label": "cand a.py", "secs": 2, "skill_loaded": true, "profile": "p2", "ok": true},
+    {"label": "cand c.py", "secs": 9, "skill_loaded": true, "profile": "p2", "ok": false, "failure": "budget_exhausted"}
+  ],
+  "signals": [
+    {"id": "claim-1", "source": "llm", "stage": "cand", "tool": "p2", "rule": "", "file": "a.py", "line": "3",
+     "severity": "HIGH", "state": "validated"},
+    {"id": "claim-2", "source": "llm", "stage": "cand", "tool": "(ativo)", "rule": "", "file": "b.py", "line": "5",
+     "severity": "MEDIUM", "state": "not_evaluated", "reason": "budget_exhausted"},
+    {"id": "capped-1", "source": "llm", "stage": "cand", "tool": "p2", "rule": "", "file": "c.py", "line": "9",
+     "severity": "LOW", "state": "not_evaluated", "reason": "claim_cap"},
+    {"id": "scanner-1", "source": "scanner", "stage": "stage1", "tool": "semgrep", "rule": "sql_injection",
+     "file": "src/x.py", "line": "12", "severity": "UNKNOWN", "state": "raw"}
+  ],
+  "unanswered": [
+    {"stage": "cand", "target": "c.py", "reason": "budget_exhausted"},
+    {"stage": "val", "target": "claim-2", "reason": "budget_exhausted"}
+  ],
+  "outcome": {
+    "conclusive": false,
+    "reason": "tier_blocked",
+    "reasons": ["tier_blocked", "budget_exhausted", "unverified_claims", "claims_capped"],
+    "chronic": {"runs": 3, "reason": "tier_blocked", "hint": "um perfil da escada está bloqueado"}
+  },
+  "tiers": [
+    {"profile": "p1", "calls": 1, "ok": 0, "secs": 0, "breaker": "open", "breaker_class": "usage_limit"},
+    {"profile": "p2", "calls": 4, "ok": 3, "secs": 21, "breaker": "closed"}
+  ],
+  "probe": {"profile": "p1", "result": "failed", "secs": 0, "class": "usage_limit"},
+  "budget": {"deadline_s": 60, "pct": 80, "budget_s": 48, "elapsed_s": 48, "exhausted": true},
+  "reserve_used": ["p2"]
+}

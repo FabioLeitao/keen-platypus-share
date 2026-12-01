@@ -1,0 +1,633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DataBoar/keen-platypus/schemas/kp-phased-run-log.v1.schema.json",
+  "title": "kp-review-phased run log (--log-dir), one JSON object per line",
+  "description": "docs/desenho/5.28.md, contracts 1 to 4 (keen-platypus#504). One line per tool or model call, written with one write(2) as soon as the call ends, and a last line outcome. Only enums, numbers and the allowlist of the command; never stdin, process output, error text, the environment or a prompt. ASCII only (\\uXXXX escapes). A log without the outcome line is a process that died before the end. The Go contract is go/kpreview/phased_log.go (ValidatePhasedRunLog, kp-phased-report-validate --log).",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/start_line"
+    },
+    {
+      "$ref": "#/$defs/tool_call"
+    },
+    {
+      "$ref": "#/$defs/model_call"
+    },
+    {
+      "$ref": "#/$defs/tier0_line"
+    },
+    {
+      "$ref": "#/$defs/outcome_refused"
+    },
+    {
+      "$ref": "#/$defs/outcome_plain"
+    },
+    {
+      "$ref": "#/$defs/outcome_full"
+    }
+  ],
+  "$defs": {
+    "ev": {
+      "type": "string",
+      "enum": [
+        "start",
+        "call",
+        "tier0",
+        "outcome"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "tool",
+        "model"
+      ]
+    },
+    "entry": {
+      "type": "string",
+      "enum": [
+        "pr",
+        "base",
+        "issue",
+        "ports"
+      ]
+    },
+    "tool_stage": {
+      "type": "string",
+      "enum": [
+        "prep",
+        "stage1",
+        "tier0",
+        "stage2"
+      ]
+    },
+    "tool_result": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "failed"
+      ]
+    },
+    "tool_reason": {
+      "type": "string",
+      "enum": [
+        "spawn_failed",
+        "timeout",
+        "exit_nonzero"
+      ]
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "exec",
+        "acp"
+      ]
+    },
+    "model_result": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "invalid",
+        "failed",
+        "skipped"
+      ]
+    },
+    "model_failed_reason": {
+      "type": "string",
+      "enum": [
+        "usage_limit",
+        "budget_exhausted",
+        "no_tools",
+        "timeout",
+        "rate_limit",
+        "empty_answer",
+        "harness_error"
+      ]
+    },
+    "model_skipped_reason": {
+      "type": "string",
+      "enum": [
+        "family_table",
+        "no_tools",
+        "breaker_open",
+        "external_not_authorized",
+        "redaction_failed",
+        "budget_exhausted"
+      ]
+    },
+    "refusal_reason": {
+      "type": "string",
+      "enum": [
+        "usage_error",
+        "config_error",
+        "tool_missing",
+        "family_table_refused",
+        "gh_failed",
+        "checkout_missing",
+        "repo_mismatch",
+        "ref_mismatch",
+        "prep_failed",
+        "stage1_failed",
+        "tier0_required",
+        "diff_unavailable",
+        "unclassified"
+      ]
+    },
+    "tier0_state": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "escalated",
+        "skipped",
+        "absent",
+        "unlicensed",
+        "failed"
+      ]
+    },
+    "tier0_cause": {
+      "type": "string",
+      "enum": [
+        "remora_not_installed",
+        "clojure_missing",
+        "license_missing",
+        "license_invalid",
+        "trust_anchor_missing",
+        "timeout",
+        "process_exit",
+        "no_decision",
+        "invalid_response"
+      ]
+    },
+    "outcome_reason": {
+      "type": "string",
+      "enum": [
+        "run_error",
+        "external_not_authorized",
+        "tier_blocked",
+        "budget_exhausted",
+        "harness_error",
+        "format_error",
+        "nothing_reviewed",
+        "llm_not_run",
+        "unverified_claims",
+        "claims_capped",
+        "files_skipped",
+        "files_isolated"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "partial",
+        "failed",
+        "nothing_reviewed",
+        "tier0_only",
+        "external_not_authorized",
+        "error"
+      ]
+    },
+    "cmd": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 65,
+      "description": "The allowlist of the command line: the base name of the executable (or <exe>), option names (--opt=<v> for --opt=value), the 2nd and 3rd argv elements when they are subcommands; anything else is <v>. Past 64 elements, one last <+N>.",
+      "items": {
+        "type": "string",
+        "pattern": "^(<exe>|<v>|<\\+[0-9]{1,6}>|--?[A-Za-z][A-Za-z0-9-]{0,39}(=<v>)?|[A-Za-z0-9._-]{1,64})$"
+      }
+    },
+    "t_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Milliseconds since the start of the run (monotonic clock)."
+    },
+    "start_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "at",
+        "entry",
+        "pid"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "start"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "entry": {
+          "$ref": "#/$defs/entry"
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tool_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "kind",
+        "stage",
+        "cmd",
+        "exit",
+        "ms",
+        "result"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "call"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "kind": {
+          "const": "tool"
+        },
+        "stage": {
+          "$ref": "#/$defs/tool_stage"
+        },
+        "cmd": {
+          "$ref": "#/$defs/cmd"
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "$ref": "#/$defs/tool_result"
+        },
+        "reason": {
+          "$ref": "#/$defs/tool_reason"
+        }
+      },
+      "if": {
+        "properties": {
+          "result": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    "model_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "kind",
+        "stage",
+        "tier",
+        "profile",
+        "transport",
+        "ms",
+        "result"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "call"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "kind": {
+          "const": "model"
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "profile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "transport": {
+          "$ref": "#/$defs/transport"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "$ref": "#/$defs/model_result"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "cmd": {
+          "$ref": "#/$defs/cmd"
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -1
+        }
+      },
+      "dependentRequired": {
+        "cmd": [
+          "exit"
+        ],
+        "exit": [
+          "cmd"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "invalid"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "format_error"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/model_failed_reason"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "skipped"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/model_skipped_reason"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "tier0_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "state",
+        "ms"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "tier0"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "state": {
+          "$ref": "#/$defs/tier0_state"
+        },
+        "cause": {
+          "$ref": "#/$defs/tier0_cause"
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "absent",
+              "unlicensed",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "cause"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "cause"
+          ]
+        }
+      }
+    },
+    "outcome_refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "exit",
+        "refused",
+        "reason"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "outcome"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "exit": {
+          "type": "integer"
+        },
+        "refused": {
+          "const": true
+        },
+        "reason": {
+          "$ref": "#/$defs/refusal_reason"
+        },
+        "arg": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        }
+      },
+      "description": "A refusal before stage 2 (contract 4)."
+    },
+    "outcome_plain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "exit",
+        "refused"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "outcome"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "exit": {
+          "type": "integer"
+        },
+        "refused": {
+          "const": false
+        }
+      },
+      "description": "A run without the 5.25 outcome: --help, or the issue and ports entries after a model call."
+    },
+    "outcome_full": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "ev",
+        "t_ms",
+        "exit",
+        "refused",
+        "status",
+        "conclusive",
+        "reason",
+        "reasons"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "ev": {
+          "const": "outcome"
+        },
+        "t_ms": {
+          "$ref": "#/$defs/t_ms"
+        },
+        "exit": {
+          "type": "integer"
+        },
+        "refused": {
+          "const": false
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "conclusive": {
+          "type": "boolean"
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/outcome_reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outcome_reason"
+          }
+        },
+        "tier0": {
+          "$ref": "#/$defs/tier0_state"
+        }
+      },
+      "description": "The 5.25 outcome of the run (the same with or without --json-out)."
+    }
+  }
+}

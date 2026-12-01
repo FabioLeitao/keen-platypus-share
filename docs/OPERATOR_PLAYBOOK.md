@@ -195,7 +195,7 @@ repeated 3× an out-of-scope `edit` attempt (architectural bug in `dsh-tool-fs`,
 read+write+edit together with no toggle) and the operator aborted the test after ~6h wall clock
 without a closed conclusion (full detail: CHIRP_SESSION_HANDOFF §132, vault `lab-op/infra`). A
 comment in `bin/kp-code-review` called this a “winning combo” — wrong; corrected the same date.
-**The LLM judgment layer of the greptile-like mission was never validated end to end.**
+## The LLM judgment layer of the greptile-like mission was never validated end to end.
 
 ### Actual state and how to test (2026-09-14)
 
@@ -215,7 +215,7 @@ Do not write your own instruction on top — `/<skill-name> [args]` injects the 
 CHIRP_SESSION_HANDOFF_2026-08-31 — “exact equivalent of Claude Code slash-invocation”; what is new
 here is only confirming `zero` follows the same convention.)
 
-**Real tests 2026-09-14 (full harness, `zero`), triangulated variable by variable:**
+## Real tests 2026-09-14 (full harness, `zero`), triangulated variable by variable:
 
 | Variable tested                                                 | Correct configuration used                                               | Result                                                                                                                                                                                                                                                                                                                                               |
 | ---                                                             | ---                                                                      | ---                                                                                                                                                                                                                                                                                                                                                  |

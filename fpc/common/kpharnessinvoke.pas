@@ -9,7 +9,7 @@ unit kpharnessinvoke;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, kpsecuretemp;
 
 const
   DefaultHarnessCmd = 'zero';
@@ -128,6 +128,7 @@ begin
       SL.Add('path=' + AbsPath);
       SL.Add('version=' + Ver);
       SL.Add('sha256=' + Hash);
+      KpRegisterLiveFile(EvidencePath);
       SL.SaveToFile(EvidencePath);
     finally
       SL.Free;

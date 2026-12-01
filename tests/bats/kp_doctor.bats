@@ -104,7 +104,7 @@ doctor_skill_env() {
 }
 
 # Tarefa 5.7 (#467): harness-agnostic probes. The version rule exists only for known
-# harnesses (zero >= 0.10.0, Twigpine/zero#1106 and #1137 in tag v0.10.0).
+# harnesses (zero >= 0.13.0, Twigpine/zero#1106 and #1137 in tag v0.10.0).
 
 @test "kp-doctor accepts zero 0.13.0 without the legacy suffix (5.7)" {
   doctor_skill_env
@@ -122,7 +122,28 @@ doctor_skill_env() {
   export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-57b-$$.lock"
   kp_run "$KP_BIN/kp-doctor"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"[fail] harness-build — zero 0.9.0 < 0.10.0: sem header timeout nem usage ACP"* ]]
+  [[ "$output" == *"[fail] harness-build — zero 0.9.0 < 0.13.0: abaixo da versão em que o KP foi validado"* ]]
+}
+
+@test "D5.10-2 kp-doctor warns about the recommended release on 0.13.0 and keeps exit 0 (#472)" {
+  doctor_skill_env
+  export KP_ZERO_STUB_VERSION=0.13.0
+  export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-510a-$$.lock"
+  kp_run "$KP_BIN/kp-doctor"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[ok] harness-build — zero 0.13.0"* ]]
+  [[ "$output" == *"[warn] harness-recommended"* ]]
+  [[ "$output" == *"0.14.0"* ]]
+}
+
+@test "D5.10-3 kp-doctor omits harness-recommended on 0.14.0 and keeps exit 0 (#472)" {
+  doctor_skill_env
+  export KP_ZERO_STUB_VERSION=0.14.0
+  export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-510b-$$.lock"
+  kp_run "$KP_BIN/kp-doctor"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[ok] harness-build — zero 0.14.0"* ]]
+  [[ "$output" != *"harness-recommended"* ]]
 }
 
 @test "kp-doctor accepts the legacy suffix on a low version (5.7)" {

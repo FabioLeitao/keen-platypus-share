@@ -15,8 +15,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # performance. The test files had not changed since 2026-10-09, so the host
 # profile was the cause, not suite growth. Do not raise the cap for a slow host.
 # The suite now runs across files in parallel (see KP_BATS_JOBS below): 154 s
-# with --jobs 4 on the same power-saver host. The cap stays 260 s.
-MAX_WALL_SEC="${KP_TEST_MAX_WALL_SEC:-260}"
+# with --jobs 4 on the same power-saver host. The cap stayed 260 s.
+# 2026-11-26, GitHub runner (ubuntu-24.04, jobs=2, 548 tests, PR #521): 268 s
+# and 281 s (rerun of the same job). The suite grew from 380 to 548 tests since
+# the 2026-11-12 sample, so this is suite growth on the CI runner, not a slow
+# host. Cap = the slower run plus ~80 s.
+MAX_WALL_SEC="${KP_TEST_MAX_WALL_SEC:-360}"
 
 if ! command -v bats >/dev/null 2>&1; then
   echo "run-kp-tests: bats não encontrado (apt install bats)" >&2

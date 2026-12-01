@@ -203,8 +203,9 @@ repetiu 3x uma tentativa de `edit` fora do escopo read-only (bug arquitetural do
 `dsh-tool-fs`, que registra read+write+edit juntos sem toggle) e o operador abortou o teste depois
 de ~6h de relógio de parede sem conclusão fechada (detalhe completo: CHIRP_SESSION_HANDOFF §132,
 vault `lab-op/infra`). Um comentário em `bin/kp-code-review` chamava isso de "combo vencedora" —
-estava errado; foi corrigido nesta mesma data. **A camada de julgamento LLM da missão greptile-like
-nunca foi validada de ponta a ponta.**
+estava errado; foi corrigido nesta mesma data.
+
+## A camada de julgamento LLM da missão greptile-like nunca foi validada de ponta a ponta
 
 ### Estado real e como testar (2026-09-14)
 
@@ -224,7 +225,7 @@ em toda sessão (`projectContextFiles` em `internal/agent/system_prompt.go`), n�
 CHIRP_SESSION_HANDOFF_2026-08-31 — "equivalente exato do slash-invocation do Claude Code"; o que é
 novo aqui é só confirmar que o `zero` segue a mesma convenção.)
 
-**Testes reais 2026-09-14 (harness completo, `zero`), triangulados variável por variável:**
+## Testes reais 2026-09-14 (harness completo, `zero`), triangulados variável por variável:
 
 | Variável testada                                                | Configuração correta usada                                                     | Resultado                                                                                                                                                                                                                                                                                                                                                                      |
 | ---                                                             | ---                                                                            | ---                                                                                                                                                                                                                                                                                                                                                                            |

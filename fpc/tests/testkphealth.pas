@@ -37,6 +37,7 @@ type
     procedure TestFormatHarnessProviderDetailHostOnly;
     procedure TestFormatHarnessProviderDetailUtf8Encoding;
     procedure TestHarnessProviderDetailFormatChecksJsonAscii;
+    procedure Test5132HealthLoadsTheFamilyTable;
   end;
 
 implementation
@@ -615,6 +616,63 @@ begin
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
+    RemoveTestTree(Root);
+    RemoveTestTree(StubDir);
+    RemoveTestTree(Root + '-state');
+  end;
+end;
+
+{ 5.13 item 2 (keen-platypus#476): kp-health reads the installed family table, so an active auto on
+  localhost warns as external; without a valid table it warns instead of concluding "local" }
+procedure TTestHealth.Test5132HealthLoadsTheFamilyTable;
+const
+  Auto = '{"providers":[{"name":"auto-loc","providerKind":"openai-compatible",' +
+    '"baseUrl":"http://127.0.0.1:8092/v1","model":"auto","active":true,"apiKeySet":false}]}';
+var
+  Sub: TKpCheckList;
+  Root, StubDir, OldPath, OldHome, OldCmd, Section, Tbl: string;
+  P: TProfileList;
+begin
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  OldCmd := KpGetenv('KP_HARNESS_CMD');
+  try
+    WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
+      '#!/bin/sh' + LineEnding +
+      'if [ "$1" = providers ]; then printf ''%s\n'' ''' + Auto + '''; exit 0; fi' + LineEnding +
+      'echo "zero stub 0.1"' + LineEnding +
+      'case " $* " in *" --list-tools "*) printf "%s\n" read_file grep glob skill ;; esac' + LineEnding +
+      'exit 0' + LineEnding);
+    KpSetEnv('KP_HARNESS_CMD', IncludeTrailingPathDelimiter(StubDir) + 'zero');
+    { no table in the root: a warning names it, and auto is not called local in silence }
+    SetLength(Sub, 0);
+    ProbeHarnessAndProviders(Root, Sub);
+    Section := FormatSection(Sub);
+    AssertTrue(Section, Pos('[warn] harness-family-table', Section) > 0);
+    AssertTrue(Section, Pos('ausente', Section) > 0);
+    { the installed table: the active auto on localhost is external }
+    ForceDirectories(Root + '/templates/kp-review-phased');
+    with TStringList.Create do
+    try
+      LoadFromFile(ExpandFileName('../../templates/kp-review-phased/model-families.json'));
+      Tbl := Text;
+      SaveToFile(Root + '/templates/kp-review-phased/model-families.json');
+    finally
+      Free;
+    end;
+    SetLength(Sub, 0);
+    ProbeHarnessAndProviders(Root, Sub);
+    Section := FormatSection(Sub);
+    AssertTrue(Section, Pos('[warn] harness-provider-active', Section) > 0);
+    AssertTrue(Section, Pos('auto-loc', Section) > 0);
+    AssertEquals(0, Pos('harness-family-table', Section));
+    { the probe leaves no table behind for the next caller }
+    P := ParseProviderProfiles(Auto);
+    AssertFalse(ProfileIsExternal('auto-loc', P));
+    AssertTrue(Tbl <> '');
+  finally
+    KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    KpSetEnv('PATH', OldPath);
+    KpSetEnv('HOME', OldHome);
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
     RemoveTestTree(Root + '-state');

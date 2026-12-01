@@ -52,13 +52,13 @@ hardcode `zero exec` in FPC/Go — see §5.
 
 ### 2.2 Toolchains to *build* natives (developers / CI)
 
-| Language                | Components                                                                                                                                                                                                                                                                                                                                                          |
-| --------                | ----------                                                                                                                                                                                                                                                                                                                                                          |
+| Language                | Components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------                | ----------                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Go                      | `go/kp-recon` (nmap + RDAP HTTPS via stdlib), `go/kp-layer-c`, `go/kp-redact` (RE2), `go/kp-cred-check`, `go/kp-publish`, `go/kp-vuln-scan`, `go/kp-template-scan`, `go/kp-cve-lookup` (NVD HTTP+JSON, `CGO_ENABLED=0`), `go/kp-stage4` (CVE-id join into `kp-finding.v1`), `go/kp-license-check` (embedded trust anchor; key override only with `-tags licensetest`), `go/kpreceipt` / `kp-receipt-validate`, `go/kp-inventory`, `go/kp-baseline` (baseline/suppressions in the target repo), `go/kp-code-security` (pre-PR run + reports), `go/kpreport`, `go/kppolicy`, `go/kpscan` (shared target/TLS helpers), `tui/` |
-| FPC 3.2.x               | `fpc/kp-health`, `kp-harness-setup`, `zero-review`, `kp-layer-a`, `kp-stage45`, `kp-passive-recon`, `kp-deep-test`, `kp-sage-triage`, `kp-lynx-query`, `kp-review`, `kp-review-phased` (also `kp-issue-triage`, `kp-validate-phased` argv modes), `kp-recon-export`, `kp-recon-export-audience`, `kp-code-review`, `kp-code-review-pr-comment`, `kp-validate`       |
-| Rust                    | `rust/kp-notify-webhook`, `rust/kp-notify-signal`, `rust/kp-otel` (HTTPS: rustls; static: musl target)                                                                                                                                                                                                                                                              |
-| Python                  | `pywrap/` only                                                                                                                                                                                                                                                                                                                                                      |
-| Go (harness ACP helper) | `go/kp-acp/` — JSON-line ACP session used when `KP_HARNESS_TRANSPORT=acp`                                                                                                                                                                                                                                                                                           |
+| FPC 3.2.x               | `fpc/kp-health`, `kp-harness-setup`, `zero-review`, `kp-layer-a`, `kp-stage45`, `kp-passive-recon`, `kp-deep-test`, `kp-sage-triage`, `kp-lynx-query`, `kp-review`, `kp-review-phased` (also `kp-issue-triage`, `kp-validate-phased` argv modes), `kp-recon-export`, `kp-recon-export-audience`, `kp-code-review`, `kp-code-review-pr-comment`, `kp-validate`                                                                                                                                                                                                                                                              |
+| Rust                    | `rust/kp-notify-webhook`, `rust/kp-notify-signal`, `rust/kp-otel` (HTTPS: rustls; static: musl target)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Python                  | `pywrap/` only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Go (harness ACP helper) | `go/kp-acp/` — JSON-line ACP session used when `KP_HARNESS_TRANSPORT=acp`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 One-shot from repo root: `./scripts/build-native-bins.sh`. The script finishes by writing
 `bin/.kp-build-stamp`: stamp **v1** is `commit` + `dirty`; **v2** adds `binaries[]` with
@@ -127,21 +127,52 @@ Phased review, Layer A, TUI judges, and `kp-review` call the harness — prefera
 ([ADR-0012](adr/ADR-0012-model-access-harness-acp.md) Accepted). There is no supported direct
 HTTP client to Ollama/OpenAI from KP mission code (`tests/bats/kp_no_direct_llm_http.bats`).
 
-| Variable                                                           | Default        | Role                                                                                                                                       |
-| --------                                                           | -------        | ----                                                                                                                                       |
-| `KP_HARNESS_CMD`                                                   | `zero`         | Harness binary                                                                                                                             |
-| `KP_HARNESS_EXEC_SUBCOMMAND`                                       | `exec`         | Subcommand when `KP_HARNESS_TRANSPORT=exec`                                                                                                |
-| `KP_HARNESS_TRANSPORT`                                             | `acp`          | `acp` (JSON-line session via `go/kp-acp/`) or `exec` (`zero exec …`) — invalid values fail closed                                          |
-| `KP_HARNESS_ACP_CMD`                                               | (empty)        | If set, full argv for the ACP agent (overrides split below)                                                                                |
-| `KP_ZERO_ACP_BIN` / `KP_HARNESS_CMD` + `KP_HARNESS_ACP_SUBCOMMAND` | `zero` + `acp` | Agent binary and subcommand when `KP_HARNESS_ACP_CMD` unset                                                                                |
-| `KP_REVIEW_LADDER_PROFILES`                                        | (empty)        | Comma-separated harness profiles for `--provider ladder`; empty = active profile only                                                      |
-| `KP_REVIEW_LADDER_ALLOW_EXTERNAL`                                  | off            | Must be truthy (or use CLI `--allow-external-tier`) before external `baseUrl` profiles run                                                 |
-| `KP_LAYER_A_HARNESS_EXTRA_ARGS`                                    | (empty)        | Opaque extra argv for Layer A, space-separated. Appended to `Extra` after `-f`/`-m`, not parsed. The active harness interprets the tokens. |
+| Variable                                                           | Default                     | Role                                                                                                                                                                                                                                                                         |
+| --------                                                           | -------                     | ----                                                                                                                                                                                                                                                                         |
+| `KP_HARNESS_CMD`                                                   | `zero`                      | Harness binary                                                                                                                                                                                                                                                               |
+| `KP_HARNESS_EXEC_SUBCOMMAND`                                       | `exec`                      | Subcommand when `KP_HARNESS_TRANSPORT=exec`                                                                                                                                                                                                                                  |
+| `KP_HARNESS_TRANSPORT`                                             | `acp`                       | `acp` (JSON-line session via `go/kp-acp/`) or `exec` (`zero exec …`) — invalid values fail closed                                                                                                                                                                            |
+| `KP_HARNESS_ACP_CMD`                                               | (empty)                     | If set, full argv for the ACP agent (overrides split below)                                                                                                                                                                                                                  |
+| `KP_ZERO_ACP_BIN` / `KP_HARNESS_CMD` + `KP_HARNESS_ACP_SUBCOMMAND` | `zero` + `acp`              | Agent binary and subcommand when `KP_HARNESS_ACP_CMD` unset                                                                                                                                                                                                                  |
+| `KP_REVIEW_LADDER_PROFILES`                                        | (empty)                     | Comma-separated harness profiles for `--provider ladder`; empty = active profile only                                                                                                                                                                                        |
+| `KP_REVIEW_LADDER_ALLOW_EXTERNAL`                                  | off                         | Must be truthy (or use CLI `--allow-external-tier`) before external `baseUrl` profiles run                                                                                                                                                                                   |
+| `KP_LAYER_A_HARNESS_EXTRA_ARGS`                                    | (empty)                     | Opaque extra argv for Layer A, space-separated. Appended to `Extra` after `-f`/`-m`, not parsed. The active harness interprets the tokens.                                                                                                                                   |
 | `ZERO_RESPONSE_HEADER_TIMEOUT`                                     | `900s` on the phased ladder | Header wait exported to the harness child on exec and ACP. An operator value is kept. Provisional until a measured distribution; the intended band is 270–300s (keen-platypus#386). `kp-review` is the phased ladder; the single-prompt path is retired (keen-platypus#390). |
-| `ZERO_STREAM_IDLE_TIMEOUT`                                         | `900s` on the phased ladder | Idle wait between stream chunks, same export rule as the header timeout. |
+| `ZERO_STREAM_IDLE_TIMEOUT`                                         | `900s` on the phased ladder | Idle wait between stream chunks, same export rule as the header timeout.                                                                                                                                                                                                     |
 
 Assembler: `fpc/common/kpharnessinvoke.pas` and `fpc/common/kpharnessacp.pas` (Layer A /
 `kp-stage45`, phased matrix). A future harness swap should not require editing every script.
+
+### `zero` version and fork patches
+
+- **Supported minimum:** `0.13.0`, rule in `fpc/common/kpversion.pas` (shared by kp-doctor and
+  kp-health). Build metadata after `+` does
+  not affect precedence (`0.13.0+up.9...databoar...` meets the minimum); a pre-release
+  (`0.13.0-rc1`) is rejected.
+- **Recommended:** `>= 0.14.0` (operator decision, 2026-11-27). Reference release: `v0.14.0` from
+  `Twigpine/zero`; artifact `zero-v0.14.0-linux-x64.tar.gz`, sha256
+  `978ef4cd3aea807cb28f98067b6971e130f53b074caa83c9d8509c26684d9573`
+  (checked with `gh release view v0.14.0 --repo Twigpine/zero`). KP never downgrades a newer
+  installed version.
+- **Origin:** public upstream `Twigpine/zero`. A local build may be ahead of the public release —
+  on 2026-11-27 the development host ran
+  `0.14.0+up.0.8d23195f.databoar.bf0010f0.rmodel.sbxcompanion.acphard.ustats`. The suffix marks
+  fork patches, not a published version.
+
+Pure upstream `v0.14.0` **does not carry** the patches below. What KP loses without them, read
+from KP code and the fork reference (`build/patch-labels.tsv` and `docs/upstream/*.md` in
+`FabioLeitao/zero`):
+
+| Patch | What it does | What KP loses without it | Upstream status on 2026-11-27 |
+| --- | --- | --- | --- |
+| `rmodel` | Records the provider-reported `resolvedModel` on usage events (`internal/usage`, `internal/zeroruntime`). | `ReadSessionUsage` (`fpc/common/kpphasedusage.pas`) and the report's `model_source` (`fpc/common/kpphasedreport.pas`) no longer identify the model that answered: the source falls back to proxy/alias. This affects fixed-model audit and `auto` profiles (5.5). | [#1148](https://github.com/Twigpine/zero/issues/1148) open, no PR. |
+| `acphard` | Bounds ACP frame size and concurrent request goroutines. | The phased ladder uses ACP by default; without it the client has no such bound. | PR [#944](https://github.com/Twigpine/zero/pull/944) open, not merged (issue #923). |
+| `sbxcompanion` | `make build` also builds `zero-linux-sandbox` on Linux and `make clean` removes it. | Nothing for release installs: `zero-linux-sandbox` ships in the public artifact. It only affects source builds. | No PR; draft Discussion in the fork. |
+| `ustats` | Activity summary at the end of `zero usage report` (sessions, prompts, steps, tool results, active days, streak, heatmap). | The summary is absent: the `v0.13.0` and `v0.14.0` help output ends at the cost estimate. | No upstream trail; label present in the fork's `build/patch-labels.tsv`. |
+
+Already in the public release, so **not** losses: degraded sandbox (#1082, in v0.14.0), header
+timeout (#1106), ACP token usage (#1137), and `workspaceindex` honoring `.gitignore`. The fork's
+`docs/upstream/inventario.md` is the dated reference for these states.
 
 ### Nested `kp-*` binaries (`RunKpBin`)
 
@@ -156,13 +187,13 @@ recon). Hermetic tests set `KP_RECON_BIN` to a stub; they do not rely on prepend
 native under `fpc/kp-code-review/kp_code_review` (not a same-named shim on `PATH`). Hermetic
 tests set `KP_CODE_REVIEW_BIN` to a stub under `tests/fixtures/bin-stubs/`.
 
-**Scenario — force exec transport for one Layer A dry-run:**
+## Scenario — force exec transport for one Layer A dry-run:
 
 ```bash
 KP_HARNESS_TRANSPORT=exec kp-layer-a --from-layer-c layer-c.json --dry-run
 ```
 
-**Scenario — phased PR review with ladder (needs `gh` auth):**
+## Scenario — phased PR review with ladder (needs `gh` auth):
 
 ```bash
 kp-review-phased --pr 252 --repo DataBoar/keen-platypus --provider ladder

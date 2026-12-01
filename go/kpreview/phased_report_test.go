@@ -3,6 +3,7 @@ package kpreview
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -307,4 +308,196 @@ func TestPhasedReportModelEnumsSchemaParity(t *testing.T) {
 	assertSameStrings(t, "call.model_source", schemaDefEnum(t, "call", "model_source"), toS(len(m), func(i int) string { return string(m[i]) }))
 	assertSameStrings(t, "opinion.model_source", schemaDefEnum(t, "opinion", "model_source"), toS(len(m), func(i int) string { return string(m[i]) }))
 	assertSameStrings(t, "call.proxy_join", schemaDefEnum(t, "call", "proxy_join"), toS(len(p), func(i int) string { return string(p[i]) }))
+}
+
+// ---- keen-platypus#498/#499 (docs/desenho/5.24.md e 5.25.md, D5.25-10) ----
+
+// schemaDefItemsEnum reads the enum of the items of an array property of $defs.<def>.
+func schemaDefItemsEnum(t *testing.T, defName, field string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoSchemasDir(t), "kp-phased-review-report.v1.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Items struct {
+					Enum []any `json:"enum"`
+				} `json:"items"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	prop, ok := doc.Defs[defName].Properties[field]
+	if !ok || len(prop.Items.Enum) == 0 {
+		t.Fatalf("schema sem enum de itens em $defs.%s.%s", defName, field)
+	}
+	return anyStrings(prop.Items.Enum)
+}
+
+func enumStrings[T ~string](all []T) []string {
+	out := make([]string, len(all))
+	for i, v := range all {
+		out[i] = string(v)
+	}
+	return out
+}
+
+// D5.25-10: the testdata with every new field passes; broken variants and broken invariants are refused.
+func TestValidatePhasedReportSignalsAndOutcome(t *testing.T) {
+	good := loadPhasedFixture(t, "phased_report_signals.json")
+	if err := ValidatePhasedReviewReport(decodePhasedStrict(t, good)); err != nil {
+		t.Fatalf("testdata recusado: %v", err)
+	}
+	str := func(s string) *string { return &s }
+	cases := []struct {
+		name string
+		edit func(r *PhasedReviewReport)
+	}{
+		{"conclusivo com status partial", func(r *PhasedReviewReport) {
+			r.Outcome.Conclusive = true
+			r.Outcome.Reason = nil
+			r.Outcome.Reasons = []string{}
+		}},
+		{"conclusivo com unanswered", func(r *PhasedReviewReport) {
+			r.Status = "ok"
+			r.Outcome.Conclusive = true
+			r.Outcome.Reason = nil
+			r.Outcome.Reasons = []string{}
+		}},
+		{"reason diferente de reasons[0]", func(r *PhasedReviewReport) { r.Outcome.Reason = str("budget_exhausted") }},
+		{"não conclusivo sem reason", func(r *PhasedReviewReport) { r.Outcome.Reason = nil }},
+		{"motivo fora do enum", func(r *PhasedReviewReport) { r.Outcome.Reasons[1] = "outro" }},
+		{"state fora do enum", func(r *PhasedReviewReport) { r.Signals[0].State = "outro" }},
+		{"not_evaluated sem reason", func(r *PhasedReviewReport) { r.Signals[1].Reason = nil }},
+		{"reason fora de not_evaluated", func(r *PhasedReviewReport) { r.Signals[0].Reason = str("budget_exhausted") }},
+		{"source fora do enum", func(r *PhasedReviewReport) { r.Signals[3].Source = "outro" }},
+		{"severity do sinal fora do enum", func(r *PhasedReviewReport) { r.Signals[3].Severity = "CRITICAL" }},
+		{"unanswered.reason fora do enum", func(r *PhasedReviewReport) { r.Unanswered[0].Reason = "outro" }},
+		{"probe.result fora do enum", func(r *PhasedReviewReport) { r.Probe.Result = "outro" }},
+		{"tier.breaker fora do enum", func(r *PhasedReviewReport) { r.Tiers[0].Breaker = "outro" }},
+		{"calls[].failure fora do enum", func(r *PhasedReviewReport) { r.Calls[1].Failure = str("outro") }},
+		{"chronic.runs abaixo de 2", func(r *PhasedReviewReport) { r.Outcome.Chronic.Runs = 1 }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := decodePhasedStrict(t, good)
+			tc.edit(r)
+			if err := ValidatePhasedReviewReport(r); err == nil {
+				t.Fatalf("%s: aceito", tc.name)
+			}
+		})
+	}
+}
+
+// D5.25-10: every testdata written before 5.24/5.25 still decodes strictly and validates.
+func TestValidatePhasedReportOlderTestdataStillValid(t *testing.T) {
+	for _, name := range []string{"phased_report_minimal.json", "phased_report_models.json", "phased_report_skipped_capped.json"} {
+		if err := ValidatePhasedReviewReport(decodePhasedStrict(t, loadPhasedFixture(t, name))); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}
+
+// D5.25-10: the new enums of the Go contract equal the schema's.
+func TestPhasedReportSignalEnumsSchemaParity(t *testing.T) {
+	assertSameStrings(t, "signal.state", schemaDefEnum(t, "signal", "state"), enumStrings(AllPhasedSignalStates()))
+	assertSameStrings(t, "signal.source", schemaDefEnum(t, "signal", "source"), enumStrings(AllPhasedSignalSources()))
+	assertSameStrings(t, "signal.reason", schemaDefEnum(t, "signal", "reason"), enumStrings(AllPhasedSignalReasons()))
+	assertSameStrings(t, "unanswered.reason", schemaDefEnum(t, "unanswered", "reason"), enumStrings(AllPhasedUnansweredReasons()))
+	assertSameStrings(t, "outcome.reasons", schemaDefItemsEnum(t, "outcome", "reasons"), enumStrings(AllPhasedOutcomeReasons()))
+	assertSameStrings(t, "probe.result", schemaDefEnum(t, "probe", "result"), enumStrings(AllPhasedProbeResults()))
+	assertSameStrings(t, "tier.breaker", schemaDefEnum(t, "tier", "breaker"), enumStrings(AllPhasedBreakerStates()))
+	assertSameStrings(t, "tier.breaker_class", schemaDefEnum(t, "tier", "breaker_class"), enumStrings(AllPhasedFailureClasses()))
+	assertSameStrings(t, "call.failure", schemaDefEnum(t, "call", "failure"), enumStrings(AllPhasedFailureClasses()))
+}
+
+// phasedEdited is the signals testdata with edit applied to its decoded JSON; ok = it decodes strictly
+// (no unknown field) and validates.
+func phasedEdited(t *testing.T, edit func(doc map[string]any)) error {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(loadPhasedFixture(t, "phased_report_signals.json"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	var r PhasedReviewReport
+	if err := dec.Decode(&r); err != nil {
+		return fmt.Errorf("decode: %w", err)
+	}
+	return ValidatePhasedReviewReport(&r)
+}
+
+// D5.44-13: the four fields of the per-call cap in budget, and call_capped in unanswered[] and signals[].
+func TestValidatePhasedReportCallCap(t *testing.T) {
+	budget := func(extra map[string]any) func(doc map[string]any) {
+		return func(doc map[string]any) {
+			b := doc["budget"].(map[string]any)
+			for k, v := range map[string]any{"call_cap_s": 12, "probe_cap_s": 4, "capped_calls": 2, "retried_calls": 1} {
+				b[k] = v
+			}
+			for k, v := range extra {
+				b[k] = v
+			}
+		}
+	}
+	if err := phasedEdited(t, budget(nil)); err != nil {
+		t.Fatalf("budget com os campos do teto recusado: %v", err)
+	}
+	capped := func(doc map[string]any) {
+		doc["unanswered"].([]any)[0].(map[string]any)["reason"] = "call_capped"
+		doc["signals"].([]any)[1].(map[string]any)["reason"] = "call_capped"
+	}
+	if err := phasedEdited(t, capped); err != nil {
+		t.Fatalf("call_capped recusado: %v", err)
+	}
+	bad := []struct {
+		name  string
+		extra map[string]any
+	}{
+		{"capped_calls negativo", map[string]any{"capped_calls": -1}},
+		{"retried_calls negativo", map[string]any{"retried_calls": -1}},
+		{"retried_calls maior que capped_calls", map[string]any{"capped_calls": 1, "retried_calls": 2}},
+		{"call_cap_s 0", map[string]any{"call_cap_s": 0}},
+		{"probe_cap_s 0", map[string]any{"probe_cap_s": 0}},
+		{"campo desconhecido no budget", map[string]any{"outro": 1}},
+	}
+	for _, tc := range bad {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := phasedEdited(t, budget(tc.extra)); err == nil {
+				t.Fatalf("%s: aceito", tc.name)
+			}
+		})
+	}
+}
+
+// D5.44-13: the budget fields of the Go contract equal the schema's.
+func TestPhasedReportBudgetSchemaParity(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "schemas", "kp-phased-review-report.v1.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Defs map[string]struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"call_cap_s", "probe_cap_s", "capped_calls", "retried_calls"} {
+		if _, ok := doc.Defs["budget"].Properties[f]; !ok {
+			t.Fatalf("schema sem $defs.budget.%s", f)
+		}
+	}
 }

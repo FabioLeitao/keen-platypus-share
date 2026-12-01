@@ -38,6 +38,20 @@ type
     procedure Test57_14_StatusUsesHarnessCmd;
     procedure Test59_KnownHarnessIgnoresCase;
     procedure Test59_PreReleaseOfTheMinimumFails;
+    { Tarefa 5.10 (#472): zero minimum 0.13.0. }
+    procedure Test510_Zero0130Ok;
+    procedure Test510_Zero0130BuildSuffixOk;
+    procedure Test510_Zero0129Fails;
+    procedure Test510_Zero0130Rc1Fails;
+    procedure Test510_Zero0140Ok;
+    procedure Test510_DetailTextBelowMinimum;
+    { Tarefa 5.10 (#472): recomendação >= 0.14.0, regra compartilhada e agnóstica. }
+    procedure Test510_Recommended0140Ok;
+    procedure Test510_Recommended0130Warn;
+    procedure Test510_RecommendedBuildSuffixOk;
+    procedure Test510_RecommendedPreReleaseWarn;
+    procedure Test510_RecommendedBelowMinimumWarn;
+    procedure Test510_RecommendedUnknownHarnessInfo;
   end;
 
 implementation
@@ -415,7 +429,7 @@ var
 begin
   JudgeHarnessVersion('zero', 'zero 0.13.0+up.9.ffd7bb21.databoar', St, Det);
   AssertEquals('ok', St);
-  JudgeHarnessVersion('zero', 'zero 0.10.0', St, Det);
+  JudgeHarnessVersion('zero', 'zero 0.13.0', St, Det);
   AssertEquals('ok', St);
 end;
 
@@ -425,7 +439,7 @@ var
 begin
   JudgeHarnessVersion('zero', 'zero 0.9.0', St, Det);
   AssertEquals('fail', St);
-  AssertTrue(Det, Pos('zero 0.9.0 < 0.10.0: sem header timeout nem usage ACP', Det) > 0);
+  AssertTrue(Det, Pos('zero 0.9.0 < 0.13.0: abaixo da versão em que o KP foi validado', Det) > 0);
 end;
 
 procedure TTestDoctor.Test57_4_IntegerCompareNotText;
@@ -457,7 +471,7 @@ var
 begin
   JudgeHarnessVersion('zero', 'zero dev-build', St, Det);
   AssertEquals('fail', St);
-  AssertTrue(Det, Pos('sem header timeout nem usage ACP', Det) > 0);
+  AssertTrue(Det, Pos('abaixo da versão em que o KP foi validado', Det) > 0);
 end;
 
 procedure TTestDoctor.Test57_7_UnknownHarnessInfo;
@@ -662,19 +676,137 @@ begin
 end;
 
 { 5.9 item 4 (keen-platypus#471): a pre-release is below its release (semver precedence), so
-  0.10.0-rc1 does not meet the 0.10.0 minimum; build metadata (+...) does not count. }
+  0.13.0-rc1 does not meet the 0.13.0 minimum; build metadata (+...) does not count. }
 procedure TTestDoctor.Test59_PreReleaseOfTheMinimumFails;
 var
   St, Det: string;
 begin
-  JudgeHarnessVersion('zero', 'zero 0.10.0-rc1', St, Det);
-  AssertEquals('0.10.0-rc1 < 0.10.0', 'fail', St);
-  JudgeHarnessVersion('zero', 'zero 0.10.0-rc.2+up.1', St, Det);
+  JudgeHarnessVersion('zero', 'zero 0.13.0-rc1', St, Det);
+  AssertEquals('0.13.0-rc1 < 0.13.0', 'fail', St);
+  JudgeHarnessVersion('zero', 'zero 0.13.0-rc.2+up.1', St, Det);
   AssertEquals('fail', St);
-  JudgeHarnessVersion('zero', 'zero 0.10.0+up.1', St, Det);
+  JudgeHarnessVersion('zero', 'zero 0.13.0+up.1', St, Det);
   AssertEquals('metadado de build não é pré-release', 'ok', St);
   JudgeHarnessVersion('zero', 'zero 0.13.0-rc1', St, Det);
-  AssertEquals('pré-release de versão acima do mínimo', 'ok', St);
+  AssertEquals('0.13.0-rc1 < 0.13.0', 'fail', St);
+end;
+
+{ Tarefa 5.10 (#472): zero minimum 0.13.0. }
+
+procedure TTestDoctor.Test510_Zero0130Ok;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.13.0', St, Det);
+  AssertEquals('0.13.0 é o mínimo', 'ok', St);
+  JudgeHarnessVersion('zero', 'zero 0.13.0+up.9.ffd7bb21.databoar.0342e638.rmodel.sbxcompanion.acphard', St, Det);
+  AssertEquals('build metadata não conta', 'ok', St);
+end;
+
+procedure TTestDoctor.Test510_Zero0130BuildSuffixOk;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.13.0+up.9.ffd7bb21.databoar.0342e638.rmodel.sbxcompanion.acphard', St, Det);
+  AssertEquals('ok', St);
+end;
+
+procedure TTestDoctor.Test510_Zero0129Fails;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.12.9', St, Det);
+  AssertEquals('0.12.9 < 0.13.0', 'fail', St);
+  AssertTrue(Det, Pos('zero 0.12.9 < 0.13.0: abaixo da versão em que o KP foi validado', Det) > 0);
+end;
+
+procedure TTestDoctor.Test510_Zero0130Rc1Fails;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.13.0-rc1', St, Det);
+  AssertEquals('0.13.0-rc1 < 0.13.0', 'fail', St);
+  AssertTrue(Det, Pos('zero 0.13.0 < 0.13.0: abaixo da versão em que o KP foi validado', Det) > 0);
+end;
+
+procedure TTestDoctor.Test510_Zero0140Ok;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.14.0', St, Det);
+  AssertEquals('0.14.0 > 0.13.0', 'ok', St);
+end;
+
+procedure TTestDoctor.Test510_DetailTextBelowMinimum;
+var
+  St, Det: string;
+begin
+  JudgeHarnessVersion('zero', 'zero 0.9.0', St, Det);
+  AssertEquals('fail', St);
+  AssertTrue(Det, Pos('zero 0.9.0 < 0.13.0: abaixo da versão em que o KP foi validado', Det) > 0);
+  AssertTrue(Det, Pos('hdrtimeout', Det) > 0); AssertTrue(Det, Pos('acpusage', Det) > 0);;
+end;
+
+{ Tarefa 5.10 (#472): a recomendação é >= 0.14.0 para qualquer harness conhecido;
+  abaixo disso é warn (0.13.0 continua sendo o mínimo suportado, nunca fail). }
+
+procedure TTestDoctor.Test510_Recommended0140Ok;
+var
+  St, Det: string;
+begin
+  JudgeHarnessRecommendation('zero', 'zero 0.14.0', St, Det);
+  AssertEquals('ok', St);
+  JudgeHarnessRecommendation('zero',
+    'zero 0.14.0+up.0.8d23195f.databoar.bf0010f0.rmodel.sbxcompanion.acphard.ustats', St, Det);
+  AssertEquals('metadado de build não conta', 'ok', St);
+  JudgeHarnessRecommendation('zero', 'zero 0.15.0', St, Det);
+  AssertEquals('ok', St);
+end;
+
+procedure TTestDoctor.Test510_Recommended0130Warn;
+var
+  St, Det: string;
+begin
+  JudgeHarnessRecommendation('zero', 'zero 0.13.0', St, Det);
+  AssertEquals('warn', St);
+  AssertTrue(Det, Pos('0.13.0', Det) > 0);
+  AssertTrue(Det, Pos('0.14.0', Det) > 0);
+end;
+
+procedure TTestDoctor.Test510_RecommendedBuildSuffixOk;
+var
+  St, Det: string;
+begin
+  JudgeHarnessRecommendation('zero', 'zero 0.14.0+up.9.databoar.rmodel', St, Det);
+  AssertEquals('ok', St);
+end;
+
+procedure TTestDoctor.Test510_RecommendedPreReleaseWarn;
+var
+  St, Det: string;
+begin
+  JudgeHarnessRecommendation('zero', 'zero 0.14.0-rc1', St, Det);
+  AssertEquals('warn', St);
+end;
+
+procedure TTestDoctor.Test510_RecommendedBelowMinimumWarn;
+var
+  St, Det: string;
+begin
+  { A recomendação não troca o veredito do mínimo: abaixo dele o doctor já falha;
+    a recomendação não adiciona um segundo fail. }
+  JudgeHarnessRecommendation('zero', 'zero 0.9.0', St, Det);
+  AssertEquals('warn', St);
+end;
+
+procedure TTestDoctor.Test510_RecommendedUnknownHarnessInfo;
+var
+  St, Det: string;
+begin
+  JudgeHarnessRecommendation('opencode', 'opencode v2.3.0', St, Det);
+  AssertEquals('info', St);
+  JudgeHarnessRecommendation('/opt/x/zero', 'zero 0.13.0', St, Det);
+  AssertEquals('o caminho não muda o harness conhecido', 'warn', St);
 end;
 
 initialization

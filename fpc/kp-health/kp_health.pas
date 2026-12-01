@@ -22,11 +22,18 @@ begin
   Opt := ParseHealthArgs(Args);
   if not RunHealth(ResolveRepoRoot(ParamStr(0)), Opt, OutT, ErrT, Code) then
   begin
-    Write(ErrT);
+    { --json: stdout is one JSON document, so the diagnostics go to stderr. }
+    if Opt.JsonOut then
+      Write(StdErr, ErrT)
+    else
+      Write(ErrT);
     Write(OutT);
     Halt(Code);
   end;
-  Write(ErrT);
+  if Opt.JsonOut then
+    Write(StdErr, ErrT)
+  else
+    Write(ErrT);
   Write(OutT);
   Halt(Code);
 end.

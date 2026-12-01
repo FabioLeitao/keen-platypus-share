@@ -69,7 +69,7 @@ LLM_ENDPOINT_RE='/v1/chat/completions|/api/chat|/api/generate|chat/completions|a
 @test "the phased review and the ACP helper never open an HTTP connection to a model" {
   cd "$KP_ROOT"
   run grep -R -n -E 'net/http|fphttpclient|httpsend|ssockets' \
-    fpc/common/kpreviewphased.pas fpc/common/kpharnessacp.pas fpc/kp-review-phased/kp_review_phased.pas \
+    fpc/common/kpreviewphased.pas fpc/common/kpphased*.pas fpc/common/kpharnessacp.pas fpc/kp-review-phased/kp_review_phased.pas \
     go/kpacp/conn.go go/kpacp/collector.go go/kp-acp/main.go go/kp-acp/server.go
   [ "$status" -eq 1 ]
 }

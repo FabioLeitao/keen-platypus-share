@@ -6,7 +6,7 @@ uses
   {$IFDEF UNIX}
   cthreads,
   {$ENDIF}
-  SysUtils, kpreviewphased, kpbuildstamp;
+  SysUtils, kpreviewphased, kpphasedstage1, kpbuildstamp;
 
 { A bare path used to be the single-prompt review. That path is retired
   (keen-platypus#390). kp-review now runs the phased ladder only. }
@@ -42,8 +42,10 @@ begin
       Halt(ExitPhasedUsage);
     end;
   end;
+  { 5.36 contract 0: the stage 1 block goes to stdout as soon as stage 1 ends }
+  SetPhasedStdoutStreaming(True);
   RunPhased(Args, ParamStr(0), OutT, ErrT, Code);
   Write(StdErr, ErrT);
-  Write(OutT);
+  Write(Copy(OutT, PhasedStdoutFlushed + 1, MaxInt));
   Halt(Code);
 end.

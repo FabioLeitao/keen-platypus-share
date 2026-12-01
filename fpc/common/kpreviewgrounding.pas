@@ -122,7 +122,7 @@ end;
 function GroundingCheck(const Root, Repo, PR: string; const Files: TChangedFiles;
   out Detail: string): Boolean;
 var
-  Out1, Head, PRHead, Slug: string;
+  Out1, Head, PRHead, Slug, StdErr: string;
   Code, i: Integer;
 begin
   Result := False;
@@ -164,10 +164,12 @@ begin
     Detail := 'checkout_missing: git rev-parse HEAD falhou';
     Exit;
   end;
-  if not RunCapture('gh', ['pr', 'view', PR, '--repo', Repo, '--json', 'headRefOid', '--jq',
-    '.headRefOid'], 60000, PRHead, Code) then
+  if not RunCaptureStreams('gh', ['pr', 'view', PR, '--repo', Repo, '--json', 'headRefOid', '--jq',
+    '.headRefOid'], 60000, PRHead, StdErr, Code) then
   begin
-    Detail := 'checkout_missing: gh pr view headRefOid: ' + Trim(PRHead);
+    Detail := 'checkout_missing: gh pr view headRefOid: ' + Trim(StdErr);
+    if Trim(StdErr) = '' then
+      Detail := Detail + ' ' + Trim(PRHead);
     Exit;
   end;
   if not SameText(Trim(Head), Trim(PRHead)) then

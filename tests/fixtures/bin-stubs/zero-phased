@@ -8,10 +8,18 @@ Speaks the subset of the harness CLI that KP uses: `providers list --json` and
   KP_ZERO_STUB_CLAIMS         answer of a CANDIDATES question ("\\n" = newline)
   KP_ZERO_STUB_VERDICT        answer of a VALIDATE question
   KP_ZERO_STUB_FAIL_PROVIDER  exec fails (rc 3) when ZERO_PROVIDER equals this name
+  KP_ZERO_STUB_FAIL_MESSAGE   the "message" of that failure's error event (default: stub upstream overloaded)
+  KP_ZERO_STUB_FAIL_TIMES     that provider fails only on its first K calls, then answers (counted in
+                              <KP_ZERO_STUB_LOG>.failcount; needs KP_ZERO_STUB_LOG)
+  KP_ZERO_STUB_SLEEP_PROVIDER a profile, or a comma list: exec sleeps KP_ZERO_STUB_SLEEP_S seconds before
+                              answering when ZERO_PROVIDER is listed (the caller's timeout kills it, rc 124)
+  KP_ZERO_STUB_SLEEP_TIMES    those profiles sleep only on their first K calls, then answer at once
+                              (counted in <KP_ZERO_STUB_LOG>.sleepcount; needs KP_ZERO_STUB_LOG)
 """
 import json
 import os
 import sys
+import time
 
 
 def emit(obj):
@@ -93,10 +101,49 @@ if provider and provider == os.environ.get("KP_ZERO_STUB_NO_TOOLS_PROVIDER"):
     emit({"type": "done", "exit_code": 1})
     sys.exit(1)
 
-if provider and provider == os.environ.get("KP_ZERO_STUB_FAIL_PROVIDER"):
-    emit({"type": "error", "code": "provider_error", "message": "stub upstream overloaded"})
+
+def fail_now():
+    times = os.environ.get("KP_ZERO_STUB_FAIL_TIMES", "")
+    if not times:
+        return True
+    if not log:
+        return True
+    counter = log + ".failcount"
+    seen = 0
+    if os.path.isfile(counter):
+        with open(counter, encoding="utf-8") as fh:
+            seen = int(fh.read().strip() or "0")
+    with open(counter, "w", encoding="utf-8") as fh:
+        fh.write(str(seen + 1))
+    return seen < int(times)
+
+
+if provider and provider == os.environ.get("KP_ZERO_STUB_FAIL_PROVIDER") and fail_now():
+    message = os.environ.get("KP_ZERO_STUB_FAIL_MESSAGE") or "stub upstream overloaded"
+    emit({"type": "error", "code": "provider_error", "message": message})
     emit({"type": "done", "exit_code": 3})
     sys.exit(3)
+
+def sleep_now():
+    listed = [p.strip() for p in os.environ.get("KP_ZERO_STUB_SLEEP_PROVIDER", "").split(",") if p.strip()]
+    if not provider or provider not in listed:
+        return False
+    times = os.environ.get("KP_ZERO_STUB_SLEEP_TIMES", "")
+    if not times or not log:
+        return True
+    counter = log + ".sleepcount"
+    seen = 0
+    if os.path.isfile(counter):
+        with open(counter, encoding="utf-8") as fh:
+            seen = int(fh.read().strip() or "0")
+    with open(counter, "w", encoding="utf-8") as fh:
+        fh.write(str(seen + 1))
+    return seen < int(times)
+
+
+if sleep_now():
+    sys.stdout.flush()
+    time.sleep(float(os.environ.get("KP_ZERO_STUB_SLEEP_S") or "0"))
 
 if stage == "candidates":
     answer = os.environ.get("KP_ZERO_STUB_CLAIMS", "CLAIM|README.md:1|MEDIUM|stub claim")

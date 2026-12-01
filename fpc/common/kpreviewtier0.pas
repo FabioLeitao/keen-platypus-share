@@ -7,7 +7,7 @@ unit kpreviewtier0;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, kpremoraclient;
 
 type
   TReviewTier0Input = record
@@ -36,6 +36,10 @@ type
     Summary: string;
     RawRemoraJSON: string;
     StrictBlocked: Boolean;
+    { 5.28, contract 5: why the Remora gave no decision (racNone when it did, or was skipped) }
+    Cause: TRemoraUnavailableCause;
+    TrustMissing: Boolean;   { the embedded license trust anchor is missing }
+    BadResponse: Boolean;    { the Remora answered empty or not JSON }
   end;
 
 function ReviewTier0SkipRequested: Boolean;
@@ -65,7 +69,7 @@ function ReviewSurfaceDiff(const ExistingDiff, Root: string;
 implementation
 
 uses
-  fpjson, jsonparser, RegExpr, kpcommon, kpcodereview, kpsecuretemp, kpremoraclient, kplicensetrust
+  fpjson, jsonparser, RegExpr, kpcommon, kpcodereview, kpsecuretemp, kplicensetrust
   {$IFDEF UNIX}, BaseUnix{$ENDIF};
 
 const
@@ -2015,6 +2019,9 @@ begin
   ResultRec.Summary := '';
   ResultRec.RawRemoraJSON := '';
   ResultRec.StrictBlocked := False;
+  ResultRec.Cause := racNone;
+  ResultRec.TrustMissing := False;
+  ResultRec.BadResponse := False;
   Result := True;
 
   if ReviewTier0SkipRequested then
@@ -2033,6 +2040,7 @@ begin
   begin
     ResultRec.Tier0Source := 'unavailable';
     ResultRec.Summary := 'embedded hybrid trust anchor missing';
+    ResultRec.TrustMissing := True;
     if ReviewTier0StrictRequired then
       ResultRec.StrictBlocked := True;
     Exit;
@@ -2048,6 +2056,7 @@ begin
     ResultRec.Tier0Source := 'unavailable';
     if Cause = racNone then
       Cause := racLicenseMissing;
+    ResultRec.Cause := Cause;
     if (Cause = racLicenseMissing) and (not RemoraLicenseConfigured) then
       ResultRec.Summary := RemoraUnavailableSummary(racLicenseMissing, Code, '')
     else
@@ -2063,6 +2072,7 @@ begin
   begin
     ResultRec.Tier0Source := 'unavailable';
     ResultRec.Summary := RemoraUnavailableSummary(racProcessExit, Code, BoundRemoraProcessLine(Combined));
+    ResultRec.BadResponse := True;
     if ReviewTier0StrictRequired then
       ResultRec.StrictBlocked := True;
     Exit;
@@ -2073,6 +2083,7 @@ begin
   except
     ResultRec.Tier0Source := 'unavailable';
     ResultRec.Summary := 'Resposta Remora não é JSON válido';
+    ResultRec.BadResponse := True;
     if ReviewTier0StrictRequired then
       ResultRec.StrictBlocked := True;
     Exit;
@@ -2084,6 +2095,7 @@ begin
     begin
       ResultRec.Tier0Source := 'remora';
       ResultRec.Summary := RemoraUnavailableSummary(racNoDecision, 0, '');
+      ResultRec.Cause := racNoDecision;
       Exit;
     end;
     Norm := NormalizeRemoraVerdict(Verdict);

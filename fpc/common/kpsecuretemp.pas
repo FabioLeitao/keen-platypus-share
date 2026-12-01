@@ -17,6 +17,9 @@ var
 
 function MakePrivateTempDir(const Prefix: string; out Dir, Err: string): Boolean;
 procedure RemovePrivateTempDir(const Dir: string);
+{ A file this process writes for another process to read (the harness evidence file for kp-otel).
+  It is removed on TERM, INT or HUP, like the private dirs; a normal exit leaves it for its reader. }
+procedure KpRegisterLiveFile(const Path: string);
 { Create Path exclusively with mode 0600 (Unix). Fails if the file already exists. }
 function WritePrivateFileExclusive(const Path, Content: string; out Err: string): Boolean;
 
@@ -32,6 +35,10 @@ var
   { dev:ino of directories this process created with FpMkdir. Recorded before
     VerifyPrivateDir so a failed verify can still remove that directory. }
   GCreated: TStringList = nil;
+  { Paths of the private dirs this process still holds (not yet removed). A TERM, INT or HUP
+    skips the finally blocks, so the signal handler below removes these before the process dies. }
+  GLivePaths: TStringList = nil;
+  GLiveFiles: TStringList = nil;
 
 procedure EnsureRandomized;
 begin
@@ -94,10 +101,18 @@ begin
   Result := IntToStr(Int64(St.st_dev)) + ':' + IntToStr(Int64(St.st_ino));
 end;
 
+procedure KpRegisterLiveFile(const Path: string);
+begin
+  if (GLiveFiles <> nil) and (Trim(Path) <> '') then
+    GLiveFiles.Add(ExpandFileName(Path));
+end;
+
 procedure RememberCreated(const Dir: string);
 var
   St: stat;
 begin
+  if GLivePaths <> nil then
+    GLivePaths.Add(ExpandFileName(ExcludeTrailingPathDelimiter(Dir)));
   if GCreated = nil then
     Exit;
   if FpLstat(Dir, St) <> 0 then
@@ -409,18 +424,63 @@ begin
     Idx := GCreated.IndexOf(Key);
     if Idx >= 0 then
       GCreated.Delete(Idx);
+    Idx := GLivePaths.IndexOf(ExpandFileName(ExcludeTrailingPathDelimiter(Dir)));
+    if Idx >= 0 then
+      GLivePaths.Delete(Idx);
   end;
 {$ELSE}
   RemovePrivateTree(Dir);
 {$ENDIF}
 end;
 
+{$IFDEF UNIX}
+{ TERM, INT and HUP end the process without running finally blocks: remove the private dirs
+  still held (the prompt may carry code), then die by the same signal. KILL cannot be caught. }
+procedure KpTempOnSignal(Sig: cint); cdecl;
+var
+  i: Integer;
+  P: string;
+begin
+  if GLiveFiles <> nil then
+    for i := 0 to GLiveFiles.Count - 1 do
+      FpUnlink(PChar(GLiveFiles[i]));
+  if GLivePaths <> nil then
+    for i := GLivePaths.Count - 1 downto 0 do
+    begin
+      P := GLivePaths[i];
+      RemovePrivateTempDir(P);
+    end;
+  fpSignal(Sig, SignalHandler(SIG_DFL));
+  fpKill(TPid(GetProcessID), Sig);
+end;
+
+{ Instala o tratador só quando o sinal não vem ignorado de quem chamou (nohup, job em segundo plano, script
+  não interativo): ignorado na entrada, o processo segue ignorando, como o padrão POSIX pede. }
+procedure KpInstallSignal(Sig: cint);
+var
+  Old: SignalHandler;
+begin
+  Old := fpSignal(Sig, SignalHandler(@KpTempOnSignal));
+  if Old = SignalHandler(SIG_IGN) then
+    fpSignal(Sig, SignalHandler(SIG_IGN));
+end;
+{$ENDIF}
+
 initialization
   GCreated := TStringList.Create;
   GCreated.Sorted := True;
   GCreated.Duplicates := dupIgnore;
+  GLivePaths := TStringList.Create;
+  GLiveFiles := TStringList.Create;
+{$IFDEF UNIX}
+  KpInstallSignal(SIGTERM);
+  KpInstallSignal(SIGINT);
+  KpInstallSignal(SIGHUP);
+{$ENDIF}
 
 finalization
   GCreated.Free;
+  GLivePaths.Free;
+  GLiveFiles.Free;
 
 end.

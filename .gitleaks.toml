@@ -21,3 +21,11 @@ description = "TestKnownPrefixes synthetic Stripe value only: sk_live_abc123def 
 targetRules = ["stripe-access-token"]
 # Class, not the fixture literal. The value is 28 characters after sk_live_.
 regexes = ['''sk_live_abc123def[0-9]{19}''']
+
+[[allowlists]]
+description = "Redactor test fixtures: fake AWS, Stripe and PEM values used to test kp-redact; not credentials."
+paths = [
+  '''go/kp-redact/redact_test\.go''',
+  '''tests/bats/kp_(code_review_semgrep|issue_triage|redact|validate_phased)\.bats''',
+  '''tests/fixtures/redact/.*''',
+]

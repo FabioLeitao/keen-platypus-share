@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 var fakeBin string
@@ -149,6 +150,29 @@ func TestTimeoutCancelsTheTurnButKeepsTheSession(t *testing.T) {
 	again := do(t, s, request{ID: 3, Op: "prompt", Session: sid, TextFile: promptFile(t, "still alive")})
 	if !again.OK {
 		t.Fatalf("session should survive a timeout: %+v", again)
+	}
+}
+
+// D5.44-0: after a prompt cut by its timeout, a new session on the same profile (the same agent process)
+// answers at once. The call cap of 5.44 relies on it: the retry and the reserve never wait behind the cancel.
+func TestD5440NewSessionAfterTimeoutAnswersAtOnce(t *testing.T) {
+	s := newTestServer(t)
+	sid := openSession(t, s, "x1", "")
+	r := do(t, s, request{ID: 2, Op: "prompt", Profile: "x1", Session: sid, TextFile: promptFile(t, "FAKE_SLOW"), TimeoutS: 1})
+	if r.OK || !strings.Contains(r.Error, "timeout after 1s") {
+		t.Fatalf("resp=%+v", r)
+	}
+	sid2 := openSession(t, s, "x1", "")
+	if sid2 == sid {
+		t.Fatalf("a new session was expected, got the same %q", sid)
+	}
+	start := time.Now()
+	again := do(t, s, request{ID: 4, Op: "prompt", Profile: "x1", Session: sid2, TextFile: promptFile(t, "Responda só com a palavra OK.")})
+	if !again.OK || time.Since(start) >= 5*time.Second {
+		t.Fatalf("second prompt after the cut: ok=%v in %s: %+v", again.OK, time.Since(start), again)
+	}
+	if len(s.agents) != 1 {
+		t.Fatalf("expected one agent process for the profile, got %d", len(s.agents))
 	}
 }
 

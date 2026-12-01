@@ -72,7 +72,7 @@ type
 function ParseHarnessProviderRows(const JsonText: string;
   out Rows: THarnessProviderRows): Boolean;
 function FormatHarnessProviderDetail(const Row: THarnessProviderRow): string;
-procedure ProbeHarnessAndProviders(var Sub: TKpCheckList);
+procedure ProbeHarnessAndProviders(const RepoRoot: string; var Sub: TKpCheckList);
 procedure ProbeNativeBuildStamp(const RepoRoot: string; var Sub: TKpCheckList);
 procedure ProbeSkills(const RepoRoot: string; var Sub: TKpCheckList);
 
@@ -80,7 +80,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix, {$ENDIF}Sockets, DateUtils, fpjson, jsonparser, kpcommon, kpinstall,
-  kpinference, kpharnessinvoke, kpreviewphased, kpremoraclient
+  kpinference, kpharnessinvoke, kpreviewphased, kpremoraclient, kpversion
   {$IFNDEF UNIX}, ssockets{$ENDIF};
 
 procedure SLWrite(const Path, S: string);
@@ -768,16 +768,16 @@ begin
   Result := ExpandFileName(A) = ExpandFileName(B);
 end;
 
-procedure ProbeHarnessAndProviders(var Sub: TKpCheckList);
+procedure ProbeHarnessAndProviders(const RepoRoot: string; var Sub: TKpCheckList);
 const
   ProvidersTimeoutMs = 10000;
 var
-  Exe, Err, Combined, VerLine, HarnessName, Level, Host, ShowText: string;
+  Exe, Err, Combined, VerLine, VerSt, VerDet, HarnessName, Level, Host, ShowText: string;
   Code, ShowCode: Integer;
   Profiles: TProfileList;
   Rows: THarnessProviderRows;
   OllamaHave: TStringList;
-  Listing, Detail: string;
+  Listing, Detail, Tbl, TblPath, TblWhy: string;
   ListOk, SawCaps, HasTools: Boolean;
   i: Integer;
 begin
@@ -793,9 +793,11 @@ begin
   begin
     VerLine := Trim(FirstLine(Combined));
     AppendCheck(Sub, 'ok', HarnessName, Exe + ' - ' + VerLine);
+    { 5.10 (#472): shared, harness-agnostic recommendation (KP_HARNESS_CMD). }
+    JudgeHarnessRecommendation(HarnessName, VerLine, VerSt, VerDet);
+    if VerSt = 'warn' then AppendCheck(Sub, VerSt, 'harness-recommended', VerDet);
   end;
-  { keen-platypus#469: the model-free tool list is the zero's; other harnesses get info. }
-  { the subcommand the doctor probes too: KP_HARNESS_EXEC_SUBCOMMAND (keen-platypus#471) }
+  { #469/#471: model-free tool list is the zero's; KP_HARNESS_EXEC_SUBCOMMAND is probed too. }
   if not HarnessIsZero then
     AppendCheck(Sub, 'info', 'harness-tools',
       'sonda ' + HarnessSubcommand + ' --plan --list-tools é do zero; não verificada para ' + HarnessName)
@@ -889,20 +891,31 @@ begin
   finally
     OllamaHave.Free;
   end;
-  for i := 0 to High(Profiles) do
-  begin
-    if not Profiles[i].Active then
-      Continue;
-    if ProfileIsExternal(Profiles[i].Name, Profiles) then
+  { #476/#475: egress comes from the installed family table, never the host. }
+  Tbl := LoadInstalledFamilyTable(RepoRoot, '', TblPath, TblWhy);
+  if Tbl = '' then
+    AppendCheck(Sub, 'warn', 'harness-family-table',
+      'tabela de famílias ' + TblWhy + ': ' + TblPath + '; o egress do provider ativo é ' +
+      'classificado só pelo host, e kp-review-phased, kp-issue-triage e kp-validate-phased recusam rodar');
+  SetPhasedFamilyTable(Tbl);
+  try
+    for i := 0 to High(Profiles) do
     begin
-      Host := BaseUrlHost(Profiles[i].BaseUrl);
-      AppendCheck(Sub, 'warn', 'harness-provider-active',
-        'provider ativo é externo (' + Profiles[i].Name + ' → ' + Host +
-        '): chamadas do harness sem perfil explícito saem desta máquina; o KP ' +
-        'escolhe o perfil por chamada (--profile / ZERO_PROVIDER), mas ferramentas ' +
-        'fora do KP não');
+      if not Profiles[i].Active then
+        Continue;
+      if ProfileIsExternal(Profiles[i].Name, Profiles) then
+      begin
+        Host := BaseUrlHost(Profiles[i].BaseUrl);
+        AppendCheck(Sub, 'warn', 'harness-provider-active',
+          'provider ativo é externo (' + Profiles[i].Name + ' → ' + Host +
+          '): chamadas do harness sem perfil explícito saem desta máquina; o KP ' +
+          'escolhe o perfil por chamada (--profile / ZERO_PROVIDER), mas ferramentas ' +
+          'fora do KP não');
+      end;
+      Break;
     end;
-    Break;
+  finally
+    SetPhasedFamilyTable('');
   end;
 end;
 
@@ -1157,6 +1170,7 @@ var
   Data: TJSONData;
   InfReachOther: Boolean;
   ReachD, BackendD: TJSONData;
+  PreOut: string;
 begin
   TextOut := '';
   TextErr := '';
@@ -1231,6 +1245,7 @@ begin
 
   if Opt.InstallMissing then
   begin
+    PreOut := TextOut;
     { keen-platypus#469: the harness is KP_HARNESS_CMD; only the zero has an installer. }
     if not HarnessExecutable(HarnessBin, Combined, Code) then
     begin
@@ -1242,7 +1257,13 @@ begin
       begin
         if not TryInstallDep(ikZero, Opt.YesConfirm, Opt.DryRun, Combined, TextErr, Code) then
         begin
-          TextOut := Combined;
+          if Opt.JsonOut then
+          begin
+            TextErr := Copy(TextOut, Length(PreOut) + 1, MaxInt) + Combined;
+            TextOut := PreOut;
+          end
+          else
+            TextOut := Combined;
           ExitCode := Code;
           Exit(False);
         end;
@@ -1253,7 +1274,13 @@ begin
     begin
       if not TryInstallDep(ikOllama, Opt.YesConfirm, Opt.DryRun, Combined, TextErr, Code) then
       begin
-        TextOut := TextOut + Combined;
+        if Opt.JsonOut then
+        begin
+          TextErr := Copy(TextOut, Length(PreOut) + 1, MaxInt) + Combined;
+          TextOut := PreOut;
+        end
+        else
+          TextOut := TextOut + Combined;
         ExitCode := Code;
         Exit(False);
       end;
@@ -1290,10 +1317,17 @@ begin
           TextOut := TextOut + TextErr;
       end;
     end;
-    TextErr := '';
+    { --json: stdout is one JSON document, so the human text of this block goes to stderr. }
+    if Opt.JsonOut then
+    begin
+      TextErr := Copy(TextOut, Length(PreOut) + 1, MaxInt);
+      TextOut := PreOut;
+    end
+    else
+      TextErr := '';
   end;
 
-  ProbeHarnessAndProviders(Sub);
+  ProbeHarnessAndProviders(RepoRoot, Sub);
   AppendHostPosture(Sub, False);
 
   Inf := ProbeInference;

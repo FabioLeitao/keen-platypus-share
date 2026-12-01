@@ -126,6 +126,9 @@ if [[ "${1:-}" == "api" ]]; then
         log "POST_FIELD:$2"
         shift 2
         ;;
+      -H|--header)
+        shift 2
+        ;;
       -*)
         shift
         ;;
@@ -163,6 +166,18 @@ if [[ "${1:-}" == "api" ]]; then
       printf '%s\tmodified\n' "$PR_FILE"
     fi
     exit 0
+  fi
+
+  # 5.36: the raw content of a PR file at its head (--diff-only stage 1), from KP_GH_STUB_CONTENT_ROOT
+  if [[ "$method" == "GET" && "$endpoint" == repos/*/contents/* ]]; then
+    rel="${endpoint#repos/*/*/contents/}"
+    rel="${rel%%\?*}"
+    if [[ -n "${KP_GH_STUB_CONTENT_ROOT:-}" && "$rel" != *..* && -f "${KP_GH_STUB_CONTENT_ROOT}/${rel}" ]]; then
+      cat "${KP_GH_STUB_CONTENT_ROOT}/${rel}"
+      exit 0
+    fi
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
   fi
 
   echo "gh-stub: endpoint não simulado: $method $endpoint" >&2

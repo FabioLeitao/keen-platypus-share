@@ -52,13 +52,13 @@ fixa `zero exec` em FPC/Go — veja §5.
 
 ### 2.2 Toolchains para *compilar* nativos (desenvolvedores / CI)
 
-| Linguagem                  | Componentes                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------                  | -----------                                                                                                                                                                                                                                                                                                                                                                    |
+| Linguagem                  | Componentes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------                  | -----------                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Go                         | `go/kp-recon` (nmap + RDAP HTTPS via stdlib), `go/kp-layer-c`, `go/kp-redact` (RE2), `go/kp-cred-check`, `go/kp-publish`, `go/kp-vuln-scan`, `go/kp-template-scan`, `go/kp-cve-lookup` (NVD HTTP+JSON, `CGO_ENABLED=0`), `go/kp-stage4` (junção de id de CVE em `kp-finding.v1`), `go/kp-license-check` (trust anchor embutido; override de chave só com `-tags licensetest`), `go/kpreceipt` / `kp-receipt-validate`, `go/kp-inventory`, `go/kp-baseline` (baseline/supressões no repo alvo), `go/kp-code-security` (execução pre-PR + relatórios), `go/kpreport`, `go/kppolicy`, `go/kpscan` (helpers compartilhados de alvo/TLS), `tui/` |
-| FPC 3.2.x                  | `fpc/kp-health`, `kp-harness-setup`, `zero-review`, `kp-layer-a`, `kp-stage45`, `kp-passive-recon`, `kp-deep-test`, `kp-sage-triage`, `kp-lynx-query`, `kp-review`, `kp-review-phased` (também modos argv `kp-issue-triage`, `kp-validate-phased`), `kp-recon-export`, `kp-recon-export-audience`, `kp-code-review`, `kp-code-review-pr-comment`, `kp-validate`                |
-| Rust                       | `rust/kp-notify-webhook`, `rust/kp-notify-signal`, `rust/kp-otel` (HTTPS: rustls; estático: alvo musl)                                                                                                                                                                                                                                                                         |
-| Python                     | somente `pywrap/`                                                                                                                                                                                                                                                                                                                                                              |
-| Go (helper ACP do harness) | `go/kp-acp/` — sessão ACP em linhas JSON usada quando `KP_HARNESS_TRANSPORT=acp`                                                                                                                                                                                                                                                                                               |
+| FPC 3.2.x                  | `fpc/kp-health`, `kp-harness-setup`, `zero-review`, `kp-layer-a`, `kp-stage45`, `kp-passive-recon`, `kp-deep-test`, `kp-sage-triage`, `kp-lynx-query`, `kp-review`, `kp-review-phased` (também modos argv `kp-issue-triage`, `kp-validate-phased`), `kp-recon-export`, `kp-recon-export-audience`, `kp-code-review`, `kp-code-review-pr-comment`, `kp-validate`                                                                                                                                                                                                                                                                             |
+| Rust                       | `rust/kp-notify-webhook`, `rust/kp-notify-signal`, `rust/kp-otel` (HTTPS: rustls; estático: alvo musl)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Python                     | somente `pywrap/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Go (helper ACP do harness) | `go/kp-acp/` — sessão ACP em linhas JSON usada quando `KP_HARNESS_TRANSPORT=acp`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Em um comando a partir da raiz do repositório: `./scripts/build-native-bins.sh`. O script termina
 gravando `bin/.kp-build-stamp`: **v1** = `commit` + `dirty`; **v2** acrescenta `binaries[]` com
@@ -129,21 +129,51 @@ Review phased, Layer A, juízes da TUI e `kp-review` chamam o harness — de pre
 ([ADR-0012](adr/ADR-0012-model-access-harness-acp.md) Accepted). Não há cliente HTTP suportado direto
 para Ollama/OpenAI a partir do código de missão do KP (`tests/bats/kp_no_direct_llm_http.bats`).
 
-| Variável                                                           | Padrão         | Papel                                                                                                                                       |
-| --------                                                           | ------         | -----                                                                                                                                       |
-| `KP_HARNESS_CMD`                                                   | `zero`         | Binário do harness                                                                                                                          |
-| `KP_HARNESS_EXEC_SUBCOMMAND`                                       | `exec`         | Subcomando quando `KP_HARNESS_TRANSPORT=exec`                                                                                               |
-| `KP_HARNESS_TRANSPORT`                                             | `acp`          | `acp` (sessão JSON-line via `go/kp-acp/`) ou `exec` (`zero exec …`) — valores inválidos falham fechado                                      |
-| `KP_HARNESS_ACP_CMD`                                               | (vazio)        | Se definido, argv completo do agente ACP (substitui o split abaixo)                                                                         |
-| `KP_ZERO_ACP_BIN` / `KP_HARNESS_CMD` + `KP_HARNESS_ACP_SUBCOMMAND` | `zero` + `acp` | Binário e subcomando do agente quando `KP_HARNESS_ACP_CMD` não está definido                                                                |
-| `KP_REVIEW_LADDER_PROFILES`                                        | (vazio)        | Perfis de harness separados por vírgula para `--provider ladder`; vazio = só perfil ativo                                                   |
-| `KP_REVIEW_LADDER_ALLOW_EXTERNAL`                                  | off            | Precisa ser truthy (ou usar CLI `--allow-external-tier`) antes de perfis `baseUrl` externos rodarem                                         |
-| `KP_LAYER_A_HARNESS_EXTRA_ARGS`                                    | (vazio)        | argv extra opaco para Layer A, separado por espaço. Anexado a `Extra` depois de `-f`/`-m`, sem parse. O harness ativo interpreta os tokens. |
+| Variável                                                           | Padrão                  | Papel                                                                                                                                                                                                                                                                                                          |
+| --------                                                           | ------                  | -----                                                                                                                                                                                                                                                                                                          |
+| `KP_HARNESS_CMD`                                                   | `zero`                  | Binário do harness                                                                                                                                                                                                                                                                                             |
+| `KP_HARNESS_EXEC_SUBCOMMAND`                                       | `exec`                  | Subcomando quando `KP_HARNESS_TRANSPORT=exec`                                                                                                                                                                                                                                                                  |
+| `KP_HARNESS_TRANSPORT`                                             | `acp`                   | `acp` (sessão JSON-line via `go/kp-acp/`) ou `exec` (`zero exec …`) — valores inválidos falham fechado                                                                                                                                                                                                         |
+| `KP_HARNESS_ACP_CMD`                                               | (vazio)                 | Se definido, argv completo do agente ACP (substitui o split abaixo)                                                                                                                                                                                                                                            |
+| `KP_ZERO_ACP_BIN` / `KP_HARNESS_CMD` + `KP_HARNESS_ACP_SUBCOMMAND` | `zero` + `acp`          | Binário e subcomando do agente quando `KP_HARNESS_ACP_CMD` não está definido                                                                                                                                                                                                                                   |
+| `KP_REVIEW_LADDER_PROFILES`                                        | (vazio)                 | Perfis de harness separados por vírgula para `--provider ladder`; vazio = só perfil ativo                                                                                                                                                                                                                      |
+| `KP_REVIEW_LADDER_ALLOW_EXTERNAL`                                  | off                     | Precisa ser truthy (ou usar CLI `--allow-external-tier`) antes de perfis `baseUrl` externos rodarem                                                                                                                                                                                                            |
+| `KP_LAYER_A_HARNESS_EXTRA_ARGS`                                    | (vazio)                 | argv extra opaco para Layer A, separado por espaço. Anexado a `Extra` depois de `-f`/`-m`, sem parse. O harness ativo interpreta os tokens.                                                                                                                                                                    |
 | `ZERO_RESPONSE_HEADER_TIMEOUT`                                     | `900s` na escada phased | Espera do header exportada ao processo filho do harness em exec e ACP. Um valor já exportado pelo operador permanece. Provisório até uma distribuição medida; a faixa pretendida é 270–300s (keen-platypus#386). `kp-review` é a escada faseada; o caminho de um prompt só foi aposentado (keen-platypus#390). |
-| `ZERO_STREAM_IDLE_TIMEOUT`                                         | `900s` na escada phased | Espera ociosa entre pedaços do stream, com a mesma regra de exportação do timeout de header. |
+| `ZERO_STREAM_IDLE_TIMEOUT`                                         | `900s` na escada phased | Espera ociosa entre pedaços do stream, com a mesma regra de exportação do timeout de header.                                                                                                                                                                                                                   |
 
 Montagem: `fpc/common/kpharnessinvoke.pas` e `fpc/common/kpharnessacp.pas` (Layer A /
 `kp-stage45`, matriz phased). Trocar o harness no futuro não deve exigir editar todo script.
+
+### Versão do `zero` e patches do fork
+
+- **Mínimo suportado:** `0.13.0`, regra em `fpc/common/kpversion.pas` (compartilhada por kp-doctor
+  e kp-health). Metadado de build depois de
+  `+` não entra na precedência (`0.13.0+up.9...databoar...` satisfaz o mínimo); pré-release
+  (`0.13.0-rc1`) é recusada.
+- **Recomendado:** `>= 0.14.0` (decisão do operador em 27/nov/2026). Release de referência:
+  `v0.14.0` de `Twigpine/zero`; artefato `zero-v0.14.0-linux-x64.tar.gz`, sha256
+  `978ef4cd3aea807cb28f98067b6971e130f53b074caa83c9d8509c26684d9573`
+  (conferido com `gh release view v0.14.0 --repo Twigpine/zero`). O KP nunca rebaixa uma versão
+  superior já instalada.
+- **Origem:** upstream público `Twigpine/zero`. Um build local pode estar à frente da release
+  pública — em 27/nov/2026 o host de desenvolvimento rodava
+  `0.14.0+up.0.8d23195f.databoar.bf0010f0.rmodel.sbxcompanion.acphard.ustats`. O sufixo identifica
+  patches do fork, não uma versão publicada.
+
+O upstream puro `v0.14.0` **não traz** os patches abaixo. O que se perde, lido do código do KP e
+do gabarito do fork (`build/patch-labels.tsv` e `docs/upstream/*.md` em `FabioLeitao/zero`):
+
+| Patch | O que faz | O que o KP perde sem ele | Estado no upstream em 27/nov/2026 |
+| --- | --- | --- | --- |
+| `rmodel` | Grava o `resolvedModel` informado pelo provedor no evento de uso (`internal/usage`, `internal/zeroruntime`). | `ReadSessionUsage` (`fpc/common/kpphasedusage.pas`) e o campo `model_source` do relatório (`fpc/common/kpphasedreport.pas`) deixam de registrar o modelo que respondeu: a origem cai para proxy/alias. Isso afeta a auditoria com modelo fixo e perfis `auto` (5.5). | [#1148](https://github.com/Twigpine/zero/issues/1148) aberta, sem PR. |
+| `acphard` | Limites de tamanho de frame e de goroutines no ACP. | A escada phased usa ACP por padrão; sem o patch não há esse limite no cliente. | PR [#944](https://github.com/Twigpine/zero/pull/944) aberta, não mesclada (issue #923). |
+| `sbxcompanion` | `make build` também compila `zero-linux-sandbox` no Linux e `make clean` o remove. | Nada para quem instala a release: `zero-linux-sandbox` vem no artefato público. Afeta só quem compila o zero a partir do código. | Sem PR; rascunho de Discussion no fork. |
+| `ustats` | Resumo de atividade no fim de `zero usage report` (sessões, prompts, passos, resultados de tool, dias ativos, streak e heatmap). | Esse resumo não aparece: as ajudas das releases `v0.13.0` e `v0.14.0` terminam no estimador de custo. | Sem trilha no upstream; rótulo presente em `build/patch-labels.tsv` do fork. |
+
+Já incorporados na release pública, portanto **não** são perda: sandbox degradado (#1082, na
+v0.14.0), timeout de header (#1106), uso de tokens em ACP (#1137) e `workspaceindex` respeitando
+`.gitignore`. O inventário `docs/upstream/inventario.md` do fork é o gabarito datado desses estados.
 
 ### Binários `kp-*` aninhados (`RunKpBin`)
 
@@ -159,13 +189,13 @@ completo (não no modo `--finding` de uma linha, que não chama recon). Testes h
 `fpc/kp-code-review/kp_code_review` (não um shim homônimo no `PATH`). Testes herméticos
 definem `KP_CODE_REVIEW_BIN` para um stub em `tests/fixtures/bin-stubs/`.
 
-**Cenário — forçar transporte exec para um dry-run de Layer A:**
+## Cenário — forçar transporte exec para um dry-run de Layer A:
 
 ```bash
 KP_HARNESS_TRANSPORT=exec kp-layer-a --from-layer-c layer-c.json --dry-run
 ```
 
-**Cenário — review phased de PR com ladder (precisa auth `gh`):**
+## Cenário — review phased de PR com ladder (precisa auth `gh`):
 
 ```bash
 kp-review-phased --pr 252 --repo DataBoar/keen-platypus --provider ladder

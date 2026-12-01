@@ -74,12 +74,68 @@ line (not only on
 to allow harness profiles marked external in the provider list; without it, external
 tiers are skipped (fail closed on egress).
 .P
+.B KP_REVIEW_PHASED_BREAKER_N
+Failures in a row of the same class that open a profile's breaker for the rest of the run
+(1..100, default 3). "usage limit has been reached" opens it on the first one (keen-platypus#498).
+.P
+.B KP_REVIEW_PHASED_DEADLINE_S
+The caller's deadline in seconds (1..604800), counted from the start of the run. Unset: no round
+budget. It also bounds stage 1: each file gets at most what is left; a stage 1 cut by it ends the
+run partial (exit 0) without stage 2 (keen-platypus#515).
+.P
+.B KP_REVIEW_PHASED_BUDGET_PCT
+Share of the deadline the LLM may use (1..100, default 80), counted from the end of stage 1 and
+never past the deadline. Spent, no new call is made and the run closes with its report and
+"cobertura parcial".
+.P
+.B KP_REVIEW_PHASED_CALL_CAP_PCT
+Per-call cap of a question to an external profile, in % of the budget (1..100, default 25; at
+least 1 s). Only with a budget, never for a local profile. A call cut by it is a timeout; it is
+repeated once on the same profile, before the next tier, when a whole cap is still left; never a
+third try. Unanswered, the question is call_capped. 100 is the behaviour before the cap
+(keen-platypus#530).
+.P
+.B KP_REVIEW_PHASED_PROBE_CAP_PCT
+The same cap for the tier-1 probe to an external profile (1..100, default 10); the probe is never
+repeated (keen-platypus#530).
+.P
+.B KP_REVIEW_PHASED_STAGE1_PARALLEL
+How many kp-code-review run at once in stage 1 of
+.B \-\-pr
+(1..32; default min(8, CPUs); 1 is the serial run). The results are joined in file order, the same
+bytes as the serial run (keen-platypus#515).
+.P
+.B KP_REVIEW_PHASED_PROBE
+0 turns off the tier-1 probe of
+.B \-\-pr
+and
+.BR \-\-base .
+.P
+.B KP_REVIEW_PHASED_HISTORY
+History file of the autodiagnosis (off turns it off; keen-platypus#499). Default:
+${XDG_STATE_HOME:-$HOME/.local/state}/kp/review-phased-history.jsonl.
+Outside UNIX the history is off. Runs closed by the tier-0 (llm_not_run) never count (keen-platypus#503).
+.P
+.B \-\-log-dir DIR
+An existing real directory where each run writes kp-review-phased-<UTC>-p<pid>.jsonl: one JSON line
+per tool or model call and a last outcome line, only enums, numbers and an allowlist of each command
+(keen-platypus#504). An unusable directory exits 2.
+.P
+.B KP_REVIEW_PHASED_CHRONIC_N
+Runs in a row, not conclusive for the same reason, that print the chronic-inconclusive line
+(2..50, default 3). It only informs: nothing runs again.
+.P
 Shared layout, review checkout, and tool variables: see
 .BR kp (7).
 .SH EXIT STATUS
 0 on success. Non-zero on usage errors, missing binaries, or tool failure.
 A candidates answer without a valid CLAIM line or explicit NO_CLAIMS is a format_error; when no
-candidates call succeeds, the run status is failed and the process exits non-zero.
+candidates call succeeds, the run status is failed and the process exits non-zero, except in
+.B \-\-pr
+with stage 1 complete: then the status is partial and the exit 0, since the stage 1 findings are a
+result of their own (keen-platypus#515).
+An exit before stage 2 is a refusal: the last stdout line is
+kp-review-phased: refused reason=<reason>[ arg=<option>] and no report is written (keen-platypus#504).
 Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with JSON available=false.
 .SH SECURITY
 Single-target validation must not be weakened. Do not complete or expand target lists in the shell.

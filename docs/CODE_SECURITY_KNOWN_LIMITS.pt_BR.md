@@ -14,7 +14,7 @@ Esta página descreve o que a release atual de `kp-code-security` pre-PR **não*
 
 5. **Não verificado neste repositório.** Nenhum scanner real foi executado ponta a ponta contra um alvo real nos testes (só stubs e execução injetada). Nada foi executado em Windows ou macOS para esta missão. O caminho real do adaptador de privacidade exige uma release Data Boar com `--export-l1`.
 
-6. **Veredito do harness vs `confirmed` de missão (#239, ADR-0015).** Tokens do harness de revisão phased são **julgamento**, não prova determinística. `go/kpcandidate.FromHarnessVerdict` mapeia para orquestração code-security; não altera `kpreviewphased.pas`.
+6. **Veredito do harness vs `confirmed` de missão (#239, ADR-0015).** Tokens do harness de revisão phased são **julgamento**, não prova determinística. `go/kpcandidate.FromHarnessVerdict` mapeia para orquestração code-security; não altera as units da revisão phased (`kpreviewphased.pas` e `kpphased*.pas`; a leitura do veredito está na `kpphasedclaims.pas`).
 
    | Veredito do harness | `candidate_state` de missão (mapa auxiliar) |
    | --- | --- |

@@ -1,0 +1,13 @@
+{"v":1,"ev":"start","t_ms":0,"at":"2026-11-24T12:00:00Z","entry":"pr","pid":4242}
+{"v":1,"ev":"call","t_ms":3,"kind":"tool","stage":"prep","cmd":["gh","pr","view","<v>","--repo","<v>","--json","<v>","--jq","<v>"],"exit":0,"ms":2,"result":"ok"}
+{"v":1,"ev":"call","t_ms":5,"kind":"tool","stage":"prep","cmd":["git","-C","<v>","<v>","<v>"],"exit":-1,"ms":0,"result":"failed","reason":"spawn_failed"}
+{"v":1,"ev":"call","t_ms":7,"kind":"tool","stage":"stage1","cmd":["kp-code-review","<v>"],"exit":1,"ms":40,"result":"failed","reason":"exit_nonzero"}
+{"v":1,"ev":"call","t_ms":9,"kind":"tool","stage":"tier0","cmd":["kp-license-check","--token=<v>"],"exit":124,"ms":5000,"result":"failed","reason":"timeout"}
+{"v":1,"ev":"tier0","t_ms":10,"state":"unlicensed","cause":"license_missing","ms":4}
+{"v":1,"ev":"call","t_ms":11,"kind":"tool","stage":"stage2","cmd":["kp-redact"],"exit":0,"ms":3,"result":"ok"}
+{"v":1,"ev":"call","t_ms":12,"kind":"model","stage":"probe","tier":1,"profile":"p1","transport":"exec","ms":30,"result":"failed","reason":"usage_limit","cmd":["zero-phased","exec","--prompt-file","<v>"],"exit":3}
+{"v":1,"ev":"call","t_ms":13,"kind":"model","stage":"cand","tier":1,"profile":"p1","transport":"exec","ms":0,"result":"skipped","reason":"breaker_open"}
+{"v":1,"ev":"call","t_ms":14,"kind":"model","stage":"cand","tier":2,"profile":"p\ud83d\ude00","transport":"acp","ms":21,"result":"ok"}
+{"v":1,"ev":"call","t_ms":15,"kind":"model","stage":"val","tier":1,"profile":"(ativo)","transport":"acp","ms":9,"result":"invalid","reason":"format_error"}
+{"v":1,"ev":"call","t_ms":16,"kind":"model","stage":"val","tier":2,"profile":"p2","transport":"acp","ms":0,"result":"skipped","reason":"budget_exhausted"}
+{"v":1,"ev":"outcome","t_ms":17,"exit":0,"refused":false,"status":"partial","conclusive":false,"reason":"budget_exhausted","reasons":["budget_exhausted"],"tier0":"unlicensed"}

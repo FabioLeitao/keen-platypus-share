@@ -11,7 +11,8 @@ uses
   testkplayera,
   testkpstage45, testkpinstall, testkppassiverecon, testdeeplynxsage, testkpreview, testkpreviewtier0,
   testkpreconexport, testkpcodereview, testkpphasedreportcomment, testkpvalidate, testkpreviewphased,
-  testkpsecuretemp, testkpbuildstamp;
+  testkpsecuretemp, testkpbuildstamp, testkpphasedlog, testkptier0state, testkpphasedstage1, testkpphasedstage1pool,
+  testkpphasedbinary, testkpphasedcallcap, kpcommon;
 
 type
   TKpTestRunner = class(TTestRunner)
@@ -20,6 +21,12 @@ type
 var
   Application: TKpTestRunner;
 begin
+  { 5.24/5.25 (docs/desenho/5.24.md, 5.25.md): the tier-1 probe, the breaker (N high) and the
+    autodiagnosis history stay off for the whole suite, as in tests/bats/test_helper.bash; only the
+    tests of those tasks turn on what they need. The history never touches the runner's real state. }
+  KpSetEnv('KP_REVIEW_PHASED_PROBE', '0');
+  KpSetEnv('KP_REVIEW_PHASED_BREAKER_N', '100');
+  KpSetEnv('KP_REVIEW_PHASED_HISTORY', 'off');
   DefaultRunAllTests := True;
   Application := TKpTestRunner.Create(nil);
   Application.Initialize;

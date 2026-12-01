@@ -21,7 +21,7 @@ func TestReviewAndStrikerRequestPlan(t *testing.T) {
 		needle string
 	}{
 		{"go/kp-striker/kp_striker.go", `openSession(harnessProfile(opt), acpRoot, opt.model, "plan")`},
-		{"fpc/common/kpreviewphased.pas", `OpenSessionMode(Profile, Cwd, Model, 'plan', SessId, Err)`},
+		{"fpc/common/kpphasedcall.pas", `OpenSessionMode(Profile, Cwd, Model, 'plan', SessId, Err)`},
 	}
 	for _, c := range checks {
 		body, err := os.ReadFile(filepath.Join(root, c.rel))
