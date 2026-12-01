@@ -14,7 +14,7 @@
   Decision 8 line above).
 - **2026-09-26:** Proposed — operator order (chat, 2026-09-26) and issue
 
-  [#253](https://github.com/DataBoar/keen-platypus/issues/253) (scope corrected 2026-09-26:
+  [#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253) (scope corrected 2026-09-26:
   plans stay English-only; no `PLAN_*.pt_BR.md` pairs). Mirrors Data Boar practice read from
   flagship sources on 2026-09-26 (see References).
 
@@ -179,7 +179,7 @@ no meta-policy inside `AGENTS.md`/`SKILL.md`) remain in force.
 
 ## References
 
-- [keen-platypus#253](https://github.com/DataBoar/keen-platypus/issues/253)
+- [keen-platypus#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253)
 - [ADR-0007](ADR-0007-runtime-docs-english-only.md) — runtime-read English-only (still binding)
 - [ADR-0003](ADR-0003-umadr-canonical-reference-stub.md) — stub pattern for future mother ADR
 - Data Boar [S] (read 2026-09-26 via `gh api` raw):

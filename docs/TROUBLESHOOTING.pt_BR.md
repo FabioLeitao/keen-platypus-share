@@ -172,7 +172,7 @@ Antes de declarar Ollama ou `zero` quebrados:
    thinking: ignora `think:false` e `reasoning_effort:"none"` em `/v1` e em `/api/chat` nativo, e
    vaza `<think>` cru em `content`.
    `qwen3.5:9b` respeita `reasoning_effort` `none` em `/v1` (veja a thread
-   [#212](https://github.com/DataBoar/keen-platypus/issues/212)).
+   [#212](https://github.com/FabioLeitao/keen-platypus-share/issues/212)).
 
 1. `ZERO_RESPONSE_HEADER_TIMEOUT=300s` (ou equivalente) pode esperar a janela inteira e ainda **não**
 

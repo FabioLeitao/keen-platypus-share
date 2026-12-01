@@ -20,7 +20,7 @@ Uma linha por cor. A tabela completa está no [README](README.pt_BR.md). O port�
 | orange (code review) | `kp-code-review <path>` | nenhuma |
 | red (pentest) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | este é o caminho com portão; ele só inicia o `kp-striker` depois de `--confirm-escalate` |
 | white (governança e GRC) | `kp-receipt-validate <receipt.json>` | nenhuma; SARIF → GRC via scribe-panda está planejado |
-| purple (red ↔ blue) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | mesmo portão do red; red → blue não construído ([keen-platypus#423](https://github.com/DataBoar/keen-platypus/issues/423)) |
+| purple (red ↔ blue) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | mesmo portão do red; red → blue não construído ([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423)) |
 
 `kp-striker` direto ataca o alvo que você der, sem portão; use só em alvo que você está autorizado a testar. Orçamento: `--max-turns`.
 

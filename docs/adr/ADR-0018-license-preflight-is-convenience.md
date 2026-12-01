@@ -9,8 +9,8 @@
 
 - **2026-10-10:** Accepted — ratificado 2026-10-10.
 - **2026-10-10:** Proposed — issue
-  [#226](https://github.com/DataBoar/keen-platypus/issues/226). The grant value
-  `licensed` is [#228](https://github.com/DataBoar/keen-platypus/issues/228).
+  [#226](https://github.com/FabioLeitao/keen-platypus-share/issues/226). The grant value
+  `licensed` is [#228](https://github.com/FabioLeitao/keen-platypus-share/issues/228).
 
 ## Context
 

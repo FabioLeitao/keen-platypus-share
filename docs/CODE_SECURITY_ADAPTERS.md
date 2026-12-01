@@ -2,7 +2,7 @@
 
 **Português (Brasil):** [CODE_SECURITY_ADAPTERS.pt_BR.md](CODE_SECURITY_ADAPTERS.pt_BR.md)
 
-Library-only adapters for issue [#232](https://github.com/DataBoar/keen-platypus/issues/232): each tool
+Library-only adapters for issue [#232](https://github.com/FabioLeitao/keen-platypus-share/issues/232): each tool
 normalizes stdout (or report files) into the run receipt finding schema
 ([`RECEIPT_SCHEMA.md`](RECEIPT_SCHEMA.md)). Inventory signals select which rows run
 ([`INVENTORY_SCHEMA.md`](INVENTORY_SCHEMA.md)); `PlanTools` in `go/kp-inventory` is the pure mapping.

@@ -54,7 +54,7 @@ that class** using the same canonical filenames (`sbom/sbom-application.cdx.json
 | ----- | ---------------------------- | ------------------------ |
 | Runtime surface | Syft on a **built Docker image** (`sbom-docker-image.cdx.json` → runtime) | Native Go/Rust/FPC binaries + pipx shim in `sbom-runtime.cdx.json`; **no** official container image [V] |
 | Application graph | `uv export` + `cyclonedx-py` + merged Rust lockfile | `go list` / `Cargo.lock` / Python build requires; FPC **`kp:fpc-crates=not-applicable`** (no crate graph) [V] |
-| SPDX export | Not the focus of ADR-0003 | **Deferred** — issue [#197](https://github.com/DataBoar/keen-platypus/issues/197); CycloneDX remains the only committed SBOM class |
+| SPDX export | Not the focus of ADR-0003 | **Deferred** — issue [#197](https://github.com/FabioLeitao/keen-platypus-share/issues/197); CycloneDX remains the only committed SBOM class |
 | Signed provenance | Local JSON `signed_slsa: false`; OIDC bundle `data-boar.intoto.jsonl` on tag/release [S] | Local JSON `signed_slsa: false` (`scripts/lib/kp_provenance.py`); OIDC bundle `provenance/kp.intoto.jsonl` via `.github/workflows/release-slsa.yml` [V] |
 
 Flagship Phase B (Syft on Docker) is **not** copied here because KP does not ship that artifact;
@@ -101,9 +101,9 @@ the **two-document contract** is what is mirrored, not the Syft-on-image mechani
 
 ## References
 
-- [keen-platypus#196](https://github.com/DataBoar/keen-platypus/issues/196)
-- [keen-platypus#197](https://github.com/DataBoar/keen-platypus/issues/197) — SPDX evaluation (deferred)
-- [keen-platypus#198](https://github.com/DataBoar/keen-platypus/issues/198) — SLSA OIDC
+- [keen-platypus#196](https://github.com/FabioLeitao/keen-platypus-share/issues/196)
+- [keen-platypus#197](https://github.com/FabioLeitao/keen-platypus-share/issues/197) — SPDX evaluation (deferred)
+- [keen-platypus#198](https://github.com/FabioLeitao/keen-platypus-share/issues/198) — SLSA OIDC
 - [PLAN_KP_DUAL_SBOM_PROVENANCE.md](../plans/PLAN_KP_DUAL_SBOM_PROVENANCE.md)
 - [PLAN_KP_SPDX_EVALUATION.md](../plans/PLAN_KP_SPDX_EVALUATION.md)
 - [RELEASE_PROVENANCE.md](../RELEASE_PROVENANCE.md)

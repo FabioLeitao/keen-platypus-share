@@ -70,5 +70,5 @@ See `skills/deep-test/SKILL.md` (renamed from `skills/strix-like/`).
 ## References
 
 - `docs/SOUL.md` §"O pipeline", §"Elogio e correlação"
-- GitHub [keen-platypus#60](https://github.com/DataBoar/keen-platypus/issues/60)
+- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)
 - [ADR-0006](ADR-0006-validation-agent-stage-4-5.md) — Validation Agent stage 4.5 (issue #8)

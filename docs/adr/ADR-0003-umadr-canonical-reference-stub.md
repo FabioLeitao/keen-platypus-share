@@ -58,4 +58,4 @@ template in production (`stealthy-stoat/ADR-0006`).
 - [data-boar ADR 0055 — Orthogonal priority axes anti-collision contract](https://github.com/DataBoar/data-boar/blob/main/docs/adr/ADR-0055-orthogonal-priority-axes-anti-collision-contract.md)
 - [data-boar ADR 0061 — U-axis issue suborder and cross-milestone gate](https://github.com/DataBoar/data-boar/blob/main/docs/adr/ADR-0061-u-axis-issue-suborder-and-cross-milestone-gate.md)
 - [data-boar ADR 0092 (proposed, tracked in data-boar#1927) — PR batching is ecosystem law](https://github.com/DataBoar/data-boar/issues/1927)
-- GitHub [keen-platypus#60](https://github.com/DataBoar/keen-platypus/issues/60)
+- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)

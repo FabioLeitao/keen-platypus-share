@@ -15,7 +15,7 @@ store permissions).
 
 ## 1. Prerequisites
 
-- Git clone of [DataBoar/keen-platypus](https://github.com/DataBoar/keen-platypus) (pipx installs
+- Git clone of [DataBoar/keen-platypus](https://github.com/FabioLeitao/keen-platypus-share) (pipx installs
 
   from `./pywrap` in that clone today; there is no separate PyPI release documented here).
 

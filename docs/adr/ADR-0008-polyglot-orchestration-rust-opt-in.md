@@ -140,7 +140,7 @@ Two principles the operator stated explicitly during that discussion motivate th
 
 ## References
 
-- Issue [#76](https://github.com/DataBoar/keen-platypus/issues/76) — full evidence trail:
+- Issue [#76](https://github.com/FabioLeitao/keen-platypus-share/issues/76) — full evidence trail:
   language tests, the FPC/Nim/Go decision matrix, and the Rust learning-curve discussion this
   ADR records the outcome of.
 - [ADR-0006](ADR-0006-validation-agent-stage-4-5.md) — Stage 4.5 (Layer C mechanical / Layer A

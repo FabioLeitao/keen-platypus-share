@@ -8,8 +8,8 @@
 ## Status history
 
 - **2026-11-24:** Proposed — designs of tasks 5.28
-  ([#504](https://github.com/DataBoar/keen-platypus/issues/504), `docs/desenho/5.28.md`) and 5.27
-  ([#503](https://github.com/DataBoar/keen-platypus/issues/503), `docs/desenho/5.27.md`). The defaults
+  ([#504](https://github.com/FabioLeitao/keen-platypus-share/issues/504), `docs/desenho/5.28.md`) and 5.27
+  ([#503](https://github.com/FabioLeitao/keen-platypus-share/issues/503), `docs/desenho/5.27.md`). The defaults
   marked as assumptions (S7 to S13 in the designs) wait for the operator.
 
 ## Context

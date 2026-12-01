@@ -32,4 +32,8 @@ closed proprietary · commercial source-available · dual.
 ## References
 
 - [maestro ADR-0004 — license model](https://github.com/DataBoar/maestro/blob/main/docs/adr/ADR-0004-license-model.md)
-- GitHub [keen-platypus#60](https://github.com/DataBoar/keen-platypus/issues/60)
+- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)
+
+## Amendment (2026-12-01, public mirror)
+
+This ADR describes the **private development repository**, which stays private. The public mirror `FabioLeitao/keen-platypus-share` is published under **Apache-2.0** (see `LICENSE` and `NOTICE`). The "private, no OSS license" statements above apply to the development repository, not to the mirror.

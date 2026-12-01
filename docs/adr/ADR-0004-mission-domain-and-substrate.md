@@ -64,4 +64,4 @@ and what is built versus planned are [ADR-0009](ADR-0009-mission-color-taxonomy.
 ## References
 
 - `docs/SOUL.md` §"O domínio"
-- GitHub [keen-platypus#60](https://github.com/DataBoar/keen-platypus/issues/60)
+- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)

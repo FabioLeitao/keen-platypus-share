@@ -21,7 +21,7 @@ Contrato completo: **[ADR-0011 — Política de documentação bilíngue](adr/AD
 | Somente inglês (sem par) | `docs/plans/PLAN_*.md`, `PLANS_TODO.md`, `PLANS_HUB.md`, `DECISION_*.md`, corpos de `docs/adr/ADR-*.md`, `AGENTS.md`, cada `SKILL.md`, blocos gerados de planos, troff `docs/man/*.{1,5,7}` (ver par `docs/man/README.md`). |
 | Locale                   | pt-BR usa vocabulário **brasileiro** (verificado por `tests/test_docs_bilingual_policy.py` e `tests/test_docs_pt_br_locale.py`).                                                                                            |
 
-As fatias de migração **Qb3–Qb7** (issue [#253](https://github.com/DataBoar/keen-platypus/issues/253))
+As fatias de migração **Qb3–Qb7** (issue [#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253))
 entregaram pares EN/pt-BR para todos os guias Markdown humanos em escopo; `BACKLOG_DOCS` em
 `tests/test_docs_bilingual_policy.py` está **vazio** no fechamento Qb7. Troff gerado em
 `docs/man/*.1` / `*.5` / `*.7` permanece somente em inglês (ver ADR-0011); só
@@ -46,7 +46,7 @@ até `ADR-0010` (ADRs legados Accepted mudam só por emenda). Todo `*.md` / `*.m
 fora dessas exclusões entra no escopo.
 
 O **`.markdownlint.jsonc`** na raiz só silencia plugins de editor (LazyVim/markdownlint); não é o gate
-de CI. Integração em workflow do GitHub aguarda [#265](https://github.com/DataBoar/keen-platypus/issues/265)
+de CI. Integração em workflow do GitHub aguarda [#265](https://github.com/FabioLeitao/keen-platypus-share/issues/265)
 (aprovação do operador para mudar gate).
 
 ## Raiz do repositório

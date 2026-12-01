@@ -52,7 +52,7 @@ chain, orange de code review, red de pentest, white de governança e GRC, purple
 não são mecanismo genuinamente diferente no estágio de saída — são missões da MESMA bestial,
 roteadas por Herding Vicuna. O caminho white SARIF → GRC via scribe-panda está planejado. Purple
 é parcial: blue → red em uso (`kp-striker --sast`/`--dast`); red → blue não construído
-([keen-platypus#423](https://github.com/DataBoar/keen-platypus/issues/423), apoia-se na #321 e na #320).
+([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423), apoia-se na #321 e na #320).
 Harness recomendado atualmente: `zero` (Gitlawb), por estar disponível e validado;
 ele não é requisito arquitetural. O KP deve manter o contrato de missão/skill independente do
 harness, para que `dsh` se amadurecer ou outro harness escolhido pelo cliente possa fornecer a
@@ -91,7 +91,7 @@ entra onde precisa raciocinar de verdade.
 > pegou, e o que escapa vira regra de detecção.
 > Aqui no KP: Estágio 1 (`kp-recon`) e Estágio 2 (`kp-vuln-scan`) são **blue**. **Purple** não é
 > um estágio do pipeline. A missão é **parcial**: blue → red em uso (`kp-striker --sast`/`--dast`);
-> red → blue não construído ([keen-platypus#423](https://github.com/DataBoar/keen-platypus/issues/423),
+> red → blue não construído ([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423),
 > apoia-se na #321 e na #320).
 > Estágio 5 (`kp-striker`, fase 1 nativa) é **red**. O portão existe no caminho
 > `kp-stage4 --confirm-escalate`; `kp-striker` direto não tem portão (use só em alvo autorizado;

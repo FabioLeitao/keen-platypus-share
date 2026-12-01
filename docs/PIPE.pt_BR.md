@@ -2,7 +2,7 @@
 
 **English:** [PIPE.md](PIPE.md)
 
-**Issue:** [keen-platypus#189](https://github.com/DataBoar/keen-platypus/issues/189) · **Correção:** [#259](https://github.com/DataBoar/keen-platypus/issues/259) (`kp-lynx-query` stdout vs stderr)
+**Issue:** [keen-platypus#189](https://github.com/FabioLeitao/keen-platypus-share/issues/189) · **Correção:** [#259](https://github.com/FabioLeitao/keen-platypus-share/issues/259) (`kp-lynx-query` stdout vs stderr)
 
 Um caminho fail-closed. Quati é adaptador. Lynx é o índice. O Keen Platypus consulta esse índice e mantém o Stage 5 opt-in.
 
@@ -35,7 +35,7 @@ Se redact, index ou query falhar, pare. Não aponte o Lynx para o arquivo sem re
 
 ## 3. Contrato de E/S
 
-`latent-lynx --query` imprime um objeto JSON no **stdout**: `contract_version` `1.0.0`, `kind` `lynx_query_hits` e um array `hits`. Cada hit traz `locator.path` e `distance`. Diagnóstico (por exemplo `lynx: query mode …`) vai para **stderr**; `kp-lynx-query` faz parse só do stdout ([#259](https://github.com/DataBoar/keen-platypus/issues/259)).
+`latent-lynx --query` imprime um objeto JSON no **stdout**: `contract_version` `1.0.0`, `kind` `lynx_query_hits` e um array `hits`. Cada hit traz `locator.path` e `distance`. Diagnóstico (por exemplo `lynx: query mode …`) vai para **stderr**; `kp-lynx-query` faz parse só do stdout ([#259](https://github.com/FabioLeitao/keen-platypus-share/issues/259)).
 
 Cada objeto de hit precisa de `path` e `distance`. `kp-lynx-query` mantém esses dois campos e envolve:
 
@@ -61,7 +61,7 @@ Embedder: `KP_LYNX_EMBEDDER`, padrão `mock`.
 
 Requer `kp-redact`, `latent-lynx` no `PATH` ou `KP_LYNX_BIN`, e `kp-lynx-query`. Sem Maestro, sem Vicuna, sem Zero.
 
-A entrada deve seguir o formato **registro de arquivo Quati/Lynx** (`type`, `relPath`, `excerptStatus`, `excerpt`). Sem `"type":"file"` e `"excerptStatus":"EXCERPT_OK"`, latent-lynx ignora a linha (`skip (non-file type)`) e sai com código 2 ([#259](https://github.com/DataBoar/keen-platypus/issues/259)).
+A entrada deve seguir o formato **registro de arquivo Quati/Lynx** (`type`, `relPath`, `excerptStatus`, `excerpt`). Sem `"type":"file"` e `"excerptStatus":"EXCERPT_OK"`, latent-lynx ignora a linha (`skip (non-file type)`) e sai com código 2 ([#259](https://github.com/FabioLeitao/keen-platypus-share/issues/259)).
 
 ```bash
 mkdir -p /tmp/kp-pipe && cd /tmp/kp-pipe

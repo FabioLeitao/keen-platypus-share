@@ -16,7 +16,7 @@ modelos Ollama no Linux: [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) ·
 
 ## 1. Pré-requisitos
 
-- Clone git de [DataBoar/keen-platypus](https://github.com/DataBoar/keen-platypus) (pipx instala
+- Clone git de [DataBoar/keen-platypus](https://github.com/FabioLeitao/keen-platypus-share) (pipx instala
 
   de `./pywrap` nesse clone hoje; não há release PyPI documentada aqui).
 

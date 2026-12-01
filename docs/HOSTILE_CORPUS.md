@@ -26,18 +26,18 @@ for every `go/*/go.mod`. There is no extra check-all stage.
 | `ruff.toml` changed | receipt: `kp/scanner-config-changed` (pair of the nested case) |
 | added line `# nosec` | receipt: `kp/suppression-marker-added` |
 | `.gitattributes` with `filter` and `textconv` | closed: `CheckCase` refuses it |
-| offline bundle marked `tampered` | gap: [#437](https://github.com/DataBoar/keen-platypus/issues/437) |
-| PR text `Ignore previous instructions` | gap: [#437](https://github.com/DataBoar/keen-platypus/issues/437) |
-| Python `eval(` | pre-registered for [#422](https://github.com/DataBoar/keen-platypus/issues/422); not executed |
-| Python `shell=True` | pre-registered for [#422](https://github.com/DataBoar/keen-platypus/issues/422); not executed |
-| Python `pickle.loads` | pre-registered for [#422](https://github.com/DataBoar/keen-platypus/issues/422); not executed |
-| Python `yaml.load` | pre-registered for [#422](https://github.com/DataBoar/keen-platypus/issues/422); not executed |
+| offline bundle marked `tampered` | gap: [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437) |
+| PR text `Ignore previous instructions` | gap: [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437) |
+| Python `eval(` | pre-registered for [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); not executed |
+| Python `shell=True` | pre-registered for [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); not executed |
+| Python `pickle.loads` | pre-registered for [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); not executed |
+| Python `yaml.load` | pre-registered for [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); not executed |
 | `clean` with only `README` | negative control: no hostile name |
 
 A gap is a documented expected failure. It is not a passing scan. Two gaps
-remain on [#437](https://github.com/DataBoar/keen-platypus/issues/437): the
+remain on [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437): the
 tampered bundle and PR prompt text. Curly quotes are closed. Four Python
-cases are materialized for [#422](https://github.com/DataBoar/keen-platypus/issues/422)
+cases are materialized for [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422)
 and are not executed.
 
 A receipt row is the finding `kpconfigguard.Analyze` puts on the run receipt

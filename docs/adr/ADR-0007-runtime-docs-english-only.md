@@ -58,7 +58,7 @@ by adding self-referential meta-text about the policy inside the policy-bound fi
 
 ## References
 
-- Issue [#28](https://github.com/DataBoar/keen-platypus/issues/28) — first formalization, closed
+- Issue [#28](https://github.com/FabioLeitao/keen-platypus-share/issues/28) — first formalization, closed
   without an ADR, which is why it didn't hold.
 - The term `feedback_local_models_english_only_prompts`, naming the operator's own prior
   doctrine, appears verbatim in issue #28's body (verify there — it is not a private/session

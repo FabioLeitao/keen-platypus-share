@@ -8,7 +8,7 @@
 ## Status history
 
 - **2026-11-16:** Proposed — design of task 5.5
-  ([#465](https://github.com/DataBoar/keen-platypus/issues/465), `docs/desenho/5.5.md`). It follows the
+  ([#465](https://github.com/FabioLeitao/keen-platypus-share/issues/465), `docs/desenho/5.5.md`). It follows the
   operator's decisions of 2026-11-16. The decision that `auto` is its own family, distinct from GPT, is
   recorded on #465.
 - **2026-11-17:** Proposed, revised — the operator's decisions recorded on #465 on 2026-11-16: the
@@ -16,7 +16,7 @@
   "a" and "b" to the design's two questions (comment at 18:35). Decisions 5 to 8 below were added or
   rewritten. Ratification (Accepted) is the operator's act.
 - **2026-11-17:** Proposed, revised — design of task 5.12
-  ([#475](https://github.com/DataBoar/keen-platypus/issues/475), `docs/desenho/5.12.md`), after the
+  ([#475](https://github.com/FabioLeitao/keen-platypus-share/issues/475), `docs/desenho/5.12.md`), after the
   post-merge review of PR #474 found that Decision 2 failed open without a usable family table. Decision 9
   was added. Still Proposed.
 
@@ -101,6 +101,6 @@ second opinion. Probes on 2026-11-16 showed four facts:
 
 - [ADR-0014](ADR-0014-external-egress-and-consent-policy.md)
 - [ADR-0015](ADR-0015-verdict-combination-rule.md)
-- [#392](https://github.com/DataBoar/keen-platypus/issues/392), the family table
-- [#397](https://github.com/DataBoar/keen-platypus/issues/397), the labelled ground truth needed
+- [#392](https://github.com/FabioLeitao/keen-platypus-share/issues/392), the family table
+- [#397](https://github.com/FabioLeitao/keen-platypus-share/issues/397), the labelled ground truth needed
   before any per-stage model change

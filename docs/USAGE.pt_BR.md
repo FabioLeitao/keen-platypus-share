@@ -178,7 +178,7 @@ da validação do recibo. Cada achado segue `suspected` → `validating` → (`c
 No máximo **três tentativas registradas por ferramenta prescrita** por candidato. Validadores leem a
 **working tree** em `--root`, salvo `--base` (modelo B): política/baseline/supressões já respeitam a
 ref base quando configurado; validadores de candidato **ainda não** relêem arquivos do repo só da
-base ([#271](https://github.com/DataBoar/keen-platypus/issues/271)).
+base ([#271](https://github.com/FabioLeitao/keen-platypus-share/issues/271)).
 
 ### Modelo de confiança B — config do repositório a partir da base (#271)
 
@@ -960,7 +960,7 @@ só instala o `zero` e nomeia qualquer outro harness ausente (keen-platypus#469)
 O `zero` suporta mais de um provedor, um ativo por vez:
 
 - **Cloud:** ChatGPT (e similares) via OAuth (`zero providers use chatgpt`).
-- **Local:** vários perfis blob Ollama, incluindo `granite-local` e `ik-llama-local` (ik_llama.cpp). Quando [#217](https://github.com/DataBoar/keen-platypus/issues/217) foi aberta, o perfil local selecionado na estação do operador era `ik-llama-local`.
+- **Local:** vários perfis blob Ollama, incluindo `granite-local` e `ik-llama-local` (ik_llama.cpp). Quando [#217](https://github.com/FabioLeitao/keen-platypus-share/issues/217) foi aberta, o perfil local selecionado na estação do operador era `ik-llama-local`.
 
 **Não há fallback automático** de um provedor `zero` para outro. Se o servidor local ativo não estiver escutando, o `zero` reporta JSON-RPC **-32603** (`upstream unreachable` / `connection refused`). Isso é condição esperada de lab, não defeito do Keen Platypus (#217). Troque o provedor você mesmo (`zero providers use <name>`) ou inicie o servidor local.
 
@@ -1023,7 +1023,7 @@ kp-review-phased --pr 1 --repo OWNER/REPO --provider some-cloud-profile --allow-
 # Ou: KP_REVIEW_LADDER_ALLOW_EXTERNAL=1 kp-review-phased ... --provider ladder
 ```
 
-O KP não tem mais cliente HTTP de modelo próprio. `kp-review-phased`, `kp-issue-triage`, `kp-validate-phased`, `kp-review` e os juízes da TUI (tecla `j` em um achado ou em um caminho revisado, que executam `kp-validate-phased <target> --finding <line> --answer-only` e `kp-review <path>`) passam todos pelo harness; `tests/bats/kp_no_direct_llm_http.bats` falha em qualquer nova chamada direta. O controle de raciocínio é o campo `effort` de uma linha da matriz e só funciona quando o harness e o modelo o respeitam. Nota de modelo (registrada na thread [#212](https://github.com/DataBoar/keen-platypus/issues/212)): `lfm2.5:latest` é modelo thinking que ignora `think:false` e `reasoning_effort:"none"` e vaza `<think>` bruto em `content`; `qwen3.5:9b` respeita `reasoning_effort` `none`.
+O KP não tem mais cliente HTTP de modelo próprio. `kp-review-phased`, `kp-issue-triage`, `kp-validate-phased`, `kp-review` e os juízes da TUI (tecla `j` em um achado ou em um caminho revisado, que executam `kp-validate-phased <target> --finding <line> --answer-only` e `kp-review <path>`) passam todos pelo harness; `tests/bats/kp_no_direct_llm_http.bats` falha em qualquer nova chamada direta. O controle de raciocínio é o campo `effort` de uma linha da matriz e só funciona quando o harness e o modelo o respeitam. Nota de modelo (registrada na thread [#212](https://github.com/FabioLeitao/keen-platypus-share/issues/212)): `lfm2.5:latest` é modelo thinking que ignora `think:false` e `reasoning_effort:"none"` e vaza `<think>` bruto em `content`; `qwen3.5:9b` respeita `reasoning_effort` `none`.
 
 `kp-review` é a escada faseada. Um path solto, que antes era um prompt único, é recusado (keen-platypus#390). A checagem de resposta degenerada (`sem veredito`, `empty`, `markers`, `low_unique_ratio`, `no_target_ref`) continua na unidade de review e é coberta por `TTestKpReview`.
 
@@ -1108,14 +1108,14 @@ diferença e a ordem de escalonamento estão em
 
 ### Faithful Ferret — planejado
 
-`docs/plans/DECISION_51-ferret-stage4-confirmation.md` / [#150](https://github.com/DataBoar/keen-platypus/issues/150):
+`docs/plans/DECISION_51-ferret-stage4-confirmation.md` / [#150](https://github.com/FabioLeitao/keen-platypus-share/issues/150):
 confirmação determinística de **fatos** CVE/versão após enumeração. **Nenhum** dispatch KP ou
 env de operador documentado como live. Não configure um JWT Ferret aqui e espere que o Estágio 4 o chame.
 
 ### Latent Lynx (`kp-lynx-query`, FPC)
 
-Índice + KNN sobre relatórios KP passados ([#151](https://github.com/DataBoar/keen-platypus/issues/151) /
-[#169](https://github.com/DataBoar/keen-platypus/issues/169)). Fail-graceful: stdout é sempre
+Índice + KNN sobre relatórios KP passados ([#151](https://github.com/FabioLeitao/keen-platypus-share/issues/151) /
+[#169](https://github.com/FabioLeitao/keen-platypus-share/issues/169)). Fail-graceful: stdout é sempre
 JSON; `pwsh` / `latent-lynx` ausentes produzem `{"available":false,"reason":"…","hits":[]}` com
 exit 0.
 

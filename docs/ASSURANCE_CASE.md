@@ -41,12 +41,12 @@ KP is a local DevSecOps sidecar that:
 | Actor                                                   | Trust Level                                                                                                                              |
 | -------                                                 | -------------                                                                                                                            |
 | Local operator                                          | Trusted — invokes CLI/TUI with full control of config and consent flags                                                                  |
-| Git / filesystem tree under review                      | Semi-trusted — diffs and `build.rs` may be adversarial ([#187](https://github.com/DataBoar/keen-platypus/issues/187))                    |
+| Git / filesystem tree under review                      | Semi-trusted — diffs and `build.rs` may be adversarial ([#187](https://github.com/FabioLeitao/keen-platypus-share/issues/187))                    |
 | Pinned YAML template catalog                            | Semi-trusted until structural validation — treated as **executable input**                                                               |
 | Third-party scanner binaries (Nuclei function, nmap, …) | Untrusted code, **constrained argv** + pin                                                                                               |
 | Network / scan target                                   | Untrusted — single host only; no CIDR/list                                                                                               |
 | LLM provider / harness                                  | Semi-trusted — out of process; KP does not embed API keys in wrappers                                                                    |
-| Docker Engine (notify-signal helper)                    | Semi-trusted — image must be digest-pinned and published on loopback only ([#186](https://github.com/DataBoar/keen-platypus/issues/186)) |
+| Docker Engine (notify-signal helper)                    | Semi-trusted — image must be digest-pinned and published on loopback only ([#186](https://github.com/FabioLeitao/keen-platypus-share/issues/186)) |
 
 ### Trust Boundaries
 

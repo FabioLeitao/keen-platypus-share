@@ -2,7 +2,7 @@
 
 **English:** [ISSUE_TAXONOMY.md](ISSUE_TAXONOMY.md)
 
-**Refs:** [keen-platypus#254](https://github.com/DataBoar/keen-platypus/issues/254) (documentar e aplicar taxonomia), [#253](https://github.com/DataBoar/keen-platypus/issues/253) (pares bilíngues).
+**Refs:** [keen-platypus#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254) (documentar e aplicar taxonomia), [#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253) (pares bilíngues).
 
 Esta página é o contrato dos **types de issue do GitHub** (nível organização: Task, Feature, Bug) e dos **labels do repositório** em `DataBoar/keen-platypus`. Não substitui texto de plano em `docs/plans/` nem corpos de ADR em `docs/adr/`.
 
@@ -10,7 +10,7 @@ Esta página é o contrato dos **types de issue do GitHub** (nível organizaçã
 
 - **Types** respondem “que tipo de trabalho é este?” (um type por issue; obrigatório em toda issue nova).
 - **Labels** respondem “onde isso vive?” (área), “qual a forma do entregável?” (forma) ou housekeeping do GitHub (triagem, comunidade).
-- Relabel em massa de issues existentes usa **mapa revisado** com dry-run antes de gravar ([#254](https://github.com/DataBoar/keen-platypus/issues/254)); este documento não embute esse mapa.
+- Relabel em massa de issues existentes usa **mapa revisado** com dry-run antes de gravar ([#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254)); este documento não embute esse mapa.
 
 ## Types de issue no GitHub
 
@@ -66,7 +66,7 @@ Todos os labels abaixo existem no repositório hoje. Nomes e descrições foram 
 1. **Use defaults do GitHub quando couber:** label `bug` costuma ir com type **Bug**; `enhancement` pode permanecer em issues antigas, mas em trabalho novo prefira type **Feature** + label de área KP; `good first issue` / `help wanted` / `question` são extras opcionais.
 1. **Segurança:** use type **Bug** para defeitos; adicione `security` ou `code-security` (e `ci-cd` quando a correção for só de gate).
 1. **Epics:** type **Feature** ou **Task** conforme o epic rastreie capacidade vs execução; sempre `epic` e em geral um label de missão (`code-security`, `harness`, `lynx`, …).
-1. **Não adivinhe no backfill em massa:** use o mapa versionado e dry-run ([#254](https://github.com/DataBoar/keen-platypus/issues/254)).
+1. **Não adivinhe no backfill em massa:** use o mapa versionado e dry-run ([#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254)).
 
 ## Regras para issues novas
 

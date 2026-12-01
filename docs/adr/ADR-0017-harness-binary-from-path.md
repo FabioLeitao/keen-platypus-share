@@ -8,7 +8,7 @@
 ## Status history
 
 - **2026-10-02:** Proposed — issue
-  [#355](https://github.com/DataBoar/keen-platypus/issues/355). Operator rule the same day:
+  [#355](https://github.com/FabioLeitao/keen-platypus-share/issues/355). Operator rule the same day:
   any KP program that starts the harness uses the binary the operator put on `PATH`.
 
 ## Context

@@ -52,7 +52,7 @@ code review, red pentest, white governance and GRC, purple red↔blue loop) are 
 different mechanisms at the output stage — they are missions of the SAME bestial, routed by
 Herding Vicuna. White’s SARIF → GRC path via scribe-panda is planned. Purple is partial:
 blue → red is in use (`kp-striker --sast`/`--dast`); red → blue is not built
-([keen-platypus#423](https://github.com/DataBoar/keen-platypus/issues/423), builds on #321 and #320).
+([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423), builds on #321 and #320).
 Currently recommended harness: `zero` (Gitlawb), because it is available and validated;
 it is not an architectural requirement. KP must keep the mission/skill contract independent of the
 harness, so that `dsh` can mature or another client-chosen harness can supply the
@@ -91,7 +91,7 @@ enters where real reasoning is needed.
 > caught it, and a miss becomes a detection rule.
 > Here in KP: Stage 1 (`kp-recon`) and Stage 2 (`kp-vuln-scan`) are **blue**. **Purple** is not a
 > pipeline stage. The mission is **partial**: blue → red is in use (`kp-striker --sast`/`--dast`);
-> red → blue is not built ([keen-platypus#423](https://github.com/DataBoar/keen-platypus/issues/423),
+> red → blue is not built ([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423),
 > builds on #321 and #320).
 > Stage 5 (`kp-striker`, native phase 1) is **red**. The gate exists on the
 > `kp-stage4 --confirm-escalate` path; direct `kp-striker` has no gate (use it only on an

@@ -8,9 +8,9 @@
 ## Status history
 
 - **2026-11-17:** Proposed — design of task 5.6
-  ([#466](https://github.com/DataBoar/keen-platypus/issues/466), `docs/desenho/5.6.md`).
+  ([#466](https://github.com/FabioLeitao/keen-platypus-share/issues/466), `docs/desenho/5.6.md`).
 - **2026-11-17:** Proposed, revised — design of task 5.11
-  ([#473](https://github.com/DataBoar/keen-platypus/issues/473), `docs/desenho/5.11.md`). Decision 3 was
+  ([#473](https://github.com/FabioLeitao/keen-platypus-share/issues/473), `docs/desenho/5.11.md`). Decision 3 was
   rewritten: the deterministic check now reads the excerpt, after its duration rule was fixed. Still
   Proposed.
 
