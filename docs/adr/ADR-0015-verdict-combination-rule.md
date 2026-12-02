@@ -14,7 +14,7 @@
   recorded in this history, so the text keeps reflecting the implemented state.
 - **2026-09-26:** Proposed — freezes the verdict vocabulary and deterministic combination rule from
 
-  phased judgment tools for [#262](https://github.com/FabioLeitao/keen-platypus-share/issues/262). Number **0015**
+  phased judgment tools for #262 (dev repo issues #262). Number **0015**
   follows ADR-0014 [V] `docs/adr/`.
 
 ## Context
@@ -24,22 +24,22 @@ documented in plans and an inline comment. [ADR-0005](ADR-0005-mechanical-vs-jud
 [ADR-0006](ADR-0006-validation-agent-stage-4-5.md) split mechanical vs judgment **pipeline stages** (recon,
 Layer C/A); they do **not** define how multiple harness **verdict** lines combine per claim.
 
-[`PLAN_KP_PHASED_HARNESS_MATRIX.md`](../plans/PLAN_KP_PHASED_HARNESS_MATRIX.md) **Decision 13** ([#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8)):
+[`PLAN_KP_PHASED_HARNESS_MATRIX.md`](../plans/PLAN_KP_PHASED_HARNESS_MATRIX.md) **Decision 13** (#8 (dev repo issues #8)):
 validation is a separate question from candidacy — claims are raised per file, then checked per claim.
 The same plan documents the combination rule in prose (lines 107–109) [V].
 
 Related regimes (context, not duplicated as specs):
 
-- [#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207) — prove-or-drop; disagreement is not
+- #207 (dev repo issues #207) — prove-or-drop; disagreement is not
 
   “the more verbose wins”; severity is human.
 
-- [#239](https://github.com/FabioLeitao/keen-platypus-share/issues/239) — future **code-security** per-candidate
+- #239 (dev repo issues #239) — future **code-security** per-candidate
 
   machine (`suspected` → `confirmed` | `dismissed` | `inconclusive`); LLM output alone must not set
   `confirmed` there either (**not shipped** in this worktree [V]).
 
-- [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225) — absence of finding ≠ safe; severity
+- #225 (dev repo issues #225) — absence of finding ≠ safe; severity
 
   adjudication stays human.
 
@@ -88,7 +88,7 @@ Related regimes (context, not duplicated as specs):
    - **Mission-level “proved” [#207 / #239]:** moving a security candidate to `confirmed` requires
 
      deterministic validation, tests, or operator HITL — **out of scope for the current phased binary**;
-     tracked in [#239](https://github.com/FabioLeitao/keen-platypus-share/issues/239) and
+     tracked in #239 (dev repo issues #239) and
      [ADR-0013](ADR-0013-code-security-mission-design.md) Decision 4 (Accepted there as a design
      decision, not yet implemented in code; not this ADR’s implementation claim).
 
@@ -117,8 +117,8 @@ Related regimes (context, not duplicated as specs):
 1. **Severity stays human.** `CLAIM|…|SEV|…` carries a model-proposed severity; the combination rule uses
 
    severity only for deterministic **row gating** (`when.min_severity` on `refute` [V] `pr.json`). The
-   engine does not promote or demote severity from verdicts ([#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207),
-   [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225)).
+   engine does not promote or demote severity from verdicts (#207 (dev repo issues #207),
+   #225 (dev repo issues #225)).
 
 **Illustration: the AE-35 case.** In *2001: A Space Odyssey*, HAL 9000 predicts the imminent failure of the
 AE-35 unit, the part of the antenna assembly that keeps the ship pointed at Earth. The crew removes the unit
@@ -134,7 +134,7 @@ independent evidence win, so it kept the claim and blamed human error.
 | Combination table (§2)                      | Yes — `kpreviewphased.pas` ~3257–3347                     | —                                                            |
 | Tier-0 + scanner before LLM                 | Yes — ~3062–3118 (scanner optional skip on `--diff-only`) | —                                                            |
 | Multi-row confirm for HIGH/CRITICAL         | Yes — default matrix `refute` row                         | Custom matrix can weaken                                     |
-| Deterministic `confirmed` for code-security | No                                                        | [#239](https://github.com/FabioLeitao/keen-platypus-share/issues/239) |
+| Deterministic `confirmed` for code-security | No                                                        | #239 (dev repo issues #239) |
 | Merge authority                             | No                                                        | Always human / forge policy                                  |
 
 ## Test coverage [V]
@@ -168,13 +168,13 @@ independent evidence win, so it kept the claim and blamed human error.
 
 ## Consequences
 
-- **Positive:** Auditors and [#262](https://github.com/FabioLeitao/keen-platypus-share/issues/262) acceptance have a
+- **Positive:** Auditors and #262 (dev repo issues #262) acceptance have a
 
   single policy doc tied to line-level behavior and real test names.
 
 - **Negative / accepted:** “CONFIRMED” in phased output remains **LLM judgment under combination rules**, not
 
-  Ferret/deterministic proof until [#239](https://github.com/FabioLeitao/keen-platypus-share/issues/239) lands.
+  Ferret/deterministic proof until #239 (dev repo issues #239) lands.
 
 - **Follow-on:** Add bats (or FPC tests) for two-row confirm/refute combinations; align wording with #239
 
@@ -184,17 +184,17 @@ independent evidence win, so it kept the claim and blamed human error.
 
 | Alternative                                                    | Outcome                                                                                                                                                                            |
 | ---                                                            | ---                                                                                                                                                                                |
-| **Majority vote of models** (e.g. two of three CONFIRMED wins) | **Rejected** — repeats [#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207) anti-pattern (“the more verbose wins”); combination is strict REFUTED-wins / all-rows-confirm. |
+| **Majority vote of models** (e.g. two of three CONFIRMED wins) | **Rejected** — repeats #207 (dev repo issues #207) anti-pattern (“the more verbose wins”); combination is strict REFUTED-wins / all-rows-confirm. |
 | **Scored confidence** combining verdicts                       | **Rejected** — plan Decision 13: deterministic combination, no scoring [V].                                                                                                        |
 | **Single validate row only (default)**                         | **Rejected for HIGH/CRITICAL** — default matrix keeps independent `refute` row [V] `pr.json`.                                                                                      |
 | **Encode only in plan, no ADR**                                | **Rejected for #262** — policy was comment-only in code (~3257–3258).                                                                                                              |
 
 ## References
 
-- Issues: [#262](https://github.com/FabioLeitao/keen-platypus-share/issues/262) (this ADR),
+- Issues: #262 (dev repo issues #262) (this ADR),
 
-  [#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8), [#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207),
-  [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225), [#239](https://github.com/FabioLeitao/keen-platypus-share/issues/239).
+  #8 (dev repo issues #8), #207 (dev repo issues #207),
+  #225 (dev repo issues #225), #239 (dev repo issues #239).
 
 - Plan: [`PLAN_KP_PHASED_HARNESS_MATRIX.md`](../plans/PLAN_KP_PHASED_HARNESS_MATRIX.md) (Decision 13,
 

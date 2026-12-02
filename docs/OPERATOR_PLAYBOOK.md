@@ -245,7 +245,7 @@ the call eventually completes given enough unsupervised time.
 (spike, bypass) are both in the repo (`keen-platypus#108`, draft). The bypass proved it does not
 work for this mission — the model tries to emit a tool call even with none declared; this mission
 needs the real harness, no exception. Full replicable finding: `keen-platypus#8`, comment
-2026-09-14 (<https://github.com/FabioLeitao/keen-platypus-share/issues/8#issuecomment-5672032285>).
+2026-09-14 (<dev repo issues #8#issuecomment-5672032285>).
 
 `kp-code-review-pr-comment` should work even against an already merged PR (GitHub review comment API
 accepts that while commit/diff resolve) — not live-tested yet because posting is a visible action

@@ -32,7 +32,7 @@ closed proprietary · commercial source-available · dual.
 ## References
 
 - [maestro ADR-0004 — license model](https://github.com/DataBoar/maestro/blob/main/docs/adr/ADR-0004-license-model.md)
-- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)
+- GitHub keen-platypus#60 (dev repo issues #60)
 
 ## Amendment (2026-12-01, public mirror)
 

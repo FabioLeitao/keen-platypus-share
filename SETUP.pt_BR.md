@@ -3,7 +3,7 @@
 **English:** [SETUP.md](SETUP.md)
 
 Este guia instala e valida o toolchain usado pelo Keen Platypus. Ele é a entrega da issue
-[#7](https://github.com/FabioLeitao/keen-platypus-share/issues/7).
+#7 (dev repo issues #7).
 
 ## Decisão de formato
 

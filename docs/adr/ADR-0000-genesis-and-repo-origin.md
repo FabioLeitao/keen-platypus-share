@@ -45,4 +45,4 @@ mission of that name (signal-sensor plus deception-defender) was preserved intac
 ## References
 
 - `docs/SOUL.md` §"Origem"
-- GitHub [keen-platypus#60](https://github.com/FabioLeitao/keen-platypus-share/issues/60)
+- GitHub keen-platypus#60 (dev repo issues #60)

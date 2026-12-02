@@ -19,7 +19,7 @@ One line per color. The full table is the [README](README.md). The red gate exis
 | orange (code review) | `kp-code-review <path>` | none |
 | red (pentest) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | this is the gated path; it starts `kp-striker` only after `--confirm-escalate` |
 | white (governance & GRC) | `kp-receipt-validate <receipt.json>` | none; SARIF → GRC via scribe-panda is planned |
-| purple (red ↔ blue) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | same gate as red; red → blue not built ([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423)) |
+| purple (red ↔ blue) | `kp-stage4 --cve FILE --evidence PATH --confirm-escalate --target 127.0.0.1` | same gate as red; red → blue not built (keen-platypus#423 (dev repo issues #423)) |
 
 Direct `kp-striker` attacks the target you give it, with no gate; use it only on a target you are authorized to test. The budget is `--max-turns`.
 

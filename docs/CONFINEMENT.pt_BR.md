@@ -41,6 +41,6 @@ git grep -n 'no-ext-diff' -- go ':!*_test.go'
 
 ## Residuais
 
-Nenhuma linha continua aberta. Os três residuais de 2026-10-10 estão guardados: [#433](https://github.com/FabioLeitao/keen-platypus-share/issues/433), [#434](https://github.com/FabioLeitao/keen-platypus-share/issues/434), [#435](https://github.com/FabioLeitao/keen-platypus-share/issues/435).
+Nenhuma linha continua aberta. Os três residuais de 2026-10-10 estão guardados: #433 (dev repo issues #433), #434 (dev repo issues #434), #435 (dev repo issues #435).
 
 Aspas curvas, o bundle adulterado e o texto de prompt do PR continuam falha esperada no corpus hostil. Não são confinamento de caminho nem de binário.

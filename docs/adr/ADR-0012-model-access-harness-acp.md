@@ -12,14 +12,14 @@
 
   [`PLAN_KP_PHASED_HARNESS_MATRIX.md`](../plans/PLAN_KP_PHASED_HARNESS_MATRIX.md) (decisions
   11–13), `AGENTS.md`, and enforcement tests; issue
-  [#256](https://github.com/FabioLeitao/keen-platypus-share/issues/256). ADR-0011 is reserved for the
+  #256 (dev repo issues #256). ADR-0011 is reserved for the
   bilingual documentation policy; this record uses the next free number (**0012**) [V]
   `docs/adr/ADR-0011-documentation-policy-bilingual.md` present.
 
 ## Context
 
 Keen Platypus separates **mission, evidence, and doctrine** from **session, model, and tool
-capabilities** supplied by an external harness ([#50](https://github.com/FabioLeitao/keen-platypus-share/issues/50)).
+capabilities** supplied by an external harness (#50 (dev repo issues #50)).
 `zero` is the **recommended** harness today, not an architectural lock-in: the contract must
 allow another harness when the operator or client substitutes one
 ([V] `fpc/common/kpharnessinvoke.pas` — `DefaultHarnessCmd = 'zero'` only when
@@ -57,8 +57,8 @@ Implementation on this worktree ([V] unless noted [S]):
 
   `KP_REVIEW_LADDER_ALLOW_EXTERNAL=1`; an API key alone does not authorize external egress [V]
   `fpc/common/kpreviewphased.pas`, `tests/bats/kp_review_phased.bats`,
-  `tests/bats/kp_validate_phased.bats` — aligns with [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225)
-  (policy gap list) and harness egress policy [#240](https://github.com/FabioLeitao/keen-platypus-share/issues/240).
+  `tests/bats/kp_validate_phased.bats` — aligns with #225 (dev repo issues #225)
+  (policy gap list) and harness egress policy #240 (dev repo issues #240).
 
 - **Guard:** `tests/bats/kp_no_direct_llm_http.bats` greps the tree for LLM endpoint patterns;
 
@@ -111,7 +111,7 @@ Tier-0 / harness matrix work landed on `origin/main` in merge commit `2084a06` [
 
 - **Positive:** One auditable boundary for skills, rules, models, and permissions; harness and
 
-  provider can change without forking KP mission logic; aligns with [#50](https://github.com/FabioLeitao/keen-platypus-share/issues/50)
+  provider can change without forking KP mission logic; aligns with #50 (dev repo issues #50)
   and operator 2026-09-25 orders; TUI and CLIs share the same ACP-shaped path (decision 11).
 
 - **Negative / accepted:** KP depends on a working external harness install for any LLM feature;
@@ -126,28 +126,28 @@ Tier-0 / harness matrix work landed on `origin/main` in merge commit `2084a06` [
 
 - **Follow-on (not decided here):** Per-repo egress policy, pre-PR local review, and a KP-owned
 
-  harness are tracked elsewhere ([#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225),
-  [#240](https://github.com/FabioLeitao/keen-platypus-share/issues/240),
-  [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251)).
+  harness are tracked elsewhere (#225 (dev repo issues #225),
+  #240 (dev repo issues #240),
+  #251 (dev repo issues #251)).
 
 ## Alternatives considered
 
 | Alternative                                                                               | Outcome                                                                                                                                                                                             |
 | -----------                                                                               | -------                                                                                                                                                                                             |
-| **KP-owned harness** (embedded agent runtime inside KP)                                   | **Rejected for now.** [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) keeps harness choice and measurement on the roadmap; YAGNI versus reusing `zero`/ACP and the existing TUI stack. |
+| **KP-owned harness** (embedded agent runtime inside KP)                                   | **Rejected for now.** #251 (dev repo issues #251) keeps harness choice and measurement on the roadmap; YAGNI versus reusing `zero`/ACP and the existing TUI stack. |
 | **Direct HTTP to Ollama / OpenAI-compatible APIs from KP** (retired `go/kpreview` ladder) | **Rejected.** Removed; decisions 1–2 and 11–12 of the phased harness plan; guard tests prevent reintroduction.                                                                                      |
-| **Hard-require `zero` by name in source**                                                 | **Rejected.** Conflicts with [#50](https://github.com/FabioLeitao/keen-platypus-share/issues/50) and `AGENTS.md`; default env only.                                                                          |
+| **Hard-require `zero` by name in source**                                                 | **Rejected.** Conflicts with #50 (dev repo issues #50) and `AGENTS.md`; default env only.                                                                          |
 
 ## References
 
-- Issues: [#50](https://github.com/FabioLeitao/keen-platypus-share/issues/50),
+- Issues: #50 (dev repo issues #50),
 
-  [#256](https://github.com/FabioLeitao/keen-platypus-share/issues/256) (this ADR),
-  [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225),
-  [#240](https://github.com/FabioLeitao/keen-platypus-share/issues/240),
-  [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) (context only),
-  [#205](https://github.com/FabioLeitao/keen-platypus-share/issues/205),
-  [#208](https://github.com/FabioLeitao/keen-platypus-share/issues/208).
+  #256 (dev repo issues #256) (this ADR),
+  #225 (dev repo issues #225),
+  #240 (dev repo issues #240),
+  #251 (dev repo issues #251) (context only),
+  #205 (dev repo issues #205),
+  #208 (dev repo issues #208).
 
 - `AGENTS.md` — “Harness-agnostic, always”.
 - [`PLAN_KP_PHASED_HARNESS_MATRIX.md`](../plans/PLAN_KP_PHASED_HARNESS_MATRIX.md) — decisions

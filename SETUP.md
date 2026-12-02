@@ -3,7 +3,7 @@
 **Português (Brasil):** [SETUP.pt_BR.md](SETUP.pt_BR.md)
 
 This guide installs and validates the toolchain used by Keen Platypus. It is the deliverable for
-issue [#7](https://github.com/FabioLeitao/keen-platypus-share/issues/7).
+issue #7 (dev repo issues #7).
 
 ## Format decision
 

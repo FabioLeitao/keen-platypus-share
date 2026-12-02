@@ -8,7 +8,7 @@
 ## Status history
 
 - **2026-11-24:** Proposed — design of task 5.29
-  ([#505](https://github.com/FabioLeitao/keen-platypus-share/issues/505), `docs/desenho/5.29.md`), based on PR #508
+  (#505 (dev repo issues #505), `docs/desenho/5.29.md`), based on PR #508
   (`e4754ce5`). Open questions Q1 and Q2 of the design wait for the project manager.
 - **2026-11-24:** Accepted — aprovada pelo operador no chat em 2026-11-24. The limit is 1,200 lines; a future
   amendment is allowed.

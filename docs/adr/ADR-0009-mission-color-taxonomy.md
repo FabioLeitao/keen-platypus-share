@@ -99,11 +99,11 @@ of what was accepted on 2026-09-26. What holds after this date:
 2. **Purple** is the red ↔ blue loop: red runs a technique, blue checks whether detection
    caught it, and a miss becomes a detection rule. No pipeline stage is purple today. The
    mission is partial: blue → red is in use (`kp-striker --sast`/`--dast`); red → blue is not
-   built ([keen-platypus#423](https://github.com/FabioLeitao/keen-platypus-share/issues/423), builds on
-   [keen-platypus#321](https://github.com/FabioLeitao/keen-platypus-share/issues/321) and
-   [keen-platypus#320](https://github.com/FabioLeitao/keen-platypus-share/issues/320)).
-3. Stage 5 is native `kp-striker` ([keen-platypus#326](https://github.com/FabioLeitao/keen-platypus-share/issues/326),
-   [PR #354](https://github.com/FabioLeitao/keen-platypus-share/pull/354)): no Strix subprocess, no
+   built (keen-platypus#423 (dev repo issues #423), builds on
+   keen-platypus#321 (dev repo issues #321) and
+   keen-platypus#320 (dev repo issues #320)).
+3. Stage 5 is native `kp-striker` (keen-platypus#326 (dev repo issues #326),
+   PR #354 (dev repo pull #354)): no Strix subprocess, no
    Docker, no Caido. It stays **red**. The gate exists on the `kp-stage4 --confirm-escalate`
    path (that path passes the scan to `kp-striker` as `--dast`); direct `kp-striker` has no
    gate (use it only on an authorized target; budget `--max-turns`). The earlier "real Strix via subprocess" /
@@ -122,5 +122,5 @@ of what was accepted on 2026-09-26. What holds after this date:
 - `docs/SOUL.md` §"O pipeline" (canonical legend + table)
 - ADR-0004 (mission domain; Amendment records the strix-like → deep-test rename)
 - ADR-0005 (mechanical vs. judgment split — orthogonal axis to color)
-- GitHub [keen-platypus#185](https://github.com/FabioLeitao/keen-platypus-share/issues/185) — white-box
+- GitHub keen-platypus#185 (dev repo issues #185) — white-box
   mode, first consumer of the taxonomy for a mission not yet built

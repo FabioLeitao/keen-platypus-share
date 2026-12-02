@@ -41,12 +41,12 @@ KP é um sidecar local de DevSecOps que:
 | Ator                                                      | Nível de Confiança                                                                                                                           |
 | ------                                                    | -------------------                                                                                                                          |
 | Operador local                                            | Confiável — invoca CLI/TUI com controle total de config e flags de consentimento                                                             |
-| Árvore Git / filesystem sob review                        | Semi-confiável — diffs e `build.rs` podem ser adversariais ([#187](https://github.com/FabioLeitao/keen-platypus-share/issues/187))                    |
+| Árvore Git / filesystem sob review                        | Semi-confiável — diffs e `build.rs` podem ser adversariais (#187 (dev repo issues #187))                    |
 | Catálogo de templates YAML fixados                        | Semi-confiável até validação estrutural — tratado como **entrada executável**                                                                |
 | Binários de scanner de terceiros (função Nuclei, nmap, …) | Código não confiável, **argv restrito** + pin                                                                                                |
 | Rede / alvo de scan                                       | Não confiável — host único apenas; sem CIDR/lista                                                                                            |
 | Provedor LLM / harness                                    | Semi-confiável — fora de processo; KP não embute API keys nos wrappers                                                                       |
-| Docker Engine (helper notify-signal)                      | Semi-confiável — imagem deve ter digest fixado e ser publicada só em loopback ([#186](https://github.com/FabioLeitao/keen-platypus-share/issues/186)) |
+| Docker Engine (helper notify-signal)                      | Semi-confiável — imagem deve ter digest fixado e ser publicada só em loopback (#186 (dev repo issues #186)) |
 
 ### Fronteiras de Confiança
 

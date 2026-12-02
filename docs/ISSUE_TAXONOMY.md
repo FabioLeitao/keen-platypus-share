@@ -2,7 +2,7 @@
 
 **Português (Brasil):** [ISSUE_TAXONOMY.pt_BR.md](ISSUE_TAXONOMY.pt_BR.md)
 
-**Refs:** [keen-platypus#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254) (document and apply taxonomy), [#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253) (bilingual pairs).
+**Refs:** keen-platypus#254 (dev repo issues #254) (document and apply taxonomy), #253 (dev repo issues #253) (bilingual pairs).
 
 This page is the contract for **GitHub issue types** (organization-level: Task, Feature, Bug) and **repository labels** on `DataBoar/keen-platypus`. It does not replace plan text under `docs/plans/` or ADR bodies under `docs/adr/`.
 
@@ -10,7 +10,7 @@ This page is the contract for **GitHub issue types** (organization-level: Task, 
 
 - **Types** answer “what kind of work is this?” (one type per issue, required on every new issue).
 - **Labels** answer “where does it live?” (area), “what shape is the deliverable?” (form), or GitHub housekeeping (triage, community).
-- Bulk relabelling of existing issues uses a **reviewed map** with dry-run before write ([#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254)); this document does not embed that map.
+- Bulk relabelling of existing issues uses a **reviewed map** with dry-run before write (#254 (dev repo issues #254)); this document does not embed that map.
 
 ## GitHub issue types
 
@@ -66,7 +66,7 @@ All labels below exist on the repository today. Names and descriptions are copie
 1. **Layer GitHub defaults when they fit:** `bug` label often pairs with **Bug** type; `enhancement` may remain on older issues but prefer **Feature** type + a KP area label for new work; `good first issue` / `help wanted` / `question` are optional extras.
 1. **Security:** use **Bug** type for defects; add `security` or `code-security` (and `ci-cd` when the fix is gate-only).
 1. **Epics:** **Feature** or **Task** type depending on whether the epic tracks capability vs execution; always add `epic` and usually one mission label (`code-security`, `harness`, `lynx`, …).
-1. **Do not guess on bulk backfill:** use the versioned map and dry-run ([#254](https://github.com/FabioLeitao/keen-platypus-share/issues/254)).
+1. **Do not guess on bulk backfill:** use the versioned map and dry-run (#254 (dev repo issues #254)).
 
 ## Rules for new issues
 

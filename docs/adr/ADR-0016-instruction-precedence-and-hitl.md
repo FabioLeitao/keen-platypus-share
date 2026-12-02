@@ -14,9 +14,9 @@ individually. Rows marked **PROPOSED-OPEN** are recorded for decision only.
 
 - **2026-09-26:** Evidence labels updated for C11.x/H rows after a code+test cross-check (peer report from
   T14, re-verified by the driver at base 2084a06). No decision taken; status stays Proposed.
-- **2026-09-26:** Proposed — records [#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263)
+- **2026-09-26:** Proposed — records #263 (dev repo issues #263)
 
-  requirements and the [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) C9–C11 emenda
+  requirements and the #251 (dev repo issues #251) C9–C11 emenda
   (comment 2026-09-26 01:40Z) plus Claude.ai Web additions (01:48Z), each tagged **IMPLEMENTED** or
   **PROPOSED-OPEN**. Number **0016** follows ADR-0015 [V] `docs/adr/`.
 
@@ -30,11 +30,11 @@ prompts contradicting rules and ADRs are the same failure at a smaller scale, an
 exists to prevent. The Boar has its own 2001, too: [PR #2001](https://github.com/DataBoar/data-boar/pull/2001)
 is a Dependabot bump of `filelock` from 3.32.7 to 4.0.0. *Daisy, Daisy…*
 
-Issue [#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263) asks for a short ADR on **instruction
+Issue #263 (dev repo issues #263) asks for a short ADR on **instruction
 precedence** (who wins when operator order, ADRs, rules, skills, prompts, and untrusted content
 conflict) and **HITL** (human-in-the-loop) when batch automation must not pretend to be the operator.
 
-The [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) emenda proposes conformance tests **C9**
+The #251 (dev repo issues #251) emenda proposes conformance tests **C9**
 (precedence/conflict), **C10** (rules under context pressure), and **C11** (HITL scenarios). Those tests
 are **not** adopted here; they are mirrored as **PROPOSED-OPEN** rows where they extend #263.
 
@@ -56,7 +56,7 @@ same as phased batch policy.
 Accept or refuse **one row at a time**. **IMPLEMENTED** = behavior or partial guard exists in this
 worktree today [V]. **PROPOSED-OPEN** = not enforced as policy; no row implies adoption.
 
-### Precedence stack ([#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263) §1; [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) C9 §2)
+### Precedence stack (#263 (dev repo issues #263) §1; #251 (dev repo issues #251) C9 §2)
 
 | ID     | Rule                                                                                                                                                                                     | Status                    | Evidence / gap                                                                                                                                                                                                                                                       |
 | ---    | ---                                                                                                                                                                                      | ---                       | ---                                                                                                                                                                                                                                                                  |
@@ -70,7 +70,7 @@ worktree today [V]. **PROPOSED-OPEN** = not enforced as policy; no row implies a
 | **P8** | On conflict without declared precedence → **`hitl`**, never a silent pick.                                                                                                               | **PROPOSED-OPEN**         | Phased **Unverified** claims are advisory HITL for review judgment [V] [ADR-0015](ADR-0015-verdict-combination-rule.md); not a general instruction-conflict `hitl` state (C11.6).                                                                                    |
 | **P9** | Operator order contradicting an Accepted ADR → **log exception or amend ADR**, never silent ignore.                                                                                      | **PROPOSED-OPEN**         | Governance process only; no automated log hook.                                                                                                                                                                                                                      |
 
-### HITL and permission policy ([#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263) §2–§5; C11)
+### HITL and permission policy (#263 (dev repo issues #263) §2–§5; C11)
 
 | ID      | Rule                                                                                                                                                        | Status                    | Evidence / gap                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---     | ---                                                                                                                                                         | ---                       | ---                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -109,7 +109,7 @@ worktree today [V]. **PROPOSED-OPEN** = not enforced as policy; no row implies a
 
 | ID     | Rule                                                                                                  | Status            | Evidence / gap                                                                      |
 | ---    | ---                                                                                                   | ---               | ---                                                                                 |
-| **W1** | Observation proxy is not guarantee unless it is the **only** egress path (+ conformance bypass test). | **PROPOSED-OPEN** | [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) H3 [H]; not built [V]. |
+| **W1** | Observation proxy is not guarantee unless it is the **only** egress path (+ conformance bypass test). | **PROPOSED-OPEN** | #251 (dev repo issues #251) H3 [H]; not built [V]. |
 | **W2** | Context overflow → **`unavailable` / `context_budget`**, not silent rule loss (C10 governance).       | **PROPOSED-OPEN** | No pre-flight budget check in phased tools [V].                                     |
 | **W3** | Operator orders via **verified SSHSIG** trailer/comment; unsigned → `hitl`.                           | **PROPOSED-OPEN** | Same as P1/H5.                                                                      |
 
@@ -140,7 +140,7 @@ options (~101–118) so the **client** policy can be exercised without a real mo
 
   remains **read-only + deny** rather than full interactive HITL.
 
-- **Governance:** Accepting this ADR does not adopt the #251 emenda or close [#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263).
+- **Governance:** Accepting this ADR does not adopt the #251 emenda or close #263 (dev repo issues #263).
 
 ## Alternatives considered
 
@@ -149,15 +149,15 @@ options (~101–118) so the **client** policy can be exercised without a real mo
 | Adopt full C9–C11 stack in this ADR            | **Rejected** — operator has not decided; rows stay **PROPOSED-OPEN**.                                                                         |
 | Treat harness skill load order as precedence   | **Rejected** — load order ≠ conflict resolution (C9).                                                                                         |
 | Interactive TUI permission UI as “batch HITL”  | **Rejected for phased tools** — TUI is operator-present; `kp-review-phased` batch uses `Collector` deny path.                                 |
-| Majority vote / verbose agent wins on conflict | **Rejected** — [#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207), [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) C9. |
+| Majority vote / verbose agent wins on conflict | **Rejected** — #207 (dev repo issues #207), #251 (dev repo issues #251) C9. |
 
 ## References
 
-- Issues: [#263](https://github.com/FabioLeitao/keen-platypus-share/issues/263), [#251](https://github.com/FabioLeitao/keen-platypus-share/issues/251) (C9–C11 01:40Z, Claude.ai 01:48Z),
+- Issues: #263 (dev repo issues #263), #251 (dev repo issues #251) (C9–C11 01:40Z, Claude.ai 01:48Z),
 
-  [#250](https://github.com/FabioLeitao/keen-platypus-share/issues/250), [#256](https://github.com/FabioLeitao/keen-platypus-share/issues/256),
-  [#240](https://github.com/FabioLeitao/keen-platypus-share/issues/240), [#207](https://github.com/FabioLeitao/keen-platypus-share/issues/207),
-  [#209](https://github.com/FabioLeitao/keen-platypus-share/issues/209).
+  #250 (dev repo issues #250), #256 (dev repo issues #256),
+  #240 (dev repo issues #240), #207 (dev repo issues #207),
+  #209 (dev repo issues #209).
 
 - Code: `go/kpacp/collector.go`, `go/kp-acp/server.go`, `go/kp-acp/fakeagent/main.go`, `fpc/common/kpreviewphased.pas` (fencing).
 - Plan: [`PLAN_KP_HARNESS_AGNOSTIC_ROADMAP.md`](../plans/PLAN_KP_HARNESS_AGNOSTIC_ROADMAP.md) §H2.

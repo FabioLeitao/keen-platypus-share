@@ -255,7 +255,7 @@ testado se a chamada eventualmente completa dado tempo suficiente sem supervisã
 (spike, bypass) estão ambos no repo (`keen-platypus#108`, draft). O bypass provou que não funciona
 pra esta missão — o modelo tenta emitir uma tool call mesmo sem nenhuma declarada; esta missão
 precisa do harness real, sem exceção. Achado completo e replicável: `keen-platypus#8`, comentário
-2026-09-14 (<https://github.com/FabioLeitao/keen-platypus-share/issues/8#issuecomment-5672032285>).
+2026-09-14 (<dev repo issues #8#issuecomment-5672032285>).
 
 `kp-code-review-pr-comment` deve funcionar mesmo contra um PR já mergeado (a API de review comment
 do GitHub aceita isso enquanto commit/diff resolverem) — não testado ao vivo ainda porque postar é

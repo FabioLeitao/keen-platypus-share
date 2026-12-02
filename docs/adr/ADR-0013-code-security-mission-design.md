@@ -15,13 +15,13 @@
 - **2026-09-26:** Proposed — freezes architecture decisions from
 
   [`PLAN_KP_CODE_SECURITY_MISSION.md`](../plans/PLAN_KP_CODE_SECURITY_MISSION.md) (Accepted
-  2026-09-26) for [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225) acceptance item
-  “design ADR”; issue [#257](https://github.com/FabioLeitao/keen-platypus-share/issues/257). Number **0013**
+  2026-09-26) for #225 (dev repo issues #225) acceptance item
+  “design ADR”; issue #257 (dev repo issues #257). Number **0013**
   follows ADR-0012 (harness boundary) [V] `docs/adr/`.
 
 ## Context
 
-Epic [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225) asks for a **short ADR** that
+Epic #225 (dev repo issues #225) asks for a **short ADR** that
 records mission architecture while the plan remains the durable spec. Thread comments
 2026-09-24 15:48Z (phase I/O table) and 15:59Z (KP vs harness escalation — credential present is not
 consent; no implicit external fallback) are absorbed here and in the plan, not re-derived.
@@ -72,7 +72,7 @@ end-to-end receipt **producer** are still open per the plan.
 
    one harness. External tier requires explicit opt-in (`--allow-external-tier` /
    `KP_REVIEW_LADDER_ALLOW_EXTERNAL` today on phased tools [V]); **API keys in the environment are
-   not consent** ([#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225) comment 2026-09-24
+   not consent** (#225 (dev repo issues #225) comment 2026-09-24
    15:59Z). KP defines common semantics; the harness adapter translates without parallel undeclared
    escalation (#240). Egress is recorded on the receipt without payload content. Detail: plan
    §**Principles** (4), §**Run receipt** `egress[]`, M3 #240; policy [ADR-0014](ADR-0014-external-egress-and-consent-policy.md)
@@ -120,7 +120,7 @@ end-to-end receipt **producer** are still open per the plan.
 
 | Alternative                                 | Outcome                                                                                                                                                      |
 | ---                                         | ---                                                                                                                                                          |
-| Plan-only (no ADR)                          | **Rejected for #225 AC** — decisions were scattered across comments; ADR is the freeze layer ([#257](https://github.com/FabioLeitao/keen-platypus-share/issues/257)). |
+| Plan-only (no ADR)                          | **Rejected for #225 AC** — decisions were scattered across comments; ADR is the freeze layer (#257 (dev repo issues #257)). |
 | Full spec duplicated in ADR                 | **Rejected** — plan stays canonical; ADR stays short.                                                                                                        |
 | LLM-first review without deterministic gate | **Rejected** — contradicts epic principles and dogfood lessons in #225.                                                                                      |
 
@@ -130,9 +130,9 @@ end-to-end receipt **producer** are still open per the plan.
 
   2026-09-26).
 
-- Issues: [#225](https://github.com/FabioLeitao/keen-platypus-share/issues/225),
+- Issues: #225 (dev repo issues #225),
 
-  [#257](https://github.com/FabioLeitao/keen-platypus-share/issues/257), milestones #229–#246 (indexed in
+  #257 (dev repo issues #257), milestones #229–#246 (indexed in
   plan §**Milestones and to-dos**).
 
 - Related ADRs: [ADR-0005](ADR-0005-mechanical-vs-judgment-pipeline.md),

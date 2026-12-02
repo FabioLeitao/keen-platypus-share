@@ -2,7 +2,7 @@
 
 **English:** [CODE_SECURITY_ADAPTERS.md](CODE_SECURITY_ADAPTERS.md)
 
-Biblioteca de adaptadores para a issue [#232](https://github.com/FabioLeitao/keen-platypus-share/issues/232): cada
+Biblioteca de adaptadores para a issue #232 (dev repo issues #232): cada
 ferramenta normaliza stdout (ou arquivos de relatório) para o schema de achados do recibo de execução
 ([`RECEIPT_SCHEMA.md`](RECEIPT_SCHEMA.md)). Os sinais do inventário escolhem quais linhas rodam
 ([`INVENTORY_SCHEMA.md`](INVENTORY_SCHEMA.md)); `PlanTools` em `go/kp-inventory` é o mapeamento puro.

@@ -41,6 +41,6 @@ git grep -n 'no-ext-diff' -- go ':!*_test.go'
 
 ## Residuals
 
-No row stays open. The three residuals from 2026-10-10 are guarded: [#433](https://github.com/FabioLeitao/keen-platypus-share/issues/433), [#434](https://github.com/FabioLeitao/keen-platypus-share/issues/434), [#435](https://github.com/FabioLeitao/keen-platypus-share/issues/435).
+No row stays open. The three residuals from 2026-10-10 are guarded: #433 (dev repo issues #433), #434 (dev repo issues #434), #435 (dev repo issues #435).
 
 Curly quotes, the tampered bundle, and PR prompt text stay gaps in the hostile corpus. They are not confinement of a path or a binary.

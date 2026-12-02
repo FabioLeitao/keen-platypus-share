@@ -21,7 +21,7 @@ Full contract: **[ADR-0011 — Bilingual documentation policy](adr/ADR-0011-docu
 | English-only (no pair) | `docs/plans/PLAN_*.md`, `PLANS_TODO.md`, `PLANS_HUB.md`, `DECISION_*.md`, all `docs/adr/ADR-*.md` bodies, `AGENTS.md`, every `SKILL.md`, generated plan blocks, troff `docs/man/*.{1,5,7}` (see paired `docs/man/README.md`). |
 | Locale                 | pt-BR uses **Brazilian** vocabulary (enforced by `tests/test_docs_bilingual_policy.py` and `tests/test_docs_pt_br_locale.py`).                                                                                                |
 
-Migration slices **Qb3–Qb7** (issue [#253](https://github.com/FabioLeitao/keen-platypus-share/issues/253))
+Migration slices **Qb3–Qb7** (issue #253 (dev repo issues #253))
 delivered EN/pt-BR pairs for all in-scope human Markdown guides; `BACKLOG_DOCS` in
 `tests/test_docs_bilingual_policy.py` is **empty** as of Qb7 close-out. Generated troff under
 `docs/man/*.1` / `*.5` / `*.7` stay English-only (see ADR-0011); only `docs/man/README.md` has
@@ -100,7 +100,7 @@ hash stability, ADR-0007), `docs/plans/evidence/**` (verbatim records), and `doc
 `*.md` / `*.mdc` is in scope.
 
 Root **`.markdownlint.jsonc`** only quiets editor plugins (LazyVim/markdownlint); it is not the CI
-gate. Workflow wiring for GitHub Actions waits on [#265](https://github.com/FabioLeitao/keen-platypus-share/issues/265)
+gate. Workflow wiring for GitHub Actions waits on #265 (dev repo issues #265)
 (operator gate approval).
 
 ## Architecture decision records (English only)

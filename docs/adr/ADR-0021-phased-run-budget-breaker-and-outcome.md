@@ -8,16 +8,16 @@
 ## Status history
 
 - **2026-11-24:** Proposed — designs of tasks 5.24
-  ([#498](https://github.com/FabioLeitao/keen-platypus-share/issues/498), `docs/desenho/5.24.md`) and 5.25
-  ([#499](https://github.com/FabioLeitao/keen-platypus-share/issues/499), `docs/desenho/5.25.md`). The defaults
+  (#498 (dev repo issues #498), `docs/desenho/5.24.md`) and 5.25
+  (#499 (dev repo issues #499), `docs/desenho/5.25.md`). The defaults
   marked as assumptions (S1 to S6 in the designs) wait for the operator.
 - **2026-11-25:** Amended (item 2) by the correction of task 5.36
-  ([#515](https://github.com/FabioLeitao/keen-platypus-share/issues/515)) after its first real run: on a PR of 57
+  (#515 (dev repo issues #515)) after its first real run: on a PR of 57
   files the serial stage 1 used 285 s of the 240 s budget and no LLM question ran. The LLM budget now
   counts from the end of stage 1; the deadline still bounds the whole run, stage 1 included. With
   stage 1 complete, a run whose LLM calls all failed is `partial` (exit 0), not `failed`.
 - **2026-12-01:** Proposed amendment (items 2 and 3) by the design of task 5.44
-  ([#530](https://github.com/FabioLeitao/keen-platypus-share/issues/530), `docs/desenho/5.44.md`) after three field runs
+  (#530 (dev repo issues #530), `docs/desenho/5.44.md`) after three field runs
   where one slow external call (the probe at 180 s, a `validate` at 204 s) ate the 240 s budget. Under a budget,
   a call to an external profile gets its own ceiling, a fixed share of the budget (defaults 25 % for a question,
   10 % for the probe, assumptions S5.44-1/2 for the operator). Local profiles keep the old rule, so a cold local

@@ -48,14 +48,14 @@
 
 ## Context
 
-Issue [#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8) asked whether Keen Platypus
+Issue #8 (dev repo issues #8) asked whether Keen Platypus
 needs an explicit Validation Agent role (inspired by MAPTA's separation of reasoning vs proof),
 or whether reinforcing stage 4 alone is enough.
 
 A spike compared two options: an independent LLM second pass on flagged conclusions only
 ("Layer A"), against a deterministic evidence/scope checklist that flags items needing judgment
 without ever verdicting itself ("Layer C"). Test case and result detail: see
-[keen-platypus#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8) — no durable artifact,
+keen-platypus#8 (dev repo issues #8) — no durable artifact,
 do not cite specific numbers from it (see Status history).
 
 This ADR ratifies **architecture only**. Implementation in `skills/security-recon/SKILL.md`,
@@ -93,7 +93,7 @@ scripts, and envelope flow is **explicitly deferred** to a separate issue/PR.
 ## Ongoing (does not block this Accepted architecture)
 
 The **validator model choice remains open**. Model comparison, hardware comparison, and prompt
-tuning are all open questions — see [keen-platypus#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8)
+tuning are all open questions — see keen-platypus#8 (dev repo issues #8)
 for the current state of that investigation rather than a table here.
 
 **Issue #8 stays open** until validator model (and supporting prompt/hardware evidence, backed
@@ -127,7 +127,7 @@ See `skills/deep-test/SKILL.md` (renamed from `skills/strix-like/`).
 
 ## References
 
-- GitHub [keen-platypus#8](https://github.com/FabioLeitao/keen-platypus-share/issues/8) — spike detail,
+- GitHub keen-platypus#8 (dev repo issues #8) — spike detail,
   test results, and the 2026-09-14 dispute/correction comment. Source of truth for numbers, not
   this ADR.
 - [ADR-0005](ADR-0005-mechanical-vs-judgment-pipeline.md) — mechanical vs judgment baseline;

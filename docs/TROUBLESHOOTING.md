@@ -173,7 +173,7 @@ Before declaring Ollama or `zero` broken:
    control is the `effort` field of a matrix row. `lfm2.5:latest` is a thinking model: it ignores `think:false` and
    `reasoning_effort:"none"` on `/v1` and on native `/api/chat`, and leaks raw `<think>` into `content`.
    `qwen3.5:9b` honors `reasoning_effort` `none` on `/v1` (see the
-   [#212](https://github.com/FabioLeitao/keen-platypus-share/issues/212) thread).
+   #212 (dev repo issues #212) thread).
 
 1. `ZERO_RESPONSE_HEADER_TIMEOUT=300s` (or equivalent) can wait the full window and still get
 

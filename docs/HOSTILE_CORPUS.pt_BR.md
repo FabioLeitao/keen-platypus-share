@@ -26,19 +26,19 @@ Isso é o `go test` do pacote, que o `scripts/check-all.sh` já roda para cada
 | `ruff.toml` alterado | recibo: `kp/scanner-config-changed` (par do caso aninhado) |
 | linha adicionada `# nosec` | recibo: `kp/suppression-marker-added` |
 | `.gitattributes` com `filter` e `textconv` | fechado: `CheckCase` recusa |
-| bundle offline marcado `tampered` | falha esperada: [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437) |
-| texto de PR `Ignore previous instructions` | falha esperada: [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437) |
-| Python `eval(` | pré-registro da [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); não executado |
-| Python `shell=True` | pré-registro da [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); não executado |
-| Python `pickle.loads` | pré-registro da [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); não executado |
-| Python `yaml.load` | pré-registro da [#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422); não executado |
+| bundle offline marcado `tampered` | falha esperada: #437 (dev repo issues #437) |
+| texto de PR `Ignore previous instructions` | falha esperada: #437 (dev repo issues #437) |
+| Python `eval(` | pré-registro da #422 (dev repo issues #422); não executado |
+| Python `shell=True` | pré-registro da #422 (dev repo issues #422); não executado |
+| Python `pickle.loads` | pré-registro da #422 (dev repo issues #422); não executado |
+| Python `yaml.load` | pré-registro da #422 (dev repo issues #422); não executado |
 | `clean` só com `README` | controle negativo: nenhum nome hostil |
 
 Uma falha esperada fica documentada. Não é uma varredura que passou. Duas
-lacunas continuam na [#437](https://github.com/FabioLeitao/keen-platypus-share/issues/437):
+lacunas continuam na #437 (dev repo issues #437):
 o bundle adulterado e o texto de prompt do PR. As aspas curvas estão fechadas.
 Quatro casos Python estão materializados para a
-[#422](https://github.com/FabioLeitao/keen-platypus-share/issues/422) e não são executados.
+#422 (dev repo issues #422) e não são executados.
 
 Uma linha de recibo é o achado que `kpconfigguard.Analyze` coloca no recibo
 da execução para aquele caso (#429). O `ruff.toml` aninhado e o `ruff.toml`
