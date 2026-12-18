@@ -12,7 +12,7 @@ uses
   testkpstage45, testkpinstall, testkppassiverecon, testdeeplynxsage, testkpreview, testkpreviewtier0,
   testkpreconexport, testkpcodereview, testkpphasedreportcomment, testkpvalidate, testkpreviewphased,
   testkpsecuretemp, testkpbuildstamp, testkpphasedlog, testkptier0state, testkpphasedstage1, testkpphasedstage1pool,
-  testkpphasedbinary, testkpphasedcallcap, kpcommon;
+  testkpphasedbinary, testkpphasedcallcap, testkpcodereviewset, testkpphasedstage1set, kpcommon;
 
 type
   TKpTestRunner = class(TTestRunner)

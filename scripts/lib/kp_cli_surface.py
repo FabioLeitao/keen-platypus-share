@@ -142,13 +142,19 @@ COMMANDS: dict[str, Command] = {
     ),
     "kp-code-review": Command(
         "kp-code-review",
-        "kp-code-review [--issue N --repo OWNER/REPO] PATH",
-        "Static/semgrep review of a file or directory. Not Strix; not exploitation.",
+        "kp-code-review [--issue N --repo OWNER/REPO] PATH | --set LIST [--root DIR]",
+        "Static/semgrep review of a file or directory. Not Strix; not exploitation. "
+        "With --set LIST (NUL-separated absolute paths of regular files in one git tree), "
+        "semgrep runs once per group (rust, python, default) and gitleaks once over the list (5.36). "
+        "--root DIR (only with --set) takes a private directory outside git instead of the git toplevel: "
+        "no clone, one gitleaks dir DIR without history (the --diff-only head files).",
         (
             Flag("-h"),
             Flag("--help"),
             Flag("--issue", value=True),
             Flag("--repo", value=True),
+            Flag("--set", value=True, complete_file=True),
+            Flag("--root", value=True, complete_file=True),
         ),
         target_rule="Local path (file or directory), not a live host.",
     ),

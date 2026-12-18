@@ -501,3 +501,52 @@ func TestPhasedReportBudgetSchemaParity(t *testing.T) {
 		}
 	}
 }
+
+// D5.36-39: stage1_s and llm_elapsed_s in budget, optional, integers >= 0, in the schema too.
+func TestValidatePhasedReportStage1Budget(t *testing.T) {
+	budget := func(extra map[string]any) func(doc map[string]any) {
+		return func(doc map[string]any) {
+			b := doc["budget"].(map[string]any)
+			for k, v := range extra {
+				b[k] = v
+			}
+		}
+	}
+	if err := phasedEdited(t, budget(map[string]any{"stage1_s": 12, "llm_elapsed_s": 200})); err != nil {
+		t.Fatalf("budget com stage1_s e llm_elapsed_s recusado: %v", err)
+	}
+	if err := phasedEdited(t, budget(map[string]any{"stage1_s": 0, "llm_elapsed_s": 0})); err != nil {
+		t.Fatalf("budget com zeros recusado: %v", err)
+	}
+	if err := phasedEdited(t, budget(nil)); err != nil {
+		t.Fatalf("relatório antigo, sem os campos, recusado: %v", err)
+	}
+	for name, extra := range map[string]map[string]any{
+		"stage1_s negativo":      {"stage1_s": -1},
+		"llm_elapsed_s negativo": {"llm_elapsed_s": -1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := phasedEdited(t, budget(extra)); err == nil {
+				t.Fatalf("%s: aceito", name)
+			}
+		})
+	}
+	_, file, _, _ := runtime.Caller(0)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "schemas", "kp-phased-review-report.v1.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Defs map[string]struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"stage1_s", "llm_elapsed_s"} {
+		if _, ok := doc.Defs["budget"].Properties[f]; !ok {
+			t.Fatalf("schema sem $defs.budget.%s", f)
+		}
+	}
+}

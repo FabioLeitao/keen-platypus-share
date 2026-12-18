@@ -55,7 +55,7 @@ _kp_stage4() {
 }
 
 _kp_code_review() {
-  _kp_comp_from_words "-h --help --issue --repo"
+  _kp_file_or_flag "-h --help --issue --repo --set --root" "--set|--root"
 }
 
 _zero_review() {

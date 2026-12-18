@@ -94,6 +94,9 @@ All optional and additive; present only in a report of a run whose stage 2 ran.
   and `KP_REVIEW_PHASED_PROBE_CAP_PCT` of the budget), `capped_calls` (≥ 0, calls cut by the cap,
   the probe and the retries included) and `retried_calls` (≥ 0, retries of a cut question that
   reached the profile; never above `capped_calls`). A retry is one more `calls[]` entry.
+  Since 5.36, a `--pr` or `--base` run whose LLM budget starts at the end of stage 1 also writes
+  `stage1_s` (≥ 0, seconds of stage 1, outside the budget) and `llm_elapsed_s` (≥ 0, seconds since
+  the LLM budget started); `elapsed_s` stays the whole run. Both are optional, so older reports stay valid.
 - `reserve_used`: the profiles that answered some question from a tier other than the first of
   its ladder (the stdout line `- reserva usada:`).
 - `calls[].ok` (answered within the contract) and, with `ok` false, `calls[].failure` (the class).

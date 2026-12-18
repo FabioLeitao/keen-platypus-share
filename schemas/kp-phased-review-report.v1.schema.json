@@ -276,7 +276,9 @@
         "call_cap_s": { "type": "integer", "minimum": 1, "description": "5.44: the per-call cap of a question to an external profile, in seconds." },
         "probe_cap_s": { "type": "integer", "minimum": 1, "description": "5.44: the per-call cap of the probe to an external profile, in seconds." },
         "capped_calls": { "type": "integer", "minimum": 0, "description": "5.44: calls cut by the per-call cap, the probe and the retries included." },
-        "retried_calls": { "type": "integer", "minimum": 0, "description": "5.44: retries of a cut call that reached the profile; never above capped_calls." }
+        "retried_calls": { "type": "integer", "minimum": 0, "description": "5.44: retries of a cut call that reached the profile; never above capped_calls." },
+        "stage1_s": { "type": "integer", "minimum": 0, "description": "5.36: seconds of stage 1, outside the LLM budget; written when the LLM budget started after stage 1." },
+        "llm_elapsed_s": { "type": "integer", "minimum": 0, "description": "5.36: seconds since the LLM budget started at the end of stage 1." }
       }
     },
     "call": {

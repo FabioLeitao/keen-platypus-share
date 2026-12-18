@@ -59,6 +59,10 @@ var
   { 5.44: calls cut by the per-call cap (the probe and the retries included), and retries that called }
   GCappedCalls: Integer = 0;
   GRetriedCalls: Integer = 0;
+  { 5.36 contract 10: the duration of stage 1 (-1 = it did not run) and the LLM seconds since
+    StartPhasedLlmBudget, frozen with GRunElapsedS by FreezePhasedElapsed }
+  GStage1S: Int64 = -1;
+  GLlmElapsedS: Int64 = 0;
 
 { the class of a failed call (contract 1 of 5.24); Clipped = shortened by the budget and less than
   1000 ms of it left when the call came back }
@@ -111,6 +115,10 @@ function PhasedRemainingMs: Int64;
   PhasedRemainingMs counts the same budget (pct of the deadline) from this moment, never past the
   deadline of the run counted from its start. PhasedElapsedMs (the log clock, elapsed_s) is unchanged. }
 procedure StartPhasedLlmBudget;
+{ 5.36 contract 10: GRunElapsedS and GLlmElapsedS from the clock, the same for the stdout and the report }
+{ 5.36 contract 10: StartPhasedLlmBudget ran in this run }
+function PhasedLlmStarted: Boolean;
+procedure FreezePhasedElapsed;
 { what is left of the deadline of the run (KP_REVIEW_PHASED_DEADLINE_S, from its start), never below 0;
   -1 = no deadline. Stage 1 is bounded by it. }
 function PhasedDeadlineRemainingMs: Int64;
@@ -467,6 +475,25 @@ begin
     GLlmStart := 1;
 end;
 
+function PhasedLlmStarted: Boolean;
+begin
+  Result := GLlmStart <> 0;
+end;
+
+procedure FreezePhasedElapsed;
+var
+  N: QWord;
+begin
+  GRunElapsedS := PhasedElapsedMs div 1000;
+  GLlmElapsedS := 0;
+  if GLlmStart <> 0 then
+  begin
+    N := PhasedNowMs;
+    if N > GLlmStart then
+      GLlmElapsedS := Int64(N - GLlmStart) div 1000;
+  end;
+end;
+
 function PhasedDeadlineRemainingMs: Int64;
 begin
   if GBudgetDeadlineS <= 0 then
@@ -506,6 +533,8 @@ begin
   GReserveUsed := nil;
   GLadderProbe := False;
   GRunElapsedS := 0;
+  GStage1S := -1;
+  GLlmElapsedS := 0;
   { 5.28: the refusal and the outcome line of the run }
   ResetPhasedRefusal;
   PhasedLogResetRun;
@@ -597,8 +626,15 @@ begin
   end;
   if GBudgetMs > 0 then
   begin
-    Result := Result + '- orçamento: ' + IntToStr(GRunElapsedS) + 's de ' + IntToStr(GBudgetMs div 1000) + 's (' +
-      IntToStr(GBudgetPct) + '% de ' + IntToStr(GBudgetDeadlineS) + 's)';
+    { 5.36 contract 10: with the LLM budget started after stage 1, the line shows the LLM seconds and
+      stage 1 apart; a run without it (issue, ports) keeps the line of before }
+    if (GLlmStart <> 0) and (GStage1S >= 0) then
+      Result := Result + '- orçamento: ' + IntToStr(GLlmElapsedS) + 's de ' + IntToStr(GBudgetMs div 1000) +
+        's do LLM (' + IntToStr(GBudgetPct) + '% de ' + IntToStr(GBudgetDeadlineS) + 's); estágio 1: ' +
+        IntToStr(GStage1S) + 's, fora do orçamento'
+    else
+      Result := Result + '- orçamento: ' + IntToStr(GRunElapsedS) + 's de ' + IntToStr(GBudgetMs div 1000) + 's (' +
+        IntToStr(GBudgetPct) + '% de ' + IntToStr(GBudgetDeadlineS) + 's)';
     if GBudgetExhausted then
       Result := Result + '; esgotado';
     Result := Result + LineEnding;

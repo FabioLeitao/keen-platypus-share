@@ -94,6 +94,10 @@ Todos opcionais e aditivos; presentes só no relatório de uma rodada em que o e
   `KP_REVIEW_PHASED_PROBE_CAP_PCT` do orçamento), `capped_calls` (≥ 0, as chamadas cortadas pelo
   teto, com a sonda e as repetições) e `retried_calls` (≥ 0, as repetições de uma pergunta cortada
   que chegaram ao perfil; nunca acima de `capped_calls`). Uma repetição é mais um item de `calls[]`.
+  Desde a 5.36, uma rodada `--pr` ou `--base` cujo orçamento do LLM começa no fim do estágio 1 grava
+  também `stage1_s` (≥ 0, segundos do estágio 1, fora do orçamento) e `llm_elapsed_s` (≥ 0, segundos
+  desde o início do orçamento do LLM); `elapsed_s` segue sendo a rodada inteira. Os dois são opcionais,
+  e os relatórios antigos seguem válidos.
 - `reserve_used`: os perfis que responderam a alguma pergunta num tier que não era o 1º da escada
   dela (a linha `- reserva usada:` do stdout).
 - `calls[].ok` (respondeu dentro do contrato) e, com `ok` falso, `calls[].failure` (a classe). A

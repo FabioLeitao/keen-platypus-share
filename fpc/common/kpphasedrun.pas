@@ -621,7 +621,7 @@ var
         Inc(U);
     Extras.Unanswered := Unanswered;
     { 5.27: the elapsed seconds of the run, as in the report of a run that ends normally }
-    GRunElapsedS := PhasedElapsedMs div 1000;
+    FreezePhasedElapsed;
     RecordPhasedHistory(MxRun.Mode, MxRun.Repo, 'error', ComputeOutcome('error', Unanswered, U, Length(Extras.Capped),
       Extras.Skipped, Length(MxRun.Isolated)), Extras, TextErr);
     WritePhasedStage2Report(Opt, MxRun, 'error', FilesTaken, C, R, U, FormatErrors, All, Verdicts, VerdictProf,
@@ -1023,7 +1023,7 @@ begin
       Extras.Skipped, Length(MxRun.Isolated)), Extras, TextErr);
 
     { report }
-    GRunElapsedS := PhasedElapsedMs div 1000;
+    FreezePhasedElapsed;
     Body := MxRun.ReportHeading + LineEnding + LineEnding +
       '- **pass_id:** ' + MxRun.PassID + LineEnding +
       MxRun.SubjectBullet +

@@ -46,7 +46,7 @@ type
 implementation
 
 uses
-  fpjson, jsonparser, kpcommon, kpcodereview, kpcodereviewpr, kpreviewtier0,
+  fpjson, jsonparser, kpcommon, kpcodereview, kpcodereviewset, kpcodereviewpr, kpreviewtier0,
   kpreviewphased, kpsecuretemp, BaseUnix;
 
 function BanditFailTempName(const Prefix: string): string;

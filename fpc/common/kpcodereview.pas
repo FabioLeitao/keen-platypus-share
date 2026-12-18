@@ -46,9 +46,6 @@ function MaterializeEmptyReviewConfig(out BanditIni, TempDir: string): Boolean;
 function MaterializeTrustedSecretConfig(const Repo, Ref: string;
   out GitleaksConfig, GitleaksIgnore, SemgrepExcludes, TempDir: string;
   out SemgrepNegation: Boolean): Boolean;
-{ Copies Base and, when secret trust is on, inserts the semgrep isolation
-  flag and one --exclude per base pattern before the last argument. }
-function SemgrepArgsWithTrust(const Base: array of string): TCodeReviewArgv;
 function ShellcheckTrustFlags: TCodeReviewArgv;
 function FindShellcheckArgv(const Target: string): TCodeReviewArgv;
 function BanditTrustFlags: TCodeReviewArgv;
@@ -58,14 +55,18 @@ function CodeReviewShellShebangArgs(const ShellFiles: TStringList): TCodeReviewA
 function ArgSafePath(const Target: string): string;
 function FindNearestCargoManifest(const Target: string): string;
 function HasExt(const Target, Ext: string): Boolean;
-function SemgrepReportedError(const Combined: string): Boolean;
+{ 5.36: the semgrep group of a file, shared with kp-code-review --set }
+function IsPython(const Target: string): Boolean;
+function IsRust(const Target: string): Boolean;
+procedure SaveClearEnv(const Names: array of string; Saved: TStringList);
+procedure RestoreEnv(Saved: TStringList);
 function RunCodeReview(const Args: array of string;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
 
 implementation
 
 uses
-  fpjson, jsonparser, kpcommon, kpsecuretemp, RegExpr
+  fpjson, jsonparser, kpcommon, kpsecuretemp, RegExpr, kpcodereviewset
   {$IFDEF UNIX}, BaseUnix{$ENDIF};
 
 var
@@ -1067,115 +1068,6 @@ begin
   end;
 end;
 
-const
-  SemgrepErrorPrefix = '[ERROR]';
-  SemgrepTracebackPrefix = 'Traceback (most recent call last):';
-
-function SemgrepExecErrorLineAnchored(const Combined: string): Boolean;
-begin
-  if Combined = '' then
-    Exit(False);
-  if Copy(Combined, 1, Length(SemgrepErrorPrefix)) = SemgrepErrorPrefix then
-    Exit(True);
-  if Copy(Combined, 1, Length(SemgrepTracebackPrefix)) = SemgrepTracebackPrefix then
-    Exit(True);
-  Result :=
-    (Pos(#10 + SemgrepErrorPrefix, Combined) > 0) or
-    (Pos(#13 + SemgrepErrorPrefix, Combined) > 0) or
-    (Pos(#10 + SemgrepTracebackPrefix, Combined) > 0) or
-    (Pos(#13 + SemgrepTracebackPrefix, Combined) > 0);
-end;
-
-{ #216/#279: semgrep config errors start with [ERROR]; Python crashes start a line with
-  Traceback (most recent call last):. A finding may quote those substrings mid-line. }
-function SemgrepReportedError(const Combined: string): Boolean;
-begin
-  Result := SemgrepExecErrorLineAnchored(Combined);
-end;
-
-procedure RunSemgrepSection(var TextOut: string; const Label_: string;
-  TimeoutS: Integer; const Args: array of string);
-var
-  Combined, JsonOut: string;
-  Code, ArgN: Integer;
-  Exe: string;
-  ExecFailed: Boolean;
-  PrivDir, Err, PrevSettings, PrevLog, PrevVerCheck: string;
-  HadSettings, HadLog, HadVerCheck, NeedPriv: Boolean;
-  JsonArgs: TCodeReviewArgv;
-
-  procedure RestoreSemgrepEnv;
-  begin
-    KpSetEnv('SEMGREP_SETTINGS_FILE', PrevSettings);
-    KpSetEnv('SEMGREP_LOG_FILE', PrevLog);
-    KpSetEnv('SEMGREP_ENABLE_VERSION_CHECK', PrevVerCheck);
-  end;
-
-begin
-  { #216/#279: exit >= 2, a line-anchored [ERROR], or a Python traceback are
-    scanner failures — not lint findings. }
-  TextOut := TextOut + '--- ' + Label_ + ' ---' + LineEnding;
-  Exe := Which('semgrep');
-  if Exe = '' then
-  begin
-    TextOut := TextOut + '[!] semgrep não instalado — pulando' + LineEnding + LineEnding;
-    Exit;
-  end;
-  PrevSettings := KpGetenv('SEMGREP_SETTINGS_FILE');
-  PrevLog := KpGetenv('SEMGREP_LOG_FILE');
-  PrevVerCheck := KpGetenv('SEMGREP_ENABLE_VERSION_CHECK');
-  HadSettings := PrevSettings <> '';
-  HadLog := PrevLog <> '';
-  HadVerCheck := PrevVerCheck <> '';
-  if not HadVerCheck then
-    KpSetEnv('SEMGREP_ENABLE_VERSION_CHECK', '0');
-  NeedPriv := (not HadSettings) or (not HadLog);
-  PrivDir := '';
-  if NeedPriv then
-  begin
-    if not MakePrivateTempDir('kp-semgrep-', PrivDir, Err) then
-      TextOut := TextOut + '[i] kp-code-review: estado privado do semgrep indisponível: ' +
-        Err + LineEnding
-    else
-    begin
-      if not HadSettings then
-        KpSetEnv('SEMGREP_SETTINGS_FILE',
-          IncludeTrailingPathDelimiter(PrivDir) + 'settings.yml');
-      if not HadLog then
-        KpSetEnv('SEMGREP_LOG_FILE', IncludeTrailingPathDelimiter(PrivDir) + 'semgrep.log');
-    end;
-  end;
-  try
-    JsonOut := KpGetenv('KP_CODE_REVIEW_SEMGREP_JSON');
-    if JsonOut <> '' then
-    begin
-      SetLength(JsonArgs, Length(Args) + 1);
-      for ArgN := 0 to High(Args) do
-        JsonArgs[ArgN] := Args[ArgN];
-      JsonArgs[High(JsonArgs)] := '--json-output=' + JsonOut;
-      RunCapture(Exe, JsonArgs, TimeoutS * 1000, Combined, Code);
-    end
-    else
-      RunCapture(Exe, Args, TimeoutS * 1000, Combined, Code);
-  finally
-    RestoreSemgrepEnv;
-    if PrivDir <> '' then
-      RemovePrivateTempDir(PrivDir);
-  end;
-  ExecFailed := (Code >= 2) or SemgrepReportedError(Combined);
-  TextOut := TextOut + Combined;
-  if (Combined <> '') and (Combined[Length(Combined)] <> #10) then
-    AppendNL(TextOut);
-  if ExecFailed then
-    TextOut := TextOut + '[!] semgrep: falhou — erro de execução (exit ' +
-      IntToStr(Code) + '), não é achado de lint' + LineEnding
-  else if Code <> 0 then
-    TextOut := TextOut + '[!] ' + Label_ +
-      ': exit != 0 (achado real de lint, ou timeout ' + IntToStr(TimeoutS) +
-      's — ver saída acima)' + LineEnding;
-  AppendNL(TextOut);
-end;
-
 procedure RunSection(var TextOut: string; const Label_, Bin: string;
   TimeoutS: Integer; const Args: array of string; Files: TStringList = nil);
 var
@@ -1206,157 +1098,6 @@ begin
   AppendNL(TextOut);
 end;
 
-function SemgrepArgsWithTrust(const Base: array of string): TCodeReviewArgv;
-var
-  i, n, Extra, At: Integer;
-  Lines, Flags: TStringList;
-  Line: string;
-begin
-  n := Length(Base);
-  SetLength(Result, n);
-  for i := 0 to n - 1 do
-    Result[i] := Base[i];
-  if (KpGetenv('KP_CODE_REVIEW_SECRET_TRUST') <> '1') or (n < 1) then
-    Exit;
-  Flags := TStringList.Create;
-  Lines := TStringList.Create;
-  try
-    Flags.Add('--x-ignore-semgrepignore-files');
-    Lines.Text := KpGetenv('KP_CODE_REVIEW_SEMGREP_EXCLUDES');
-    for i := 0 to Lines.Count - 1 do
-    begin
-      Line := Trim(Lines[i]);
-      if Line <> '' then
-        Flags.Add('--exclude=' + Line);
-    end;
-    Extra := Flags.Count;
-    SetLength(Result, n + Extra);
-    for i := 0 to n - 2 do
-      Result[i] := Base[i];
-    At := n - 1;
-    for i := 0 to Extra - 1 do
-    begin
-      Result[At] := Flags[i];
-      Inc(At);
-    end;
-    Result[At] := Base[n - 1];
-  finally
-    Flags.Free;
-    Lines.Free;
-  end;
-end;
-
-function GitleaksHelpListsGit(const Help: string): Boolean;
-var
-  Lines: TStringList;
-  i: Integer;
-  Line, First: string;
-begin
-  Result := False;
-  Lines := TStringList.Create;
-  try
-    Lines.Text := Help;
-    for i := 0 to Lines.Count - 1 do
-    begin
-      Line := Trim(Lines[i]);
-      if Line = '' then
-        Continue;
-      First := Line;
-      if Pos(' ', First) > 0 then
-        First := Copy(First, 1, Pos(' ', First) - 1);
-      if First = 'git' then
-        Exit(True);
-    end;
-  finally
-    Lines.Free;
-  end;
-end;
-
-procedure RunTrustedGitleaks(const ArgTarget, JsonDest: string;
-  var TextOut: string; var ExitCode: Integer);
-var
-  Bin, Top, BareParent, Bare, Err, Combined, Cfg, Ign: string;
-  Code: Integer;
-  Saved: TStringList;
-begin
-  if KpGetenv('KP_CODE_REVIEW_SECRET_READY') <> '1' then
-  begin
-    TextOut := TextOut + '[!] gitleaks: config da base indisponivel, pulando' + LineEnding;
-    ExitCode := ExitCRFail;
-    Exit;
-  end;
-  Bin := Trim(KpGetenv('KP_CODE_REVIEW_GITLEAKS_BIN'));
-  if Bin = '' then
-    Bin := Which('gitleaks');
-  if Bin = '' then
-  begin
-    TextOut := TextOut + '[!] gitleaks não instalado — pulando' + LineEnding;
-    ExitCode := ExitCRFail;
-    Exit;
-  end;
-  if not RunCapture(Bin, ['--help'], 10000, Combined, Code) or (Code <> 0) or
-    (not GitleaksHelpListsGit(Combined)) then
-  begin
-    TextOut := TextOut + '[!] gitleaks: comando git ausente, pulando' + LineEnding;
-    ExitCode := ExitCRFail;
-    Exit;
-  end;
-  if DirectoryExists(ArgTarget) then
-    Top := ArgTarget
-  else
-    Top := ExtractFileDir(ArgTarget);
-  BareParent := '';
-  Saved := TStringList.Create;
-  try
-    { A git hook sets GIT_DIR and its siblings. They redirect clone and
-      gitleaks git away from the scan target. Clear them for every git
-      call and for the scan, then restore. }
-    SaveClearEnv(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
-      'GIT_OBJECT_DIRECTORY', 'GITLEAKS_CONFIG', 'GITLEAKS_CONFIG_TOML'], Saved);
-    if not RunCapture('git', ['-C', Top, 'rev-parse', '--show-toplevel'], 10000,
-      Combined, Code) or (Code <> 0) then
-    begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
-      ExitCode := ExitCRFail;
-      Exit;
-    end;
-    Top := Trim(Combined);
-    if not MakePrivateTempDir('kp-gl-bare-', BareParent, Err) then
-    begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
-      ExitCode := ExitCRFail;
-      Exit;
-    end;
-    Bare := IncludeTrailingPathDelimiter(BareParent) + 'repo.git';
-    { A local source hardlinks pack files. The private temp dir is often
-      another device, and the link fails. --no-hardlinks copies instead. }
-    if not RunCapture('git', ['clone', '--bare', '--no-hardlinks', '--', Top, Bare],
-      120000, Combined, Code) or (Code <> 0) then
-    begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
-      ExitCode := ExitCRFail;
-      Exit;
-    end;
-    Cfg := KpGetenv('KP_CODE_REVIEW_GITLEAKS_CONFIG');
-    Ign := KpGetenv('KP_CODE_REVIEW_GITLEAKS_IGNORE');
-    RunCaptureExDir(Bin, ['git', '.', '-c', Cfg, '-i', Ign, '--no-banner',
-      '--redact', '--exit-code', '1', '--report-format', 'json',
-      '--report-path', JsonDest], 30000, '', Bare, Combined, Code);
-    if (Code <> 0) and (Code <> 1) then
-    begin
-      if FileExists(JsonDest) then
-        DeleteFile(JsonDest);
-      TextOut := TextOut + 'gitleaks: exit ' + IntToStr(Code) + LineEnding;
-      ExitCode := ExitCRFail;
-    end;
-  finally
-    RestoreEnv(Saved);
-    Saved.Free;
-    if BareParent <> '' then
-      RemovePrivateTempDir(BareParent);
-  end;
-end;
-
 function RunCodeReview(const Args: array of string;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
 var
@@ -1370,6 +1111,8 @@ var
   JsonDest, JsonExe: string;
   JsonI: Integer;
 begin
+  if CodeReviewSetArgs(Args) then
+    Exit(RunCodeReviewSet(Args, TextOut, TextErr, ExitCode));
   TextOut := '';
   TextErr := '';
   ExitCode := 0;
@@ -1378,7 +1121,7 @@ begin
   if Opt.Help then
   begin
     TextOut :=
-      'uso: kp-code-review [--issue NUMERO --repo OWNER/REPO] <arquivo-ou-diretório>' +
+      'uso: kp-code-review [--issue NUMERO --repo OWNER/REPO] <arquivo-ou-diretório> | --set <lista> [--root <dir>]' +
       LineEnding + LineEnding +
       'Modo 1: escaneia diretamente o arquivo ou diretório informado.' + LineEnding +
       'Modo 2: inclui título/corpo de uma issue GitHub triada como contexto adicional;' +
@@ -1640,11 +1383,13 @@ begin
     RunSection(TextOut, 'zizmor', 'zizmor', ZizT, [Wf]);
   end;
   JsonDest := KpGetenv('KP_CODE_REVIEW_GITLEAKS_JSON');
-  if JsonDest <> '' then
+  if CodeReviewSetDeferredMode then
+    TextOut := TextOut + DeferredSetLines
+  else if JsonDest <> '' then
   begin
     TextOut := TextOut + '--- gitleaks ---' + LineEnding;
     if KpGetenv('KP_CODE_REVIEW_SECRET_TRUST') = '1' then
-      RunTrustedGitleaks(ArgTarget, JsonDest, TextOut, ExitCode)
+      RunTrustedGitleaks(ArgTarget, JsonDest, 30, TextOut, ExitCode)
     else
     begin
       JsonExe := Which('gitleaks');
@@ -1670,7 +1415,8 @@ begin
     .semgrepignore is the only ignore: the internal flag stops the tree
     file, and --exclude repeats the base's positive lines. A '!' line in
     the base ignore skips the scan. }
-  if (KpGetenv('KP_CODE_REVIEW_SECRET_TRUST') = '1') and
+  if CodeReviewSetDeferredMode then
+  else if (KpGetenv('KP_CODE_REVIEW_SECRET_TRUST') = '1') and
     (KpGetenv('KP_CODE_REVIEW_SECRET_READY') <> '1') then
   begin
     TextOut := TextOut + '[!] semgrep: config da base indisponivel, pulando' + LineEnding;
@@ -1696,11 +1442,11 @@ begin
       SgArgs := SemgrepArgsWithTrust(['--metrics=off', '--config=p/default',
         '--config=p/secrets', '--quiet', ArgTarget]);
     if IsRust(ArgTarget) then
-      RunSemgrepSection(TextOut, 'semgrep p/rust + p/secrets (Rust)', SemgrepT, SgArgs)
+      RunSemgrepSection(TextOut, 'semgrep p/rust + p/secrets (Rust)', SemgrepT, SgArgs, KpGetenv('KP_CODE_REVIEW_SEMGREP_JSON'))
     else if (not DirectoryExists(ArgTarget)) and IsPython(ArgTarget) then
-      RunSemgrepSection(TextOut, 'semgrep p/python + p/secrets', SemgrepT, SgArgs)
+      RunSemgrepSection(TextOut, 'semgrep p/python + p/secrets', SemgrepT, SgArgs, KpGetenv('KP_CODE_REVIEW_SEMGREP_JSON'))
     else
-      RunSemgrepSection(TextOut, 'semgrep p/default + p/secrets', SemgrepT, SgArgs);
+      RunSemgrepSection(TextOut, 'semgrep p/default + p/secrets', SemgrepT, SgArgs, KpGetenv('KP_CODE_REVIEW_SEMGREP_JSON'));
     if (KpGetenv('KP_CODE_REVIEW_SECRET_TRUST') = '1') and
       (Pos('[!] semgrep: falhou', TextOut) > 0) then
       ExitCode := ExitCRFail;

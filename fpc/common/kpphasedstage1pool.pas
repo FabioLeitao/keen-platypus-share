@@ -28,6 +28,7 @@ type
     Output: string;       { stdout and stderr of kp-code-review, combined (the serial ScanOne) }
     SemgrepJson: string;  { this file's piece, as TakeCodeReviewSemgrepJson gives it }
     ScannerJson: string;  { this file's piece, as TakeCodeReviewScannerJson gives it }
+    GitleaksJson: string; { 5.36: the raw gitleaks report of the --set job (the per-file ones defer it) }
     Code: Integer;
   end;
   TStage1JobResults = array of TStage1JobResult;
@@ -47,6 +48,17 @@ function RunStage1Pool(const Argv0: string; const Paths: array of string; Parall
   out CrAbs: string; out Results: TStage1JobResults; out FailedIdx: Integer; out Cut: Boolean;
   out ErrMsg: string): Boolean;
 
+{ 5.36, contract 8: RunStage1Pool with the --set job. With SetList <> '' (a private 0600 file of NUL
+  separated absolute paths) the set job (kp-code-review --set -- SetList) is job 0 and starts first; the
+  per-file children get KP_CODE_REVIEW_SET_SCANNERS=deferred in their own environment. Parallel bounds
+  the total, the set job included. A set job that exits non-zero or passes its own timeout failed:
+  SetFailed, the function is False and ErrMsg names --set. SetRes is the set job (its state sjCut or
+  sjNotStarted when the deadline ended first). With SetList = '' it is RunStage1Pool. SetRoot <> '' (the
+  --diff-only private dir) adds --root SetRoot to the set job. }
+function RunStage1PoolWithSet(const Argv0: string; const Paths: array of string; const SetList, SetRoot: string;
+  Parallel: Integer; out CrAbs: string; out Results: TStage1JobResults; out SetRes: TStage1JobResult;
+  out FailedIdx: Integer; out SetFailed, Cut: Boolean; out ErrMsg: string): Boolean;
+
 { D5.36-18: the deadline cut stage 1, so stage 2 does not run. Records the run (history) and writes the
   report: status partial, no claims, the files not scanned in unanswered (stage1, budget_exhausted),
   outcome.stage1 partial and outcome.llm not_run. TextOut is the stdout after the stage 1 block; the exit
@@ -58,7 +70,7 @@ implementation
 
 uses
   process, kpcommon, kpsecuretemp, kpreviewtier0, kpphasedclaims, kpphasedoutcome, kpphasedhistory,
-  kpphasedstage1;
+  kpphasedstage1, kpcodereviewset;
 
 const
   CrName = 'kp-code-review';
@@ -138,43 +150,89 @@ begin
   end;
 end;
 
-{ the environment of the KP (ApplyEnvOverrides) with the JSON variables of this child only }
-procedure SetChildEnv(P: TProcess; const Dir: string);
+procedure DropEnv(P: TProcess; const Name: string);
 var
-  i, j: Integer;
+  i: Integer;
   Prefix: string;
 begin
+  Prefix := Name + '=';
+  i := 0;
+  while i < P.Environment.Count do
+    if Copy(P.Environment[i], 1, Length(Prefix)) = Prefix then
+      P.Environment.Delete(i)
+    else
+      Inc(i);
+end;
+
+{ the environment of the KP (ApplyEnvOverrides) with the JSON variables of this child only. The set job
+  writes the semgrep and gitleaks JSON only; a per-file child of a run with a set job defers those two
+  (5.36, contract 8). The inherited KP_CODE_REVIEW_SET_SCANNERS never reaches a child. }
+procedure SetChildEnv(P: TProcess; const Dir: string; IsSet, Deferred: Boolean);
+var
+  j: Integer;
+begin
   ApplyEnvOverrides(P);
+  DropEnv(P, CodeReviewSetEnv);
   for j := 0 to High(JsonVars) do
   begin
-    Prefix := JsonVars[j] + '=';
-    i := 0;
-    while i < P.Environment.Count do
-      if Copy(P.Environment[i], 1, Length(Prefix)) = Prefix then
-        P.Environment.Delete(i)
-      else
-        Inc(i);
+    DropEnv(P, JsonVars[j]);
+    if IsSet and (j <> 0) and (j <> 4) then
+      Continue;
     if Dir <> '' then
-      P.Environment.Add(Prefix + IncludeTrailingPathDelimiter(Dir) + JsonFiles[j]);
+      P.Environment.Add(JsonVars[j] + '=' + IncludeTrailingPathDelimiter(Dir) + JsonFiles[j]);
+  end;
+  if Deferred then
+    P.Environment.Add(CodeReviewSetEnv + '=' + CodeReviewSetDeferred);
+end;
+
+function ReadRaw(const Path: string): string;
+var
+  F: TFileStream;
+begin
+  Result := '';
+  if not FileExists(Path) then
+    Exit;
+  try
+    F := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Result, F.Size);
+      if F.Size > 0 then
+        F.ReadBuffer(Result[1], F.Size);
+    finally
+      F.Free;
+    end;
+  except
+    Result := '';
   end;
 end;
 
-function RunStage1Pool(const Argv0: string; const Paths: array of string; Parallel: Integer;
-  out CrAbs: string; out Results: TStage1JobResults; out FailedIdx: Integer; out Cut: Boolean;
-  out ErrMsg: string): Boolean;
+function RunPool(const Argv0: string; const Paths: array of string; const SetList, SetRoot: string;
+  Parallel: Integer; out CrAbs: string; out Results: TStage1JobResults; out FailedIdx: Integer;
+  out Cut: Boolean; out ErrMsg: string): Boolean;
 var
   Slots: array of TSlot;
+  Off, Jobs: Integer;
   Next, Running, i, k: Integer;
   Stop: Boolean;
   ArgSL: TStringList;
   Remaining, Limit: Int64;
   Err: string;
 
+  function JobTarget(j: Integer): string;
+  begin
+    if (Off = 1) and (j = 0) then
+      Result := '--set'
+    else
+      Result := Paths[j - Off];
+  end;
+
   procedure Finish(var S: TSlot; State: TStage1JobState; Code: Integer);
   var
     j: Integer;
   begin
     j := S.Job;
+    if (Off = 1) and (j = 0) then
+      Results[j].GitleaksJson := ReadRaw(IncludeTrailingPathDelimiter(S.Dir) + JsonFiles[4]);
     { the run log (5.28) gets a tool line per child, in the order they end }
     NotifyProcessObserver(CrAbs, S.Args, Code, S.T0, S.Spawned, S.Killed);
     Results[j].State := State;
@@ -189,9 +247,9 @@ var
     begin
       FailedIdx := j;
       if Code = 124 then
-        ErrMsg := FormatKpBinRunFailure(CrName, [Paths[j]], 124, 'timeout')
+        ErrMsg := FormatKpBinRunFailure(CrName, [JobTarget(j)], 124, 'timeout')
       else
-        ErrMsg := FormatKpBinRunFailure(CrName, [Paths[j]], Code, S.Buf);
+        ErrMsg := FormatKpBinRunFailure(CrName, [JobTarget(j)], Code, S.Buf);
     end;
     if S.Dir <> '' then
       RemovePrivateTempDir(S.Dir);
@@ -214,7 +272,12 @@ var
     S.Proc := TProcess.Create(nil);
     S.Proc.Executable := CrAbs;
     ArgSL.Clear;
-    BuildKpBinArgv(CrName, [Paths[j]], ArgSL);
+    if (Off = 1) and (j = 0) and (SetRoot <> '') then
+      BuildKpBinArgv(CrName, ['--set', '--root', SetRoot, '--', SetList], ArgSL)
+    else if (Off = 1) and (j = 0) then
+      BuildKpBinArgv(CrName, ['--set', SetList], ArgSL)
+    else
+      BuildKpBinArgv(CrName, [Paths[j - Off]], ArgSL);
     SetLength(S.Args, ArgSL.Count);
     for a := 0 to ArgSL.Count - 1 do
     begin
@@ -225,7 +288,7 @@ var
     S.Killed := False;
     S.Proc.Options := [poUsePipes, poStdErrToOutPut];
     S.Proc.ShowWindow := swoHIDE;
-    SetChildEnv(S.Proc, S.Dir);
+    SetChildEnv(S.Proc, S.Dir, (Off = 1) and (j = 0), (Off = 1) and (j > 0));
     S.T0 := GetTickCount64;
     S.LimitMs := LimitMs;
     S.ByDeadline := ByDeadline;
@@ -243,8 +306,12 @@ var
   end;
 
 begin
+  Off := 0;
+  if SetList <> '' then
+    Off := 1;
+  Jobs := Length(Paths) + Off;
   Results := nil;
-  SetLength(Results, Length(Paths));
+  SetLength(Results, Jobs);
   for i := 0 to High(Results) do
   begin
     Results[i].State := sjNotStarted;
@@ -254,7 +321,7 @@ begin
   Cut := False;
   ErrMsg := '';
   CrAbs := '';
-  if Length(Paths) = 0 then
+  if Jobs = 0 then
     Exit(True);
   if not ResolveKpBinPath(CrName, Argv0, CrEnvVar, CrAbs, ErrMsg) or not PathIsAbsolute(CrAbs) then
   begin
@@ -267,8 +334,8 @@ begin
   end;
   if Parallel < 1 then
     Parallel := 1;
-  if Parallel > Length(Paths) then
-    Parallel := Length(Paths);
+  if Parallel > Jobs then
+    Parallel := Jobs;
   SetLength(Slots, Parallel);
   for i := 0 to High(Slots) do
     Slots[i].Proc := nil;
@@ -280,7 +347,7 @@ begin
     repeat
       { start new children while there is room, no failure and time left }
       for i := 0 to High(Slots) do
-        if (Slots[i].Proc = nil) and (Next <= High(Paths)) and not Stop and (FailedIdx < 0) then
+        if (Slots[i].Proc = nil) and (Next < Jobs) and not Stop and (FailedIdx < 0) then
         begin
           Remaining := PhasedDeadlineRemainingMs;
           if Remaining = 0 then
@@ -337,7 +404,7 @@ begin
             Finish(Slots[i], sjCut, 124);
           end;
       if Running = 0 then
-        if Stop or (FailedIdx >= 0) or (Next > High(Paths)) then
+        if Stop or (FailedIdx >= 0) or (Next >= Jobs) then
           Break;
       if Running > 0 then
         Sleep(5);
@@ -356,6 +423,34 @@ begin
   Result := FailedIdx < 0;
 end;
 
+function RunStage1Pool(const Argv0: string; const Paths: array of string; Parallel: Integer;
+  out CrAbs: string; out Results: TStage1JobResults; out FailedIdx: Integer; out Cut: Boolean;
+  out ErrMsg: string): Boolean;
+begin
+  Result := RunPool(Argv0, Paths, '', '', Parallel, CrAbs, Results, FailedIdx, Cut, ErrMsg);
+end;
+
+function RunStage1PoolWithSet(const Argv0: string; const Paths: array of string; const SetList, SetRoot: string;
+  Parallel: Integer; out CrAbs: string; out Results: TStage1JobResults; out SetRes: TStage1JobResult;
+  out FailedIdx: Integer; out SetFailed, Cut: Boolean; out ErrMsg: string): Boolean;
+var
+  All: TStage1JobResults;
+  i: Integer;
+begin
+  SetRes := Default(TStage1JobResult);
+  SetFailed := False;
+  if SetList = '' then
+    Exit(RunPool(Argv0, Paths, '', '', Parallel, CrAbs, Results, FailedIdx, Cut, ErrMsg));
+  Result := RunPool(Argv0, Paths, SetList, SetRoot, Parallel, CrAbs, All, FailedIdx, Cut, ErrMsg);
+  SetRes := All[0];
+  SetLength(Results, Length(Paths));
+  for i := 0 to High(Paths) do
+    Results[i] := All[i + 1];
+  SetFailed := FailedIdx = 0;
+  if FailedIdx > 0 then
+    Dec(FailedIdx);
+end;
+
 procedure WritePhasedStage1CutRun(const Opt: TPhasedOptions; const MxRun: TPhasedMatrixRun;
   const Unanswered: TUnansweredList; out TextOut: string; var TextErr: string);
 var
@@ -366,7 +461,7 @@ var
 begin
   Stage1MarkLlmNotRun;
   NoteBudgetExhausted(nil);
-  GRunElapsedS := PhasedElapsedMs div 1000;
+  FreezePhasedElapsed;
   Extras := Default(TPhasedReportExtras);
   { the fields of a stage 2 report, empty, so unanswered[] carries the files not scanned; the LLM state
     is not_run by Stage1MarkLlmNotRun }

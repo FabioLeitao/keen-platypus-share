@@ -11,7 +11,8 @@ unit kpphasedstage1;
 interface
 
 uses
-  Classes, SysUtils, fpjson, kpreviewgrounding, kpphasedclaims, kpphasedoutcome, kpphasedargs, kpphasedreport;
+  Classes, SysUtils, fpjson, kpreviewgrounding, kpphasedclaims, kpphasedoutcome, kpphasedargs, kpphasedreport,
+  kpphasedrunstate;
 
 const
   Stage1Heading = '=== kp-review-phased: estágio 1 (determinístico) ===';
@@ -84,13 +85,40 @@ function Stage1SafeRelPath(const P: string): Boolean;
 { the end of a run: the private directory of Stage1FetchHeadFiles goes away }
 procedure Stage1Finish;
 
+type
+  { 5.36 contract 8: what RunStage1ForFiles gives the --pr and the --base }
+  TStage1Join = record
+    CrAbs: string;
+    Scanner: string;          { the stage 1 block, in file order (stderr and the tier-0 scanner text) }
+    SemJson, ScanJson: string;
+    Names, Texts: TStrArr;    { the scanned files and their text for the prompts }
+    Unans: TUnansweredList;   { the files the deadline cut (stage1, budget_exhausted) }
+    Scanned, Total: Integer;
+    Cut: Boolean;
+    ErrMsg: string;           { the kp-bin line of a failure (stage1_failed) }
+  end;
+
+{ 5.36 contract 8: the text of one file for the prompts: the text of its child plus one line per
+  semgrep result of the set JSON on AbsPath ('semgrep: <SEVERITY> <RelPath>:<line> <check_id>', or
+  'semgrep: nenhum achado') and one per gitleaks finding whose File is RelPath (or AbsPath)
+  ('gitleaks: <RuleID> <RelPath>:<StartLine> (commit <7>)', or 'gitleaks: nenhum achado neste
+  arquivo'). Never the matched text, the Secret or the Match. }
+function Stage1SetFileText(const ChildOut, RelPath, AbsPath, SemJson, GlJson: string): string;
+{ 5.36 contract 8: stage 1 of --pr and --base. Files not removed (and, with DiffOnly, present under
+  S1Root) are scanned under S1Root: one kp-code-review --set job and one per-file job each, at most
+  KP_REVIEW_PHASED_STAGE1_PARALLEL at a time, with the trusted configs of RootDir at BaseRef armed.
+  RemovedWord names the subject in the line of a removed file ('PR' or 'diff'). At its end the LLM
+  budget starts (StartPhasedLlmBudget) and GStage1S is the duration. False on a failure (J.ErrMsg). }
+function RunStage1ForFiles(const Argv0, RootDir, BaseRef, S1Root, RemovedWord: string;
+  const Files: TChangedFiles; DiffOnly: Boolean; out J: TStage1Join): Boolean;
+
 implementation
 
 uses
 {$IFDEF UNIX}
   BaseUnix,
 {$ENDIF}
-  kpcommon, kpjsonutf8, kpsecuretemp;
+  kpcommon, kpjsonutf8, kpsecuretemp, kpreviewtier0, kpphasedpr, kpphasedstage1pool;
 
 var
   GStream: Boolean = False;
@@ -559,6 +587,238 @@ begin
   if GHeadRoot <> '' then
     RemovePrivateTempDir(GHeadRoot);
   GHeadRoot := '';
+end;
+
+function Stage1SetFileText(const ChildOut, RelPath, AbsPath, SemJson, GlJson: string): string;
+var
+  D: TJSONData;
+  Arr: TJSONArray;
+  O, St, Ex: TJSONObject;
+  i, n: Integer;
+  F, Sev, Line: string;
+begin
+  Result := ChildOut;
+  if (Result <> '') and (Result[Length(Result)] <> #10) then
+    Result := Result + LineEnding;
+  if Trim(SemJson) <> '' then
+  begin
+    n := 0;
+    D := nil;
+    try
+      try
+        D := KpJsonParseUtf8(SemJson);
+      except
+        D := nil;
+      end;
+      if (D is TJSONObject) and (TJSONObject(D).Find('results') is TJSONArray) then
+      begin
+        Arr := TJSONArray(TJSONObject(D).Find('results'));
+        for i := 0 to Arr.Count - 1 do
+        begin
+          if not (Arr.Items[i] is TJSONObject) then
+            Continue;
+          O := TJSONObject(Arr.Items[i]);
+          if KpJsonGetUtf8(O, 'path') <> AbsPath then
+            Continue;
+          Line := '?';
+          if O.Find('start') is TJSONObject then
+          begin
+            St := TJSONObject(O.Find('start'));
+            if St.Find('line') is TJSONNumber then
+              Line := IntToStr(St.Find('line').AsInt64);
+          end;
+          Sev := '';
+          if O.Find('extra') is TJSONObject then
+          begin
+            Ex := TJSONObject(O.Find('extra'));
+            Sev := KpJsonGetUtf8(Ex, 'severity');
+          end;
+          Result := Result + 'semgrep: ' + Sev + ' ' + RelPath + ':' + Line + ' ' +
+            KpJsonGetUtf8(O, 'check_id') + LineEnding;
+          Inc(n);
+        end;
+      end;
+    finally
+      D.Free;
+    end;
+    if n = 0 then
+      Result := Result + 'semgrep: nenhum achado' + LineEnding;
+  end;
+  if Trim(GlJson) <> '' then
+  begin
+    n := 0;
+    D := nil;
+    try
+      try
+        D := KpJsonParseUtf8(GlJson);
+      except
+        D := nil;
+      end;
+      if D is TJSONArray then
+        for i := 0 to TJSONArray(D).Count - 1 do
+        begin
+          if not (TJSONArray(D).Items[i] is TJSONObject) then
+            Continue;
+          O := TJSONObject(TJSONArray(D).Items[i]);
+          F := KpJsonGetUtf8(O, 'File');
+          if (F <> RelPath) and (F <> AbsPath) then
+            Continue;
+          Line := '?';
+          if O.Find('StartLine') is TJSONNumber then
+            Line := IntToStr(O.Find('StartLine').AsInt64);
+          Result := Result + 'gitleaks: ' + KpJsonGetUtf8(O, 'RuleID') + ' ' + RelPath + ':' + Line;
+          { --root (--diff-only) has no history: no Commit, no (commit …) }
+          if KpJsonGetUtf8(O, 'Commit') <> '' then
+            Result := Result + ' (commit ' + Copy(KpJsonGetUtf8(O, 'Commit'), 1, 7) + ')';
+          Result := Result + LineEnding;
+          Inc(n);
+        end;
+    finally
+      D.Free;
+    end;
+    if n = 0 then
+      Result := Result + 'gitleaks: nenhum achado neste arquivo' + LineEnding;
+  end;
+end;
+
+{ the private 0600 list of the --set job: absolute paths separated by NUL }
+function WriteSetList(const Paths: array of string; out Dir, Path, Err: string): Boolean;
+var
+  Body: string;
+  i: Integer;
+begin
+  Dir := '';
+  Path := '';
+  Body := '';
+  for i := 0 to High(Paths) do
+    Body := Body + Paths[i] + #0;
+  Result := MakePrivateTempDir('kp-s1-set', Dir, Err);
+  if not Result then
+    Exit;
+  Path := IncludeTrailingPathDelimiter(Dir) + 'list';
+  Result := WritePrivateFileExclusive(Path, Body, Err);
+  if not Result then
+  begin
+    RemovePrivateTempDir(Dir);
+    Dir := '';
+    Path := '';
+  end;
+end;
+
+function RunStage1ForFiles(const Argv0, RootDir, BaseRef, S1Root, RemovedWord: string;
+  const Files: TChangedFiles; DiffOnly: Boolean; out J: TStage1Join): Boolean;
+var
+  Paths: array of string;
+  Idx: array of Integer;
+  Res: TStage1JobResults;
+  SetRes: TStage1JobResult;
+  ListDir, ListPath, Err, Abs, Root, SetRoot: string;
+  i, k, Failed: Integer;
+  SetFailed, SetCut: Boolean;
+  T0: Int64;
+begin
+  J := Default(TStage1Join);
+  T0 := PhasedElapsedMs;
+  Paths := nil;
+  Idx := nil;
+  Root := S1Root;
+  if Root <> '' then
+    Root := ExpandFileName(Root);
+  for i := 0 to High(Files) do
+    if not ChangedFileRemoved(Files[i]) then
+    begin
+      Inc(J.Total);
+      Abs := IncludeTrailingPathDelimiter(Root) + Files[i].Filename;
+      if DiffOnly and ((Root = '') or not FileExists(Abs)) then
+        Continue;
+      SetLength(Paths, Length(Paths) + 1);
+      Paths[High(Paths)] := Abs;
+      SetLength(Idx, Length(Idx) + 1);
+      Idx[High(Idx)] := i;
+    end;
+  ListDir := '';
+  ListPath := '';
+  Result := True;
+  try
+    if Length(Paths) > 0 then
+      if not WriteSetList(Paths, ListDir, ListPath, Err) then
+      begin
+        J.ErrMsg := 'kp-review-phased: lista do kp-code-review --set indisponível: ' + Err;
+        Exit(False);
+      end;
+    try
+      ArmTrustedRuffConfig(RootDir, BaseRef);
+      ArmTrustedReviewConfig(RootDir, BaseRef);
+      SetRoot := '';
+      if DiffOnly then
+        SetRoot := Root;
+      Result := RunStage1PoolWithSet(Argv0, Paths, ListPath, SetRoot,
+        Stage1ParallelOf(KpGetenv('KP_REVIEW_PHASED_STAGE1_PARALLEL')), J.CrAbs, Res, SetRes, Failed,
+        SetFailed, J.Cut, J.ErrMsg);
+    finally
+      DisarmTrustedRuffConfig;
+      DisarmTrustedReviewConfig;
+    end;
+  finally
+    if ListDir <> '' then
+      RemovePrivateTempDir(ListDir);
+  end;
+  if not Result then
+    Exit;
+  { a file counts as scanned only when its child and the set job finished }
+  SetCut := (Length(Paths) > 0) and (SetRes.State <> sjOk);
+  if (Length(Paths) > 0) and not SetCut then
+  begin
+    J.SemJson := SetRes.SemgrepJson;
+    J.Scanner := J.Scanner + 'kp-bin: kp-code-review `' + J.CrAbs + '` (--set)' + LineEnding +
+      SetRes.Output + LineEnding;
+  end;
+  k := 0;
+  for i := 0 to High(Files) do
+  begin
+    if ChangedFileRemoved(Files[i]) then
+    begin
+      J.Scanner := J.Scanner + '[kp-review-phased: ' + Files[i].Filename + ' removido no ' + RemovedWord +
+        ', pulando scanner]' + LineEnding;
+      Continue;
+    end;
+    if (k > High(Idx)) or (Idx[k] <> i) then
+    begin
+      J.Scanner := J.Scanner + '[kp-review-phased: ' + Files[i].Filename +
+        ' ilegível na cabeça do PR, não varrido]' + LineEnding;
+      Continue;
+    end;
+    if SetCut or (Res[k].State <> sjOk) then
+    begin
+      { cut by the deadline (D5.36-18): unanswered, never a finding }
+      J.Scanner := J.Scanner + '[kp-review-phased: ' + Files[i].Filename +
+        ' cortado pelo prazo da rodada, não varrido]' + LineEnding;
+      SetLength(J.Unans, Length(J.Unans) + 1);
+      J.Unans[High(J.Unans)].Stage := 'stage1';
+      J.Unans[High(J.Unans)].Target := Files[i].Filename;
+      J.Unans[High(J.Unans)].Reason := 'budget_exhausted';
+      Inc(k);
+      Continue;
+    end;
+    MergeScannerJson(J.ScanJson, Res[k].ScannerJson);
+    J.Scanner := J.Scanner + 'kp-bin: kp-code-review `' + J.CrAbs + '`' + LineEnding;
+    SetLength(J.Names, Length(J.Names) + 1);
+    SetLength(J.Texts, Length(J.Texts) + 1);
+    J.Names[High(J.Names)] := Files[i].Filename;
+    J.Texts[High(J.Texts)] := Stage1SetFileText(Res[k].Output, Files[i].Filename, Paths[k], SetRes.SemgrepJson,
+      SetRes.GitleaksJson);
+    J.Scanner := J.Scanner + Res[k].Output + LineEnding;
+    Inc(J.Scanned);
+    Inc(k);
+  end;
+  { the gitleaks of the set job goes into the signals once }
+  if not SetCut then
+    MergeScannerJson(J.ScanJson, SetRes.ScannerJson);
+  if SetCut or (Length(J.Unans) > 0) then
+    J.Cut := True;
+  GStage1S := (PhasedElapsedMs - T0) div 1000;
+  { 5.36 (correction of the 1st real run): the LLM budget counts from the end of stage 1 }
+  StartPhasedLlmBudget;
 end;
 
 end.

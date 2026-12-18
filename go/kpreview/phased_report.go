@@ -445,6 +445,9 @@ type PhasedBudget struct {
 	ProbeCapS    *int `json:"probe_cap_s,omitempty"`
 	CappedCalls  *int `json:"capped_calls,omitempty"`
 	RetriedCalls *int `json:"retried_calls,omitempty"`
+	// 5.36: stage 1 and the LLM apart, written when the LLM budget started after stage 1
+	Stage1S     *int `json:"stage1_s,omitempty"`
+	LlmElapsedS *int `json:"llm_elapsed_s,omitempty"`
 }
 
 var phasedHeadSHAPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -603,6 +606,9 @@ func validatePhasedRunFields(r *PhasedReviewReport) error {
 		}
 		if b.RetriedCalls != nil && *b.RetriedCalls > 0 && (b.CappedCalls == nil || *b.RetriedCalls > *b.CappedCalls) {
 			return fmt.Errorf("budget: retried_calls above capped_calls")
+		}
+		if (b.Stage1S != nil && *b.Stage1S < 0) || (b.LlmElapsedS != nil && *b.LlmElapsedS < 0) {
+			return fmt.Errorf("budget: stage1_s or llm_elapsed_s negative")
 		}
 	}
 	for i, c := range r.Calls {

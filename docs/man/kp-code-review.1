@@ -3,9 +3,9 @@
 .SH NAME
 kp-code-review \- Static/semgrep review of a file or directory
 .SH SYNOPSIS
-.B kp-code-review [--issue N --repo OWNER/REPO] PATH
+.B kp-code-review [--issue N --repo OWNER/REPO] PATH | --set LIST [--root DIR]
 .SH DESCRIPTION
-Static/semgrep review of a file or directory. Not Strix; not exploitation.
+Static/semgrep review of a file or directory. Not Strix; not exploitation. With --set LIST (NUL-separated absolute paths of regular files in one git tree), semgrep runs once per group (rust, python, default) and gitleaks once over the list (5.36). --root DIR (only with --set) takes a private directory outside git instead of the git toplevel: no clone, one gitleaks dir DIR without history (the --diff-only head files).
 .P
 Python is a thin dispatcher (ADR-0008). Mission logic lives in the native binary.
 Authorized lab use only. Stage 5 / deep-test is opt-in and must not exploit.
@@ -21,6 +21,12 @@ Option. Requires a value.
 .TP
 .B \-\-repo
 Option. Requires a value.
+.TP
+.B \-\-set
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
+.TP
+.B \-\-root
+Option. Requires a value. Path completion is allowed; hostnames are never guessed.
 .SH ENVIRONMENT
 .B KP_NATIVE_BIN
 Override the native binary the Python shim execs.
@@ -54,7 +60,7 @@ Wrappers that fail-graceful (kp-lynx-query without Lynx) may still exit 0 with J
 Single-target validation must not be weakened. Do not complete or expand target lists in the shell.
 .SH EXAMPLES
 .nf
-kp-code-review [--issue N --repo OWNER/REPO] PATH
+kp-code-review [--issue N --repo OWNER/REPO] PATH | --set LIST [--root DIR]
 .fi
 .SH SEE ALSO
 .BR kp (1),

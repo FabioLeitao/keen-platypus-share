@@ -13,6 +13,7 @@ uses
 procedure ArmTrustedReviewConfig(const Repo, Ref: string);
 procedure DisarmTrustedReviewConfig;
 procedure DisarmTrustedRuffConfig;
+procedure ArmTrustedRuffConfig(const Repo, Ref: string);
 function RunBaseCore(const Args: array of string; const Argv0: string;
   out TextOut, TextErr: string; out ExitCode: Integer; var Flushed: Integer): Boolean;
 function RunPhasedCore(const Args: array of string; const Argv0: string;
@@ -163,10 +164,11 @@ function RunBaseCore(const Args: array of string; const Argv0: string;
 var
   T0Tick: QWord;
   Opt: TPhasedOptions;
-  RepoDir, RootDir, BinDir, Combined, Msg, Grounding, Scanner, ScanOne, CrAbs, ErrMsg, PassID,
+  RepoDir, RootDir, BinDir, Combined, Msg, Grounding, Scanner, PassID,
     BaseSHA, HeadSHA, RepoIdentity, Title, Target, Diff, Detail, MatrixPath, StartedAt, CodeReviewBin,
     CodeReviewCov, ReceiptDetail, PrepJSONPath, PrepJSONBody, PrepTmpDir, PrepTmpErr, Transport, Info,
-    SessPrefix, Status, CljTier0Cov, PhasedLLMCov, SemDir, SemJson, ScanDir, ScanJson: string;
+    SessPrefix, Status, CljTier0Cov, PhasedLLMCov, SemJson, ScanJson: string;
+  S1J: TStage1Join;
   Code, i, TimeoutS, MaxTurns, MaxFiles, MaxClaims, MaxFileBytes, SessSeq: Integer;
   Files: TChangedFiles;
   Isolated: TIsolatedFiles;
@@ -384,57 +386,31 @@ begin
     TextErr := TextErr + '[kp-review-phased: estágio 1 omitido — --diff-only]' + LineEnding
   else
   begin
-    SemDir := '';
-    SemJson := '';
-    ScanDir := '';
-    ScanJson := '';
-    if not BeginCodeReviewSemgrepJson(SemDir, ErrMsg) then
-      SemDir := '';
-    if not BeginCodeReviewScannerJson(ScanDir, ErrMsg) then
-      ScanDir := '';
-    try
-      ArmTrustedRuffConfig(RootDir, BaseSHA);
-      ArmTrustedReviewConfig(RootDir, BaseSHA);
-      for i := 0 to High(Files) do
-      begin
-        if ChangedFileRemoved(Files[i]) then
-        begin
-          Scanner := Scanner + '[kp-review-phased: ' + Files[i].Filename +
-            ' removido no diff, pulando scanner]' + LineEnding;
-          Continue;
-        end;
-        if not RunKpBin('kp-code-review', Argv0, 'KP_CODE_REVIEW_BIN', [IncludeTrailingPathDelimiter(RootDir) +
-          Files[i].Filename], 300000, CrAbs, ScanOne, Code, ErrMsg) then
-        begin
-          CodeReviewCov := 'failed';
-          CodeReviewBin := CrAbs;
-          if not WriteBaseModeReceipt(Opt, RepoDir, Argv0, RootDir, RepoIdentity, BaseSHA, HeadSHA, StartedAt,
-            PrepBin, CodeReviewBin, CodeReviewCov, CljTier0Cov, PhasedLLMCov, PrepJSONPath, ReceiptDetail) then
-            TextErr := TextErr + 'kp-review-phased: ' + ReceiptDetail + LineEnding;
-          TextOut := TextOut + ErrMsg + LineEnding;
-          TextErr := TextErr + ErrMsg + LineEnding;
-          FlushErr;
-          SetPhasedRefusal(RefStage1Failed);
-          ExitCode := ExitPhasedFail;
-          Exit(False);
-        end;
-        MergeSemgrepJson(SemJson, TakeCodeReviewSemgrepJson(SemDir));
-        MergeScannerJson(ScanJson, TakeCodeReviewScannerJson(ScanDir));
-        CodeReviewCov := 'completed';
-        CodeReviewBin := CrAbs;
-        Scanner := Scanner + 'kp-bin: kp-code-review `' + CrAbs + '`' + LineEnding;
-        SetLength(ScanNames, Length(ScanNames) + 1);
-        SetLength(ScanTexts, Length(ScanTexts) + 1);
-        ScanNames[High(ScanNames)] := Files[i].Filename;
-        ScanTexts[High(ScanTexts)] := ScanOne;
-        Scanner := Scanner + ScanOne + LineEnding;
-      end;
-    finally
-      DisarmTrustedRuffConfig;
-      DisarmTrustedReviewConfig;
-      FinishCodeReviewSemgrepJson(SemDir);
-      FinishCodeReviewScannerJson(ScanDir);
+    { 5.36 (contract 8): the same stage 1 as --pr, with the --set job; the serial loop is gone }
+    if not RunStage1ForFiles(Argv0, RootDir, BaseSHA, RootDir, 'diff', Files, False, S1J) then
+    begin
+      CodeReviewCov := 'failed';
+      CodeReviewBin := S1J.CrAbs;
+      if not WriteBaseModeReceipt(Opt, RepoDir, Argv0, RootDir, RepoIdentity, BaseSHA, HeadSHA, StartedAt,
+        PrepBin, CodeReviewBin, CodeReviewCov, CljTier0Cov, PhasedLLMCov, PrepJSONPath, ReceiptDetail) then
+        TextErr := TextErr + 'kp-review-phased: ' + ReceiptDetail + LineEnding;
+      TextOut := TextOut + S1J.ErrMsg + LineEnding;
+      TextErr := TextErr + S1J.ErrMsg + LineEnding;
+      FlushErr;
+      SetPhasedRefusal(RefStage1Failed);
+      ExitCode := ExitPhasedFail;
+      Exit(False);
     end;
+    if S1J.Scanned > 0 then
+    begin
+      CodeReviewCov := 'completed';
+      CodeReviewBin := S1J.CrAbs;
+    end;
+    SemJson := S1J.SemJson;
+    ScanJson := S1J.ScanJson;
+    ScanNames := S1J.Names;
+    ScanTexts := S1J.Texts;
+    Scanner := S1J.Scanner;
   end;
   TextErr := TextErr + Scanner;
   FlushErr;
@@ -499,7 +475,9 @@ begin
 
   if not TierRes.EscalateLLM then
   begin
-    TextOut := FormatReviewTier0Report(TierRes);
+    if not Opt.DiffOnly then
+      Stage1Record(Stage1StateOf(S1J.Scanned, S1J.Total), S1J.Scanned, S1J.Total, MxRun.ScannerSignals);
+    TextOut := FormatReviewTier0Report(TierRes) + Stage1OutcomeLine;
     TextErr := TextErr + '- **subject:** base ' + Opt.Base + ' ' + RepoIdentity + LineEnding +
       '- **grounding:** ' + Grounding + LineEnding + '- **base_sha:** ' + BaseSHA + LineEnding +
       '- **head_sha:** ' + HeadSHA + LineEnding;
@@ -556,6 +534,25 @@ begin
     '- **base_sha:** ' + BaseSHA + LineEnding + '- **head_sha:** ' + HeadSHA + LineEnding;
   MxRun.PrLineExtra := 'base `' + Opt.Base + '` (' + RepoIdentity + ') | diff: ~' +
     IntToStr(Length(Diff) div 4) + ' tokens' + LineEnding + LineEnding;
+  { 5.36 contract 9: past the last refusal point, before the first stage 2 call, as in --pr }
+  if not Opt.DiffOnly then
+  begin
+    Stage1Record(Stage1StateOf(S1J.Scanned, S1J.Total), S1J.Scanned, S1J.Total, MxRun.ScannerSignals);
+    if S1J.Cut then
+    begin
+      { the deadline cut stage 1; stage 2 does not run, the result is partial (exit 0) }
+      Acp.Free;
+      Acp := nil;
+      WritePhasedStage1CutRun(Opt, MxRun, S1J.Unans, TextOut, TextErr);
+      PhasedLLMCov := 'not_run';
+      if not WriteBaseModeReceipt(Opt, RepoDir, Argv0, RootDir, RepoIdentity, BaseSHA, HeadSHA, StartedAt,
+        PrepBin, CodeReviewBin, CodeReviewCov, CljTier0Cov, PhasedLLMCov, PrepJSONPath, ReceiptDetail) then
+        TextErr := TextErr + 'kp-review-phased: ' + ReceiptDetail + LineEnding;
+      Exit;
+    end;
+    WritePhasedProvisionalReport(Opt, MxRun, TextErr);
+    FlushErr;
+  end;
   try
     ExecutePhasedMatrixStages(MxRun, Opt, RootDir, SessPrefix, Profiles, Names, Stages, Diffs,
       ScanNames, ScanTexts, Acp, TimeoutS, MaxTurns, MaxFiles, MaxClaims, MaxFileBytes, TextErr, Flushed,
@@ -581,6 +578,7 @@ begin
   end;
   if Trim(Opt.ReceiptPath) <> '' then
     TextErr := TextErr + 'kp-review-phased: receipt JSON: ' + Opt.ReceiptPath + LineEnding;
+  TextOut := TextOut + Stage1OutcomeLine;
   finally
     RemovePrivateTempDir(PrepTmpDir);
   end;
@@ -596,11 +594,9 @@ var
     Status, StageModel, EvidenceNote, Transport, Info, PriorText, TokLine, CrAbs, ErrMsg, HeadSHA,
     PrBaseSHA,
     SemJson, ScanJson, S1Root, S1Err: string;
-  S1Total, S1Scanned, S1Failed: Integer;
-  S1Paths: TStrArr;
-  S1Idx: array of Integer;
-  S1Res: TStage1JobResults;
-  S1Ok, S1Cut: Boolean;
+  S1Total, S1Scanned: Integer;
+  S1J: TStage1Join;
+  S1Cut: Boolean;
   S1Unans: TUnansweredList;
   Code, i, j, si, ci, UsageCalls, LogShown, TimeoutS, MaxTurns, MaxFiles, MaxClaims, MaxFileBytes, FilesTaken, Dropped,
     OkCalls, FailCalls, FormatErrors, ConsentDenied, SessSeq, Confirmed, Refuted, Unverif, InDiffCount,
@@ -809,82 +805,28 @@ begin
       TextErr := TextErr + 'kp-review-phased: AVISO — estágio 1 (--diff-only), não lidos na cabeça do PR:' +
         LineEnding + S1Err;
   end;
-  { 5.36 (D5.36-17/18): one kp-code-review per file, up to KP_REVIEW_PHASED_STAGE1_PARALLEL at a time,
-    joined here in file order (byte for byte the serial run); the deadline of the run bounds it }
+  { 5.36 (contract 8): one kp-code-review --set job and one per file, up to
+    KP_REVIEW_PHASED_STAGE1_PARALLEL at a time, joined in file order; the deadline of the run bounds it,
+    and the LLM budget starts at its end }
+  if not RunStage1ForFiles(Argv0, RootDir, PrBaseSHA, S1Root, 'PR', Files, Opt.DiffOnly, S1J) then
   begin
-    SemJson := '';
-    ScanJson := '';
-    for i := 0 to High(Files) do
-      if not ChangedFileRemoved(Files[i]) then
-      begin
-        Inc(S1Total);
-        if Opt.DiffOnly and ((S1Root = '') or not FileExists(IncludeTrailingPathDelimiter(S1Root) +
-          Files[i].Filename)) then
-          Continue;
-        SetLength(S1Paths, Length(S1Paths) + 1);
-        S1Paths[High(S1Paths)] := IncludeTrailingPathDelimiter(S1Root) + Files[i].Filename;
-        SetLength(S1Idx, Length(S1Idx) + 1);
-        S1Idx[High(S1Idx)] := i;
-      end;
-    try
-      ArmTrustedRuffConfig(RootDir, PrBaseSHA);
-      ArmTrustedReviewConfig(RootDir, PrBaseSHA);
-      S1Ok := RunStage1Pool(Argv0, S1Paths, Stage1ParallelOf(KpGetenv('KP_REVIEW_PHASED_STAGE1_PARALLEL')),
-        CrAbs, S1Res, S1Failed, S1Cut, ErrMsg);
-    finally
-      DisarmTrustedRuffConfig;
-      DisarmTrustedReviewConfig;
-    end;
-    if not S1Ok then
-    begin
-      TextOut := TextOut + ErrMsg + LineEnding;
-      TextErr := TextErr + ErrMsg + LineEnding;
-      FlushErr;
-      SetPhasedRefusal(RefStage1Failed);
-      ExitCode := ExitPhasedFail;
-      Exit(False);
-    end;
-    j := 0;
-    for i := 0 to High(Files) do
-    begin
-      if ChangedFileRemoved(Files[i]) then
-      begin
-        Scanner := Scanner + '[kp-review-phased: ' + Files[i].Filename +
-          ' removido no PR, pulando scanner]' + LineEnding;
-        Continue;
-      end;
-      if (j > High(S1Idx)) or (S1Idx[j] <> i) then
-      begin
-        Scanner := Scanner + '[kp-review-phased: ' + Files[i].Filename +
-          ' ilegível na cabeça do PR, não varrido]' + LineEnding;
-        Continue;
-      end;
-      if S1Res[j].State <> sjOk then
-      begin
-        { cut by the deadline (D5.36-18): unanswered, never a finding }
-        Scanner := Scanner + '[kp-review-phased: ' + Files[i].Filename +
-          ' cortado pelo prazo da rodada, não varrido]' + LineEnding;
-        SetLength(S1Unans, Length(S1Unans) + 1);
-        S1Unans[High(S1Unans)].Stage := 'stage1';
-        S1Unans[High(S1Unans)].Target := Files[i].Filename;
-        S1Unans[High(S1Unans)].Reason := 'budget_exhausted';
-        Inc(j);
-        Continue;
-      end;
-      MergeSemgrepJson(SemJson, S1Res[j].SemgrepJson);
-      MergeScannerJson(ScanJson, S1Res[j].ScannerJson);
-      Scanner := Scanner + 'kp-bin: kp-code-review `' + CrAbs + '`' + LineEnding;
-      SetLength(ScanNames, Length(ScanNames) + 1);
-      SetLength(ScanTexts, Length(ScanTexts) + 1);
-      ScanNames[High(ScanNames)] := Files[i].Filename;
-      ScanTexts[High(ScanTexts)] := S1Res[j].Output;
-      Scanner := Scanner + S1Res[j].Output + LineEnding;
-      Inc(S1Scanned);
-      Inc(j);
-    end;
+    TextOut := TextOut + S1J.ErrMsg + LineEnding;
+    TextErr := TextErr + S1J.ErrMsg + LineEnding;
+    FlushErr;
+    SetPhasedRefusal(RefStage1Failed);
+    ExitCode := ExitPhasedFail;
+    Exit(False);
   end;
-  { 5.36 (correction of the 1st real run): the LLM budget counts from the end of stage 1 }
-  StartPhasedLlmBudget;
+  CrAbs := S1J.CrAbs;
+  SemJson := S1J.SemJson;
+  ScanJson := S1J.ScanJson;
+  ScanNames := S1J.Names;
+  ScanTexts := S1J.Texts;
+  Scanner := S1J.Scanner;
+  S1Unans := S1J.Unans;
+  S1Scanned := S1J.Scanned;
+  S1Total := S1J.Total;
+  S1Cut := S1J.Cut;
   TextErr := TextErr + Scanner;
   FlushErr;
   PhasedLogSetStage('stage2');

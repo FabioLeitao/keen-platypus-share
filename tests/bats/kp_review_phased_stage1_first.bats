@@ -239,7 +239,7 @@ d536_16() {
   ra_matrix "$CAND_ONLY"
   s1_files 4
   s1_slow_stub 2000
-  KP_REVIEW_PHASED_STAGE1_PARALLEL=1 KP_REVIEW_PHASED_DEADLINE_S=3 s1_run 60
+  KP_REVIEW_PHASED_STAGE1_PARALLEL=1 KP_REVIEW_PHASED_DEADLINE_S=5 s1_run 60
   [ "$S1_RC" -eq 0 ] || { cat "$S1_OUT" "$S1_ERR" >&2; false; }
   grep -qF -- '- **stage1:** partial files=1/4 findings=1' "$S1_OUT"
   grep -qF -- '- **status:** partial' "$S1_OUT"

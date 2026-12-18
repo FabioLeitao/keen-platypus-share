@@ -328,13 +328,16 @@ repo_sha() {
   done
 }
 
-@test "kp-review-phased --base: all harness tiers fail yields sem veredito and exit 1" {
+# 5.36 contract 9: with stage 1 recorded in --base, a complete stage 1 and an LLM without verdicts is
+# partial with exit 0, as in --pr (it was failed and exit 1).
+@test "kp-review-phased --base: all harness tiers fail yields status partial and exit 0" {
   base_env
   export KP_REVIEW_LADDER_PROFILES="local-a"
   export KP_ZERO_STUB_FAIL_PROVIDER="local-a"
   export KP_ZERO_STUB_CLAIMS='CLAIM|b.txt:1|MEDIUM|needs validate'
   base_run --base HEAD~1 --repo DataBoar/example
-  [ "$status" -eq 1 ]
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"- **status:** partial"* ]]
   [[ "$output" == *"sem veredito"* ]] || [[ "$output" == *"external_not_authorized"* ]] || [[ "$output" == *"failed"* ]]
 }
 

@@ -430,6 +430,12 @@ begin
     Item.Add('probe_cap_s', PhasedCallCapS(True));
     Item.Add('capped_calls', GCappedCalls);
     Item.Add('retried_calls', GRetriedCalls);
+    { 5.36 contract 10: stage 1 and the LLM apart, when the LLM budget started after stage 1 }
+    if PhasedLlmStarted and (GStage1S >= 0) then
+    begin
+      Item.Add('stage1_s', GStage1S);
+      Item.Add('llm_elapsed_s', GLlmElapsedS);
+    end;
     Root.Add('budget', Item as TJSONData);
   end;
   Arr := TJSONArray.Create;
