@@ -32,6 +32,7 @@ a pt-BR pair.
 | Topic                  | English                           | Português (pt-BR)                             |
 | -----                  | -------                           | -----------------                             |
 | Project overview       | [README.md](../README.md)         | [README.pt_BR.md](../README.pt_BR.md)         |
+| Changelog              | [CHANGELOG.md](../CHANGELOG.md)   | [CHANGELOG.pt_BR.md](../CHANGELOG.pt_BR.md)   |
 | Install and toolchain  | [SETUP.md](../SETUP.md)           | [SETUP.pt_BR.md](../SETUP.pt_BR.md)           |
 | One end-to-end mission | [QUICKSTART.md](../QUICKSTART.md) | [QUICKSTART.pt_BR.md](../QUICKSTART.pt_BR.md) |
 | Agent runtime rules    | [AGENTS.md](../AGENTS.md)         | — (English-only)                              |

@@ -44,6 +44,9 @@ begin
   W := WrapFrontmatter('hello', 'lab', '2026-01-02', '1s', 'nmap');
   AssertTrue(Pos('title: "Recon Report — lab"', W) > 0);
   AssertTrue(Pos('hello', W) > 0);
+  { ADR-0009, amendment of 2026-10-09: recon and vuln scan are blue; purple is not a stage (#452). }
+  AssertTrue(Pos('blue-team recon exercise', W) > 0);
+  AssertTrue(Pos('purple', W) = 0);
 end;
 
 procedure TTestReconExport.TestMissingTarget;

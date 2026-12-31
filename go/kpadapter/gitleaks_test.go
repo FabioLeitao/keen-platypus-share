@@ -85,9 +85,9 @@ func TestGitleaksAdapter_ExecutionFailure_ZeroFindings(t *testing.T) {
 	}
 }
 
-func TestGitleaksAdapter_HelpWithoutGit_ReceiptKeepsFirstStderrLine(t *testing.T) {
+func TestGitleaksAdapter_ScanError_ReceiptKeepsFirstStderrLine(t *testing.T) {
 	const secret = "SUPERSECRETVALUE1234567890"
-	const stderrLine = `Error: unknown command "git" for "gitleaks"`
+	const stderrLine = `Error: cannot open repository`
 	var scanArgs []string
 	adapter := &GitleaksAdapter{HeadSHA: testHeadSHA}
 	adapter.Exec = func(_ context.Context, _ string, args []string, _ string) ([]byte, []byte, int, error) {
@@ -96,7 +96,7 @@ func TestGitleaksAdapter_HelpWithoutGit_ReceiptKeepsFirstStderrLine(t *testing.T
 		}
 		switch args[0] {
 		case "--help":
-			return []byte("Available Commands:\n  detect      detect secrets in code\n  version     display gitleaks version\n"), nil, 0, nil
+			return []byte("Available Commands:\n  git         scan git repositories\n  version     display gitleaks version\n"), nil, 0, nil
 		case "version":
 			return []byte("version is set by build process\n"), nil, 0, nil
 		default:
@@ -118,7 +118,7 @@ func TestGitleaksAdapter_HelpWithoutGit_ReceiptKeepsFirstStderrLine(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(scanArgs) == 0 || scanArgs[0] != "detect" {
+	if len(scanArgs) == 0 || scanArgs[0] != "git" {
 		t.Fatalf("scan argv %v", scanArgs)
 	}
 	if strings.Contains(strings.Join(scanArgs, " "), "--no-git") {

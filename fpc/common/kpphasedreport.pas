@@ -41,6 +41,7 @@ type
     Unanswered: TUnansweredList;        { 5.25 }
     ChronicRuns: Integer;               { 5.25: 0 = the autodiagnosis did not fire }
     ChronicReason, ChronicHint: string;
+    Stage2Omitted: Integer;             { 5.45 (D5.45-33): files of stage 2 left out of a batch answer }
   end;
 
 
@@ -66,12 +67,19 @@ procedure WritePhasedStage2Report(const Opt: TPhasedOptions; const MxRun: TPhase
   const Status: string; FilesReviewed, Confirmed, Refuted, Unverified, FormatErrors: Integer;
   const All: TClaims; const Verdicts: array of TVerdict; const VerdictProf, VerdictStage: TStrArr;
   const Extras: TPhasedReportExtras; var TextErr: string);
+procedure MatrixPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileName, Scanner, DiffText,
+  PriorText: string; MaxClaims: Integer; out Names, Values: TStrArr);
+procedure MatrixBatchPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileList, DiffBlock, ScanBlock,
+  PriorBlock: string; MaxClaims: Integer; out Names, Values: TStrArr);
+procedure MatrixPerClaimPromptKeys(const Run: TPhasedMatrixRun; const Claim: TClaim;
+  const EvidenceNote, PriorText: string; out Names, Values: TStrArr);
 
 implementation
 
 uses
   fpjson, jsonparser, DateUtils, kpreviewtier0, kpsecuretemp, kpjsonutf8, kpsqlitero, kpphasedlog,
-  kpphasedrefusal, kptier0state, kpphasedusage, kpphasedladder, kpphasedstage1;
+  kpphasedrefusal, kptier0state, kpphasedusage, kpphasedladder, kpphasedstage1, kpphasedredaction,
+  kpphasedsyntaxcheck, kpphasedspend;
 
 function ComparableBody(const Full: string): string;
 var
@@ -92,9 +100,11 @@ begin
       if (Copy(SL[i], 1, 14) <> '- **pass_id:**') and (Copy(SL[i], 1, 7) <> '- tier ') and
         (Copy(SL[i], 1, Length('- orçamento: ')) <> '- orçamento: ') and
         (Copy(SL[i], 1, Length('- teto por chamada: ')) <> '- teto por chamada: ') and
+        (Copy(SL[i], 1, Length('- maior gasto do prazo: ')) <> '- maior gasto do prazo: ') and
         (Copy(SL[i], 1, Length('- tier-0: ')) <> '- tier-0: ') and
         (Copy(SL[i], 1, Length('- autodiagnóstico: ')) <> '- autodiagnóstico: ') and
-        (Copy(SL[i], 1, Length('- **outcome_stages:** ')) <> '- **outcome_stages:** ') then
+        (Copy(SL[i], 1, Length('- **outcome_stages:** ')) <> '- **outcome_stages:** ') and
+        (Pos('paralelo: P=', SL[i]) = 0) and (Pos(' lote ', SL[i]) = 0) then
         Result := Result + Trim(SL[i]) + LineEnding;
   finally
     SL.Free;
@@ -359,6 +369,7 @@ var
   i, j, c, k, sec: Integer;
   Seen: Boolean;
   BrCls: string;
+  Top: TTopCall;
 begin
   Order := nil;
   for i := 0 to High(GTierCalls) do
@@ -430,12 +441,18 @@ begin
     Item.Add('probe_cap_s', PhasedCallCapS(True));
     Item.Add('capped_calls', GCappedCalls);
     Item.Add('retried_calls', GRetriedCalls);
+    if GPhasedParallel >= 1 then
+      Item.Add('parallel', GPhasedParallel);
     { 5.36 contract 10: stage 1 and the LLM apart, when the LLM budget started after stage 1 }
     if PhasedLlmStarted and (GStage1S >= 0) then
     begin
       Item.Add('stage1_s', GStage1S);
       Item.Add('llm_elapsed_s', GLlmElapsedS);
     end;
+    { #553: which call spent the budget, only when the budget or the per-call cap cut something }
+    Top := PhasedTopCall;
+    if Top.Found then
+      Item.Add('top_call', TopCallJson(Top) as TJSONData);
     Root.Add('budget', Item as TJSONData);
   end;
   Arr := TJSONArray.Create;
@@ -451,7 +468,7 @@ function BuildReportCore(const MxRun: TPhasedMatrixRun; const Status: string;
 var
   Root, CountersObj, OpItem: TJSONObject;
   ClaimsArr, TiersArr, OpArr: TJSONArray;
-  Item: TJSONObject;
+  Item, KpObj: TJSONObject;
   ci, i: Integer;
   TierSet: TStringList;
   PrVal: string;
@@ -488,6 +505,10 @@ begin
     else
       CountersObj.Add('skipped_by_cap', SkippedByCap);
     CountersObj.Add('format_errors', FormatErrors);
+    { keen-platypus#533: the syntax claims the KP refuted or could not check against the real file }
+    CountersObj.Add('redaction_artifacts', CountRedactionArtifacts(Verdicts));
+    CountersObj.Add('syntax_false_positives', CountSyntaxFalsePositives(Verdicts));
+    CountersObj.Add('syntax_unchecked', CountSyntaxUnchecked(Verdicts));
     Root.Add('counters', CountersObj as TJSONData);
     ClaimsArr := TJSONArray.Create;
     for i := 0 to High(MxRun.Isolated) do
@@ -529,14 +550,25 @@ begin
       if ci <= High(Verdicts) then
       begin
         Item.Add('verdict', KpJsonStr(ReportVerdictLabel(Verdicts[ci].Kind)));
+        Evidence := '';
+        Refutation := '';
         if Verdicts[ci].Kind = 'CONFIRMED' then
           Evidence := Verdicts[ci].Note
-        else
-          Evidence := '';
-        if Verdicts[ci].Kind = 'REFUTED' then
-          Refutation := Verdicts[ci].Note
-        else
-          Refutation := '';
+        else if Verdicts[ci].Kind = 'REFUTED' then
+          if Verdicts[ci].KpCheck <> '' then
+          begin
+            Evidence := Verdicts[ci].Note;
+            Refutation := Verdicts[ci].KpReason;
+          end
+          else
+            Refutation := Verdicts[ci].Note;
+        if Verdicts[ci].KpCheck <> '' then
+        begin
+          KpObj := TJSONObject.Create;
+          KpObj.Add('kind', KpJsonStr(Verdicts[ci].KpCheck));
+          KpObj.Add('reason', KpJsonStr(Verdicts[ci].KpReason));
+          Item.Add('kp_check', KpObj as TJSONData);
+        end;
       end
       else
       begin
@@ -627,6 +659,8 @@ begin
           Item.Add('total_tokens', GCalls[i].TotalTok);
         end;
         Item.Add('ok', GCalls[i].Ok);
+        if GCalls[i].FileCount > 1 then
+          Item.Add('files', GCalls[i].FileCount);
         if (not GCalls[i].Ok) and (GCalls[i].Failure <> '') then
           Item.Add('failure', KpJsonStr(GCalls[i].Failure));
         ClaimsArr.Add(Item);
@@ -670,6 +704,61 @@ function BuildPhasedReviewReportJSONEx(const MxRun: TPhasedMatrixRun; const Stat
 begin
   Result := BuildReportCore(MxRun, Status, FilesReviewed, 0, Confirmed, Refuted, Unverified,
     FormatErrors, All, Verdicts, VerdictProf, VerdictStage, Extras);
+end;
+
+procedure MatrixPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileName, Scanner, DiffText,
+  PriorText: string; MaxClaims: Integer; out Names, Values: TStrArr);
+begin
+  if Run.Mode = pmmBase then
+  begin
+    Names := ['base_ref', 'repo', 'title', 'base_sha', 'head_sha', 'file', 'scanner', 'diff',
+      'max_claims', 'prior_claims'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, Run.BaseSHA, Run.HeadSHA, FileName, Scanner,
+      DiffText, IntToStr(MaxClaims), PriorText];
+  end
+  else
+  begin
+    Names := ['pr', 'repo', 'title', 'file', 'scanner', 'diff', 'max_claims', 'prior_claims'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, FileName, Scanner, DiffText, IntToStr(MaxClaims),
+      PriorText];
+  end;
+end;
+
+procedure MatrixBatchPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileList, DiffBlock, ScanBlock,
+  PriorBlock: string; MaxClaims: Integer; out Names, Values: TStrArr);
+begin
+  if Run.Mode = pmmBase then
+  begin
+    Names := ['base_ref', 'repo', 'title', 'base_sha', 'head_sha', 'file', 'scanner', 'diff',
+      'max_claims', 'prior_claims'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, Run.BaseSHA, Run.HeadSHA, FileList, ScanBlock,
+      DiffBlock, IntToStr(MaxClaims), PriorBlock];
+  end
+  else
+  begin
+    Names := ['pr', 'repo', 'title', 'file', 'scanner', 'diff', 'max_claims', 'prior_claims'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, FileList, ScanBlock, DiffBlock, IntToStr(MaxClaims),
+      PriorBlock];
+  end;
+end;
+
+procedure MatrixPerClaimPromptKeys(const Run: TPhasedMatrixRun; const Claim: TClaim;
+  const EvidenceNote, PriorText: string; out Names, Values: TStrArr);
+begin
+  if Run.Mode = pmmBase then
+  begin
+    Names := ['base_ref', 'repo', 'title', 'base_sha', 'head_sha', 'file', 'claim_loc',
+      'claim_severity', 'claim_text', 'evidence_note', 'prior_verdicts'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, Run.BaseSHA, Run.HeadSHA,
+      ClaimFileOf(Claim.Loc), Claim.Loc, Claim.Severity, Claim.Text, EvidenceNote, PriorText];
+  end
+  else
+  begin
+    Names := ['pr', 'repo', 'title', 'file', 'claim_loc', 'claim_severity', 'claim_text',
+      'evidence_note', 'prior_verdicts'];
+    Values := [Run.SubjectRef, Run.Repo, Run.Title, ClaimFileOf(Claim.Loc), Claim.Loc,
+      Claim.Severity, Claim.Text, EvidenceNote, PriorText];
+  end;
 end;
 
 end.

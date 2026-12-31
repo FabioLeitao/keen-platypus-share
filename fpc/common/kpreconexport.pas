@@ -149,7 +149,7 @@ begin
     'date: ' + DateStr + LineEnding +
     'target: "' + Target + '"' + LineEnding +
     'tool: "' + Tool + '"' + LineEnding +
-    'authorization: "Authorized security research on operator''s own home lab network — purple-team/blue-team recon exercise"' + LineEnding +
+    'authorization: "Authorized security research on operator''s own home lab network — blue-team recon exercise"' + LineEnding +
     'scope: "Read-only recon only, no exploitation performed"' + LineEnding +
     'duration: "' + Dur + '"' + LineEnding +
     '---' + LineEnding + LineEnding +

@@ -221,13 +221,21 @@ begin
   end;
 end;
 
+{ the git that gitleaks runs failed: gitleaks logs '[git] fatal: ...' and error="stderr is not
+  empty" (8.30.1), then still exits 0 }
+function GitleaksGitFailed(const Log: string): Boolean;
+begin
+  Result := (Pos('[git] fatal:', Log) > 0) or (Pos('stderr is not empty', Log) > 0);
+end;
+
 procedure RunTrustedGitleaks(const ArgTarget, JsonDest: string; TimeoutS: Integer;
   var TextOut: string; var ExitCode: Integer);
 var
   Bin, Top, BareParent, Bare, Err, Combined, Cfg, Ign: string;
   Code: Integer;
-  Saved: TStringList;
+  Saved, ChildEnv: TStringList;
 begin
+  ChildEnv := nil;
   if KpGetenv('KP_CODE_REVIEW_SECRET_READY') <> '1' then
   begin
     TextOut := TextOut + '[!] gitleaks: config da base indisponivel, pulando' + LineEnding;
@@ -262,17 +270,19 @@ begin
       call and for the scan, then restore. }
     SaveClearEnv(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
       'GIT_OBJECT_DIRECTORY', 'GITLEAKS_CONFIG', 'GITLEAKS_CONFIG_TOML'], Saved);
+    Code := -1;
+    Combined := '';
     if not RunCapture('git', ['-C', Top, 'rev-parse', '--show-toplevel'], 10000,
       Combined, Code) or (Code <> 0) then
     begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
+      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando (rev-parse exit ' + IntToStr(Code) + ': ' + Trim(Combined) + ')' + LineEnding;
       ExitCode := ExitCRFail;
       Exit;
     end;
     Top := Trim(Combined);
     if not MakePrivateTempDir('kp-gl-bare-', BareParent, Err) then
     begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
+      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando (tempdir: ' + Err + ')' + LineEnding;
       ExitCode := ExitCRFail;
       Exit;
     end;
@@ -282,23 +292,40 @@ begin
     if not RunCapture('git', ['clone', '--bare', '--no-hardlinks', '--', Top, Bare],
       120000, Combined, Code) or (Code <> 0) then
     begin
-      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando' + LineEnding;
+      TextOut := TextOut + '[!] gitleaks: clone bare falhou, pulando (clone exit ' + IntToStr(Code) + ': ' + Trim(Combined) + ')' + LineEnding;
       ExitCode := ExitCRFail;
       Exit;
     end;
     Cfg := KpGetenv('KP_CODE_REVIEW_GITLEAKS_CONFIG');
     Ign := KpGetenv('KP_CODE_REVIEW_GITLEAKS_IGNORE');
-    RunCaptureExDir(Bin, ['git', '.', '-c', Cfg, '-i', Ign, '--no-banner',
+    { 5.51 (#543): the git inside gitleaks must not read the host git config.
+      safe.bareRepository=explicit there refuses the bare clone. Same forced
+      pair as the Go adapter (scannerEnvForced), for this process only. }
+    ChildEnv := TStringList.Create;
+    ChildEnv.Add('GIT_CONFIG_GLOBAL=/dev/null');
+    ChildEnv.Add('GIT_CONFIG_NOSYSTEM=1');
+    RunCaptureExDirEnv(Bin, ['git', '.', '-c', Cfg, '-i', Ign, '--no-banner',
       '--redact', '--exit-code', '1', '--report-format', 'json',
-      '--report-path', JsonDest], TimeoutS * 1000, '', Bare, Combined, Code);
+      '--report-path', JsonDest], TimeoutS * 1000, '', Bare, ChildEnv, Combined, Code);
     if (Code <> 0) and (Code <> 1) then
     begin
       if FileExists(JsonDest) then
         DeleteFile(JsonDest);
       TextOut := TextOut + 'gitleaks: exit ' + IntToStr(Code) + LineEnding;
       ExitCode := ExitCRFail;
+    end
+    else if GitleaksGitFailed(Combined) then
+    begin
+      { gitleaks 8.30.1 exits 0 with an empty report when its git fails: that
+        scan never read the history, so it is a failure, not a clean scan }
+      if FileExists(JsonDest) then
+        DeleteFile(JsonDest);
+      TextOut := TextOut + '[!] gitleaks: o git falhou durante a varredura, cobertura incompleta' +
+        LineEnding;
+      ExitCode := ExitCRFail;
     end;
   finally
+    ChildEnv.Free;
     RestoreEnv(Saved);
     Saved.Free;
     if BareParent <> '' then

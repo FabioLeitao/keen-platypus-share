@@ -17,6 +17,11 @@ func run(args []string) int {
 		return 1
 	}
 	target := args[1]
+	if target == "--help" || target == "-h" {
+		fmt.Fprintln(os.Stderr, "uso: kp-recon <target-único>")
+		fmt.Fprintln(os.Stderr, "RDAP e nmap de um único host autorizado. Faixa, CIDR, lista e wildcard são recusados.")
+		return 0
+	}
 	if !ValidateSingleTarget(target) {
 		return 1
 	}

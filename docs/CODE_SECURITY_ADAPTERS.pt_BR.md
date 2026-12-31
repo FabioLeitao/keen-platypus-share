@@ -81,14 +81,14 @@ Implementado em `go/kp-inventory/plan.go` (`adapterSignalIDs`). Nomes na allowli
 | --- | --- | --- |
 | `antq` | `lang.clojure` (+ variantes com ponto) | Dependências desatualizadas; reporter JSON. |
 | `bandit` | `lang.python` | |
-| `gitleaks` | Todos os sinais exceto `boundary` (repo inteiro) | O JSON de `git .` pode trazer `Commit`. Um commit hex completo é gravado com `exists_at_head` (o caminho existe no HEAD varrido, via `kpgit`). Commit vazio é hit da árvore de trabalho e omite os dois. **`history only` não significa que o segredo está seguro:** um segredo removido do HEAD continua no histórico do git e exige rotação. A flag só registra se aquele caminho existe no HEAD. |
+| `gitleaks` | Sempre planejado. Todos os sinais exceto `boundary`, ou `tree.files` quando não há nenhum | Uma versão sem o subcomando `git` ou sem `--report-path -` em stdout não é executada (`not_run`), porque gravaria um arquivo chamado `-` no alvo. O JSON de `git .` pode trazer `Commit`. Um commit hex completo é gravado com `exists_at_head` (o caminho existe no HEAD varrido, via `kpgit`). Ele lê só commits: um segredo em arquivo não rastreado, modificado ou no stage não é visto até ser commitado ([limites conhecidos](CODE_SECURITY_KNOWN_LIMITS.pt_BR.md), item 13). **`history only` não significa que o segredo está seguro:** um segredo removido do HEAD continua no histórico do git e exige rotação. A flag só registra se aquele caminho existe no HEAD. |
 | `gosec` | `lang.go` | |
 | `govulncheck` | `lang.go` | Reachability; fluxo JSON (`finding`). |
 | `hadolint` | `iac.dockerfile` | Localiza Dockerfiles no alvo. |
 | `kics` | Qualquer sinal `category: iac` | Grava `results.json` em diretório temporário. |
 | `osv-scanner` | `lockfile.*` e/ou fallback `manifest.*` | |
 | `ruff` | `lang.python` | |
-| `semgrep` | Todos os sinais exceto `boundary` | Bundle do operador via `--offline-bundle`; `MANIFEST.sha256` é verificado (#232). Bundle ausente em repo externo é `not_configured`, não `failed`. |
+| `semgrep` | Sempre planejado. Todos os sinais exceto `boundary`, ou `tree.files` quando não há nenhum | Bundle do operador via `--offline-bundle`; `MANIFEST.sha256` é verificado (#232). Bundle ausente em repo externo é `not_configured`, não `failed`. |
 | `shellcheck` | `lang.shell` | |
 | `trivy` | Qualquer sinal `category: iac` | Somente **`trivy config`** (misconfiguração). |
 | `grype` | `lockfile.*` e/ou `manifest.*` | SCA do diretório alvo. `GRYPE_DB_AUTO_UPDATE=false`. |

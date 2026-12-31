@@ -191,6 +191,21 @@ Do not emit until a future minor bump documents them:
 `tools[].version` is required when coverage is `completed` or `failed` (the tool ran). It may be empty
 for `not_installed`, `not_authorized`, `not_applicable`, or `not_configured`.
 
+### Coverage rows without an adapter
+
+`kp-code-security` adds these `tools[]` rows from the inventory. They use existing fields only
+(`coverage_reason` and `module`, `schema_version` ≥ `1.4`), so there is no new minor.
+
+| Row | Coverage | Meaning |
+| --- | --- | --- |
+| `kp-base-image-eol` | `not_run` | A Dockerfile `FROM` names a base image past end of life. `coverage_reason` starts with `advisory data may be incomplete: base image EOL`. **`Verdict()` is `incomplete`, never `clean`** (#443). |
+| `kp-base-image-eol` | `not_applicable` | No EOL image was found, but some image could not be judged, or the EOL table is stale. The reason says which. The verdict does not change. |
+| `kp-language-coverage` | `not_applicable` | Source files of the listed languages were seen by extension, with no inventory signal (#442). The verdict does not change. |
+
+`tools[].version` of `kp-base-image-eol` is the day the EOL table was last checked. No row is written
+when there is nothing to declare. `report.md` and `report.sarif` repeat each row in English and pt-BR.
+Rules and limits: [CODE_SECURITY_KNOWN_LIMITS.md](CODE_SECURITY_KNOWN_LIMITS.md) item 11.
+
 ## Egress (`egress`)
 
 | State | Rules |

@@ -33,6 +33,8 @@ type
     HaveCmd: Boolean;    { exec: the process of the call }
     Cmd: TStringArray;   { already through PhasedLogCmd }
     ExitCode: Integer;
+    Job: Integer;        { 5.45: log index; 0 = omit job/slot (P = 1) }
+    Slot: Integer;
   end;
 
   { the last line (ev: outcome) }
@@ -90,7 +92,7 @@ procedure PhasedLogOutcome(const O: TPhasedLogOutcome);
   the file or the claim after it; with exec, the process kept by PhasedLogResumeTools }
 procedure PhasedLogLadder(const StageLabel: string; Probe: Boolean; Tier: Integer; const Profile: string;
   Exec: Boolean; const Res, Reason: string; Ms: Int64; HaveCmd: Boolean; const Cmd: TStringArray;
-  ExitCode: Integer);
+  ExitCode, LogJob, LogSlot: Integer);
 
 { the 5.25 outcome and the tier-0 state of the run in course, for the outcome line (with or without --json-out) }
 procedure PhasedLogResetRun;
@@ -293,6 +295,11 @@ begin
     Result := Result + ',"reason":' + JStr(C.Reason);
   if C.HaveCmd then
     Result := Result + ',"cmd":' + CmdJson(C.Cmd) + ',"exit":' + IntToStr(C.ExitCode);
+  if (C.Job >= 1) and (C.Slot >= 1) then
+  begin
+    Result := Result + ',"job":' + IntToStr(C.Job);
+    Result := Result + ',"slot":' + IntToStr(C.Slot);
+  end;
   Result := Result + '}';
 end;
 
@@ -537,7 +544,7 @@ end;
 
 procedure PhasedLogLadder(const StageLabel: string; Probe: Boolean; Tier: Integer; const Profile: string;
   Exec: Boolean; const Res, Reason: string; Ms: Int64; HaveCmd: Boolean; const Cmd: TStringArray;
-  ExitCode: Integer);
+  ExitCode, LogJob, LogSlot: Integer);
 var
   C: TPhasedModelCall;
   P: Integer;
@@ -570,6 +577,8 @@ begin
   C.HaveCmd := Exec and HaveCmd;
   C.Cmd := Cmd;
   C.ExitCode := ExitCode;
+  C.Job := LogJob;
+  C.Slot := LogSlot;
   PhasedLogModel(C);
 end;
 

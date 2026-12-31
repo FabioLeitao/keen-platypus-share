@@ -54,10 +54,14 @@ func RenderSARIF(receipt *kpreceipt.RunReceipt, opts Options) ([]byte, error) {
 			inv.Properties["kp_tool_version"] = tool.Version
 		}
 		if tool.Coverage != kpreceipt.CoverageCompleted {
+			text := fmt.Sprintf("tool %s coverage %s", tool.Name, tool.Coverage)
+			if notice := coverageNoticeText(tool); notice != "" {
+				text += ": " + notice
+			}
 			inv.ToolExecutionNotifications = []sarifNotification{{
 				Descriptor: sarifDescriptor{ID: "kp/coverage-" + string(tool.Coverage)},
 				Level:      "error",
-				Message:    sarifText{Text: fmt.Sprintf("tool %s coverage %s", tool.Name, tool.Coverage)},
+				Message:    sarifText{Text: text},
 			}}
 		}
 		run.Invocations = append(run.Invocations, inv)
@@ -106,15 +110,21 @@ func appendSuppressedSARIFResult(run *sarifRun, rules map[string]sarifRule, f kp
 }
 
 func appendCoverageIncompleteResult(run *sarifRun, rules map[string]sarifRule, receipt *kpreceipt.RunReceipt) {
-	var names []string
+	var names, notices []string
 	for _, tool := range receipt.Tools {
 		if tool.Coverage != kpreceipt.CoverageCompleted && tool.Coverage != kpreceipt.CoverageNotApplicable {
 			names = append(names, tool.Name+":"+string(tool.Coverage))
+			if notice := coverageNoticeText(tool); notice != "" {
+				notices = append(notices, notice)
+			}
 		}
 	}
 	msg := "coverage incomplete"
 	if len(names) > 0 {
 		msg = "coverage incomplete: " + strings.Join(names, ", ")
+	}
+	if len(notices) > 0 {
+		msg += ". " + strings.Join(notices, " ")
 	}
 	ensureSARIFRule(rules, sarifRuleCoverageIncomplete)
 	run.Results = append(run.Results, sarifResult{

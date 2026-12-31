@@ -54,6 +54,7 @@ de CI. Integração em workflow do GitHub aguarda #265 (dev repo issues #265)
 | Tema                        | Inglês                            | Português (pt-BR)                             |
 | ----                        | ------                            | -----------------                             |
 | Visão do projeto            | [README.md](../README.md)         | [README.pt_BR.md](../README.pt_BR.md)         |
+| Registro de mudanças | [CHANGELOG.md](../CHANGELOG.md) | [CHANGELOG.pt_BR.md](../CHANGELOG.pt_BR.md) |
 | Instalação e toolchain      | [SETUP.md](../SETUP.md)           | [SETUP.pt_BR.md](../SETUP.pt_BR.md)           |
 | Uma missão ponta a ponta    | [QUICKSTART.md](../QUICKSTART.md) | [QUICKSTART.pt_BR.md](../QUICKSTART.pt_BR.md) |
 | Regras de runtime do agente | [AGENTS.md](../AGENTS.md)         | — (somente inglês)                            |

@@ -30,6 +30,7 @@ type
     procedure TestD52810FinallyRefusal;
     procedure TestD52810RefusalLine;
     procedure TestD52810GroundingReason;
+    procedure TestD54522ModelJobSlot;
   end;
 
 implementation
@@ -199,6 +200,8 @@ begin
   Result.HaveCmd := HaveCmd;
   Result.Cmd := Arr(['zero', 'exec']);
   Result.ExitCode := 0;
+  Result.Job := 0;
+  Result.Slot := 0;
 end;
 
 { D5.28-4: every ev with its fields and nothing else }
@@ -576,6 +579,35 @@ begin
   AssertEquals('repo_mismatch', GroundingRefusalReason('repo_mismatch: origin x'));
   AssertEquals('checkout_missing', GroundingRefusalReason('checkout_missing: sem checkout'));
   AssertEquals('checkout_missing', GroundingRefusalReason('outra coisa'));
+end;
+
+{ D5.45-22 (keen-platypus#533): job and slot on model lines when P > 1 only }
+procedure TTestPhasedLog528.TestD54522ModelJobSlot;
+var
+  M: TPhasedModelCall;
+  O: TJSONObject;
+  K: string;
+begin
+  M := Model528('ok', '', False);
+  O := ParseLine(PhasedLogModelLine(7, M));
+  try
+    K := Keys(O);
+    AssertEquals(0, Pos('job', K));
+    AssertEquals(0, Pos('slot', K));
+  finally
+    O.Free;
+  end;
+  M.Job := 2;
+  M.Slot := 1;
+  O := ParseLine(PhasedLogModelLine(8, M));
+  try
+    AssertEquals(2, O.Integers['job']);
+    AssertEquals(1, O.Integers['slot']);
+    AssertTrue(Assigned(O.Find('job')));
+    AssertTrue(Assigned(O.Find('slot')));
+  finally
+    O.Free;
+  end;
 end;
 
 initialization

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -168,4 +169,109 @@ type brokenOnce struct{}
 
 func (brokenOnce) Write([]byte) (int, error) {
 	return 0, &os.PathError{Op: "write", Path: "stdout", Err: errBrokenPipeForTest()}
+}
+
+// The redaction of what goes to an external model replaces only the secret value: quotes, commas,
+// brackets and the rest of the line stay, so the redacted code keeps its syntax. Before, the key's
+// closing quote, the value's quotes and the trailing comma went with the value, and a model read the
+// result as an unterminated string (a false CRITICAL on data-boar#2436, tests/...:143).
+func TestKVSecretKeepsSyntax(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"json/dict, the field of the false positive",
+			`        "password": "secret",`, `        "password": "[REDACTED:secret]",`},
+		{"python dict, single quotes",
+			`cfg = {'password': 'hunter2', 'host': 'h'}`, `cfg = {'password': '[REDACTED:secret]', 'host': 'h'}`},
+		{"python kwarg, quoted", `connect(password="hunter2", host="h")`,
+			`connect(password="[REDACTED:secret]", host="h")`},
+		{"key=value, unquoted inside a call", `connect(password=s3cr3t, host="h")`,
+			`connect(password=[REDACTED:secret], host="h")`},
+		{"key=value, trailing semicolon", `password=abc;`, `password=[REDACTED:secret];`},
+		{"key=value, balanced brackets stay in the value", `password = os.environ["X"]`,
+			`password = [REDACTED:secret]`},
+		{"yaml, unquoted", `  password: hunter2`, `  password: [REDACTED:secret]`},
+		{"yaml, quoted with spaces and a comment", `  password: "hunter 2"  # c`,
+			`  password: "[REDACTED:secret]"  # c`},
+		{"hash arrow", `  'password' => 'x1',`, `  'password' => '[REDACTED:secret]',`},
+		{"comparison", `if password == "x1":`, `if password == "[REDACTED:secret]":`},
+		{"escaped quote inside the value", `"password": "a\"b c",`, `"password": "[REDACTED:secret]",`},
+		{"two secrets on one line", `{"token": "t1", "user": "u", "api_key": "k1"}`,
+			`{"token": "[REDACTED:secret]", "user": "u", "api_key": "[REDACTED:secret]"}`},
+		{"authorization header", `Authorization: Bearer abc.def`, `Authorization: [REDACTED:auth]`},
+		{"authorization inside a dict", `headers = {"Authorization": "Bearer abc.def"}`,
+			`headers = {"Authorization": "Bearer [REDACTED:auth]"}`},
+	}
+	for _, c := range cases {
+		got := strings.TrimSuffix(redactString(c.in+"\n"), "\n")
+		if got != c.want {
+			t.Errorf("%s:\n  in   %s\n  got  %s\n  want %s", c.name, c.in, got, c.want)
+		}
+	}
+}
+
+// The repro of the false positive, as three lines of a Python dict: only the value changes.
+func TestKVSecretDictBlockRepro(t *testing.T) {
+	in := "        \"user\": \"reader\",\n        \"password\": \"secret\",\n    }\n"
+	want := "        \"user\": \"reader\",\n        \"password\": \"[REDACTED:secret]\",\n    }\n"
+	if got := redactString(in); got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A JSON document stays valid JSON after the redaction, and the secret field holds the marker.
+func TestKVSecretJSONStaysValid(t *testing.T) {
+	in := `{"user": "reader", "password": "se\"cret, with spaces", "client_secret": "cs", "n": 1}`
+	out := strings.TrimSuffix(redactString(in+"\n"), "\n")
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("redacted JSON does not parse: %v\n%s", err, out)
+	}
+	if doc["password"] != "[REDACTED:secret]" || doc["client_secret"] != "[REDACTED:secret]" {
+		t.Fatalf("secret fields: %v", doc)
+	}
+	if doc["user"] != "reader" || doc["n"] != float64(1) {
+		t.Fatalf("other fields changed: %v", doc)
+	}
+}
+
+// Fail-closed: keeping the syntax never leaks part of a secret.
+// The secret word itself must not survive either (the leak strings above are its tails).
+func TestKVSecretTripleQuotesKeepSyntax(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`password = """secret"""`, `password = """[REDACTED:secret]"""`},
+		{`password = '''secret'''`, `password = '''[REDACTED:secret]'''`},
+		{`password = """open`, `password = """[REDACTED:secret]`},
+	} {
+		if got := strings.TrimSuffix(redactString(c.in+"\n"), "\n"); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestKVSecretNoPartialLeak(t *testing.T) {
+	for _, c := range []struct{ in, leak string }{
+		{`"password": "my secret pass",`, "secret pass"},
+		{`"password": "a\"b c",`, "b c"},
+		{`"password": "abc def`, "def"},    // unterminated on this line: the rest of the line goes
+		{`password=abc,def`, "def"},        // a comma inside an unquoted value is the value's
+		{`password: hunter2,tail`, "tail"}, // same, YAML
+		{`token = 'x1 y2`, "y2"},           // unterminated single quote
+		// security review of the harness: a closed quoted match must never stop short of the value
+		{`password = """secret"""`, "secret\"\"\""}, // triple double quotes
+		{`password = '''secret'''`, "secret'''"},    // triple single quotes
+		{`"password": ""secret",`, "secret\","},     // empty string, then text
+		{`password = "a"tail2`, "tail2"},            // closed string glued to more text
+		{`password = """s1 s2""" + x`, "s2"},        // triple quotes with a space inside
+		// second security review of the harness: a secret after a skipped value is still redacted
+		{`x = """a""" password=segredo1`, "segredo1"},
+		{`x = '''a''' token: "segredo2"`, "segredo2"},
+		{`password = """a""" token: "segredo3"`, "segredo3"},
+		{`password = "a", token = "segredo4"`, "segredo4"},
+		{`password: """a""", secret: segredo5`, "segredo5"},
+		{`password = """a token: 'b""" secret=segredo6'`, "segredo6"}, // a skipped match swallows the next key
+	} {
+		out := redactString(c.in + "\n")
+		if strings.Contains(out, c.leak) || !strings.Contains(out, "[REDACTED:secret]") {
+			t.Errorf("leak or no marker for %q: %q", c.in, out)
+		}
+	}
 }

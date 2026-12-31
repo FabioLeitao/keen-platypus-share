@@ -551,8 +551,8 @@ func TestLogSarifToLynx_SendsRealQuatiSchema(t *testing.T) {
 	if rec.Excerpt != "report body here" {
 		t.Fatalf("excerpt = %q, want %q", rec.Excerpt, "report body here")
 	}
-	if rec.ExcerptStatus != "ok" {
-		t.Fatalf("excerptStatus = %q, want \"ok\"", rec.ExcerptStatus)
+	if rec.ExcerptStatus != "EXCERPT_OK" { // único valor que latent-lynx/src/quati.rs aceita (#545)
+		t.Fatalf("excerptStatus = %q, want \"EXCERPT_OK\"", rec.ExcerptStatus)
 	}
 	if !strings.Contains(rec.RelPath, "run-123") {
 		t.Fatalf("relPath = %q, expected it to contain the run id", rec.RelPath)

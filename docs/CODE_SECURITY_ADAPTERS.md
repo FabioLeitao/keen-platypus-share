@@ -82,14 +82,14 @@ Mapping is implemented in `go/kp-inventory/plan.go` (`adapterSignalIDs`). Host a
 | --- | --- | --- |
 | `antq` | `lang.clojure` (+ dotted variants) | Outdated-deps signal; JSON reporter. |
 | `bandit` | `lang.python` | |
-| `gitleaks` | All non-`boundary` signals (repo-wide) | `git .` JSON may include `Commit`. A full hex commit is stored with `exists_at_head` (path exists at the scanned HEAD via `kpgit`). An empty commit is a working-tree hit and omits both. **`history only` does not mean the secret is safe:** a secret removed from HEAD stays in git history and must be rotated. The flag only records whether that path exists at HEAD. |
+| `gitleaks` | Always planned. All non-`boundary` signals, or `tree.files` when there is none | A release without the `git` subcommand or without `--report-path -` on stdout is not run (`not_run`), because it would write a file named `-` into the target. `git .` JSON may include `Commit`. A full hex commit is stored with `exists_at_head` (path exists at the scanned HEAD via `kpgit`). It reads commits only: a secret in an untracked, modified, or staged file is not seen until it is committed ([known limits](CODE_SECURITY_KNOWN_LIMITS.md), item 13). **`history only` does not mean the secret is safe:** a secret removed from HEAD stays in git history and must be rotated. The flag only records whether that path exists at HEAD. |
 | `gosec` | `lang.go` | |
 | `govulncheck` | `lang.go` | Reachability; JSON stream (`finding` records). |
 | `hadolint` | `iac.dockerfile` | Finds Dockerfiles under target. |
 | `kics` | Any `category: iac` signal | Writes `results.json` under a temp output dir. |
 | `osv-scanner` | `lockfile.*` and/or `manifest.*` fallback | |
 | `ruff` | `lang.python` | |
-| `semgrep` | All non-`boundary` signals | Operator bundle via `--offline-bundle`; `MANIFEST.sha256` is verified (#232). A missing bundle on an external repo is `not_configured`, not `failed`. |
+| `semgrep` | Always planned. All non-`boundary` signals, or `tree.files` when there is none | Operator bundle via `--offline-bundle`; `MANIFEST.sha256` is verified (#232). A missing bundle on an external repo is `not_configured`, not `failed`. |
 | `shellcheck` | `lang.shell` | |
 | `trivy` | Any `category: iac` signal | **`trivy config` only** (misconfiguration). |
 | `grype` | `lockfile.*` and/or `manifest.*` | Filesystem SCA of the target directory. `GRYPE_DB_AUTO_UPDATE=false`. |

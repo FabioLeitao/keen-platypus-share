@@ -31,3 +31,14 @@ This page states what the current `kp-code-security` pre-PR release does **not**
 10. **Open questions (F3.4 / #242, not decided in this slice).**
    - **Skills router:** whether `skills/code-security` (or an equivalent harness router) becomes the operator-facing entry for module runs — no `SKILL.md` changes until that decision lands.
    - **Agent / prompt-file inventory (recon 242-5):** signals for which prompt files and agent roles participate in LLM-backed modules are tracked separately; not documented here.
+
+11. **End-of-life base images (#443).** No adapter scans an image. `kp-code-security` only compares each Dockerfile `FROM` with `go/kp-inventory/baseimage/eol_table.json`, offline.
+   - **Date used:** the last day of free public security support, which for Debian is the end of LTS. Paid support (ESM, ELTS) does not count. Each distribution in the table has its source URL and date.
+   - **Judged:** Docker Official Images and the distributions' own repositories, including tags that name the distribution (`python:3.8-slim-buster`). Every stage counts. `ARG` defaults declared before the first `FROM` are expanded; a `--build-arg` value is not known.
+   - **Not judged:** other images, a digest without a tag, an `ARG` without a value, and `COPY --from=<image>`. The first three are declared on the receipt. With a tag and a digest, the tag is trusted.
+   - **Moving tags** (`debian:stable`, `latest`) count as supported, even if the locally cached image is old.
+   - **Stale table:** past 180 days without a new check, a run with a Dockerfile says so in `coverage_reason`. To refresh it, check each `source` again and update `verified_at`.
+
+12. **Clojure dependencies (#442).** `osv-scanner` and `grype` do not read `deps.edn`, `project.clj`, `bb.edn`, or `shadow-cljs.edn`. When these are the only manifests and there is no lockfile, `osv-scanner` is `failed` and `grype` is `not_run`, so the run is `incomplete`. When another manifest or lockfile is present, the receipt does not say that the Clojure dependencies were left out.
+
+13. **Uncommitted secrets (#442).** `gitleaks git` reads commits only. A secret in an untracked, modified, or staged file is not found, and the run can still end `clean` with **no warning**. The `git-tracked-and-untracked-not-ignored` scan scope does not apply to gitleaks. Commit before a run whose verdict you rely on, or run `gitleaks dir .` as well.

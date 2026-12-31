@@ -23,6 +23,8 @@ var
   GLastCallModel: TCallModel;
   GLastCallProfile: string;
   GLastCallMade: Boolean;
+  { keen-platypus#533: the prompt that call sent, redacted when the tier is external (kpphasedredaction) }
+  GLastSentPrompt: string;
 
 { laAny accepts any non-empty harness answer. laVerdict and laClaims are the
   format_error contracts: a miss climbs the ladder instead of counting as a review. }
@@ -43,13 +45,13 @@ function RunLadder(const StageLabel: string; const Names: TStrArr; const Profile
   Acp: TAcpHelper; AllowExternal: Boolean; const Cwd, Prompt, Model, Effort, ExecProfile, Mode, LastOwn,
   ParentFile, SessPrefix: string; TimeoutS, MaxTurns: Integer; var SessSeq: Integer; Log: TStringList;
   out Res: TCallResult; out UsedProfile, OwnSess: string; Answer: TLadderAnswer;
-  var FormatErrors: Integer): Boolean;
+  var FormatErrors: Integer; IsProbe: Boolean = False): Boolean;
 
 implementation
 
 uses
   fpjson, jsonparser, DateUtils, kpreviewtier0, kpsecuretemp, kpphasedreportcomment, kpsqlitero, kpphasedlog,
-  kpphasedrefusal, kpphasedmatrix, kpphasedrunstate;
+  kpphasedrefusal, kpphasedmatrix, kpphasedrunstate, kpphasedladderstep, kpphasedllmpool;
 
 { What leaves the machine for an external profile goes through kp-redact first (the anti-leak
   filter, RE2, fail-closed): when it is missing or fails, the tier is skipped, never sent as is. }
@@ -70,7 +72,8 @@ begin
     laClaims:
       begin
         Claims := ParseClaimsEx(Text, 64, Dropped);
-        Result := (Length(Claims) > 0) or AnswerSaysNoClaims(Text);
+        { contract 12: a batch may answer only with NO_CLAIMS|<file> lines; per-file coverage decides the rest }
+        Result := (Length(Claims) > 0) or AnswerSaysNoClaims(Text) or AnswerHasFileNoClaims(Text);
         if not Result then
           Why := 'resposta sem CLAIM válido nem NO_CLAIMS';
       end;
@@ -102,14 +105,17 @@ function RunLadder(const StageLabel: string; const Names: TStrArr; const Profile
   Acp: TAcpHelper; AllowExternal: Boolean; const Cwd, Prompt, Model, Effort, ExecProfile, Mode, LastOwn,
   ParentFile, SessPrefix: string; TimeoutS, MaxTurns: Integer; var SessSeq: Integer; Log: TStringList;
   out Res: TCallResult; out UsedProfile, OwnSess: string; Answer: TLadderAnswer;
-  var FormatErrors: Integer): Boolean;
+  var FormatErrors: Integer; IsProbe: Boolean): Boolean;
 var
-  i, Attempted, ConsentSkips, BreakerSkips, DropN, k, CallTimeout, CallRec, CapS: Integer;
-  Shown, How, Reason, SendPrompt, Egress, RErr, Why, BrCls, Cls, CutTxt: string;
-  LastFormat, BudgetStop, Clipped: Boolean;
-  { 5.44: the per-call cap, its cut and the one retry of the ladder }
-  CapBound, LastCapCut, AlreadyRetried, RetryNow, IsRetry: Boolean;
-  Remaining: Int64;
+  i, Attempted, k, CallTimeout, CallRec, CapS: Integer;
+  Shown, How, Reason, SendPrompt, Egress, Cls: string;
+  Clipped: Boolean;
+  CapBound, IsRetry: Boolean;
+  Cur: TLadderCursor;
+  Ctx: TLadderContext;
+  Spec: TLadderCallSpec;
+  Step: TLadderStepKind;
+  StopOk, StopRun: Boolean;
   Plan: TSessionPlan;
   Ext: Boolean;
   PreSess, CallSess, EvPath, EvWhy, UsageSrc, ModelTxt: string;
@@ -125,6 +131,7 @@ var
   LHave: Boolean;
   LCmd: TStringArray;
   LExit: Integer;
+  ParallelForcedNew: Boolean;
 
   function ProfileModelOf(const N: string): string;
   var
@@ -144,11 +151,14 @@ var
   procedure LadderLine(const Outcome, Why: string; Ms: Int64);
   var
     O: string;
+    LogJob, LogSlot: Integer;
   begin
     O := Outcome;
     if (O = 'failed') and (Why = 'format_error') then
       O := 'invalid';
-    PhasedLogLadder(StageLabel, GLadderProbe, i + 1, Shown, Acp = nil, O, Why, Ms, LHave, LCmd, LExit);
+    LadderLogJobSlot(Ctx, LogJob, LogSlot);
+    PhasedLogLadder(StageLabel, IsProbe, i + 1, Shown, Acp = nil, O, Why, Ms, LHave, LCmd, LExit, LogJob,
+      LogSlot);
   end;
 
 begin
@@ -161,18 +171,21 @@ begin
   CallT0 := 0;
   GLastCallMade := False;
   GLastCallProfile := '';
+  GLastSentPrompt := '';
   OwnSess := '';
   Result := False;
   Attempted := 0;
-  ConsentSkips := 0;
-  BreakerSkips := 0;
-  LastFormat := False;
-  BudgetStop := False;
-  LastCapCut := False;
-  AlreadyRetried := False;
-  RetryNow := False;
-  IsRetry := False;
-  CapBound := False;
+  LadderInit(Cur);
+  Ctx := Default(TLadderContext);
+  Ctx.IsProbe := IsProbe;
+  Ctx.StageLabel := StageLabel;
+  Ctx.Names := Names;
+  Ctx.Profiles := Profiles;
+  Ctx.AllowExternal := AllowExternal;
+  Ctx.Prompt := Prompt;
+  Ctx.TimeoutS := TimeoutS;
+  Ctx.Acp := Acp;
+  Ctx.Log := Log;
   Res.Ok := False;
   Res.Text := '';
   Res.Code := 1;
@@ -189,102 +202,34 @@ begin
   Res.ConsentDenied := False;
   Res.Failure := '';
   Res.Reason := '';
-  { 5.44: a while, so the one retry of a call cut by the cap runs the same tier again, through every gate
-    below, before the next tier; Continue and Break keep their meaning }
-  i := -1;
   while True do
   begin
-    if RetryNow then
-    begin
-      RetryNow := False;
-      IsRetry := True;
-    end
-    else
-    begin
-      Inc(i);
-      IsRetry := False;
-    end;
-    if i > High(Names) then
+    Step := LadderNext(Ctx, Cur, Spec);
+    if Step = lsDone then
       Break;
-    Shown := Names[i];
-    if Shown = '' then
-      Shown := '(ativo)';
-    if GPhasedCliRun and (GFamilyTable = '') then
-    begin
-      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-        ': tabela de famílias não carregada (falha fechado, nenhuma chamada)');
-      LadderLine('skipped', 'family_table', 0);
-      Continue;
-    end;
-    if (GNoTools <> nil) and (GNoTools.IndexOf(Names[i]) >= 0) then
-    begin
-      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-        ': pulado (does not support tools)');
-      LadderLine('skipped', 'no_tools', 0);
-      Continue;
-    end;
-    { 5.24: a profile whose breaker opened in this run is not called again; before the consent,
-      which it does not depend on }
-    if BreakerIsOpen(Shown, BrCls) then
-    begin
-      Inc(BreakerSkips);
-      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown + ': pulado (disjuntor aberto: ' +
-        BrCls + ')');
-      LadderLine('skipped', 'breaker_open', 0);
-      Continue;
-    end;
-    Ext := ProfileIsExternal(Names[i], Profiles);
-    if Ext and not AllowExternal then
-    begin
-      Inc(ConsentSkips);
-      if Length(Profiles) = 0 then
-        Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-          ': pulado (o harness não listou perfis, origem não verificável; ' +
-          'egress externo não autorizado — use --allow-external-tier para prosseguir)')
-      else
-        Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-          ': pulado (egress externo não autorizado)');
-      LadderLine('skipped', 'external_not_authorized', 0);
-      Continue;
-    end;
-    { 5.24, contract 4: under the round budget the call gets what is left of it; under a second left,
-      the ladder stops without calling, and so does every later tier }
-    Remaining := PhasedRemainingMs;
-    { 5.44: an external profile gets at most the per-call cap (the probe its own); a local one does not }
-    CapS := 0;
-    if Ext then
-      CapS := PhasedCallCapS(GLadderProbe);
-    CallTimeout := CappedCallTimeoutS(TimeoutS, Remaining, CapS, Clipped, CapBound);
-    if (Remaining >= 0) and (Remaining < 1000) then
-    begin
-      BudgetStop := True;
-      NoteBudgetExhausted(Log);
-      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-        ': pulado (orçamento da rodada esgotado)');
-      LadderLine('skipped', 'budget_exhausted', 0);
+    if Step = lsExhausted then
       Break;
-    end;
-    SendPrompt := Prompt;
-    Egress := 'local';
-    if Ext then
-    begin
-      Egress := 'external, redigido';
-      if not RedactForExternal(Prompt, SendPrompt, RErr) then
-      begin
-        Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-          ': pulado (não sai sem redação de segredos, fail-closed: ' + RErr + ')');
-        LadderLine('skipped', 'redaction_failed', 0);
-        Continue;
-      end;
-    end;
+    if Step <> lsCall then
+      Continue;
+    i := Spec.TierIx;
+    Shown := Spec.Shown;
+    SendPrompt := Spec.SendPrompt;
+    Egress := Spec.Egress;
+    CallTimeout := Spec.CallTimeout;
+    CapS := Spec.CapS;
+    Clipped := Spec.Clipped;
+    CapBound := Spec.CapBound;
+    IsRetry := Spec.IsRetry;
     Inc(Attempted);
     if IsRetry then
       Inc(GRetriedCalls);
     Inc(SessSeq);
-    Plan := PlanSession(Mode, LastOwn, ParentFile, SessPrefix + '-' + IntToStr(SessSeq));
+    Plan := PlanSessionForCall(Mode, LastOwn, ParentFile, SessPrefix + '-' + IntToStr(SessSeq), ParallelForcedNew);
     Plan.Tag := 'kp-phased';
     Plan.Title := SanitizeOneLine(StageLabel, 80);
     Plan.ExecProfile := ExecProfile;
+    if ParallelForcedNew then
+      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown + ': sessão nova (paralelo)');
     if Plan.Resume <> '' then
       How := 'resume ' + Plan.Resume
     else if Plan.Fork <> '' then
@@ -300,7 +245,7 @@ begin
       PreSize := SessionEventsSize(EvPath);
     { the proxy mark is read on every call of the proxy's profile: whether the session will resolve
       is only known after the call }
-    ProxyCfg := ProxyConfiguredFor(Names[i], Profiles);
+    ProxyCfg := ProxyConfiguredFor(Spec.ProfileName, Profiles);
     ProxyMarkOk := False;
     ProxyIdBefore := 0;
     ProxyErr := '';
@@ -312,15 +257,21 @@ begin
     PhasedLogSuspendTools;
     if Acp <> nil then
     begin
-      Res := CallAcp(Acp, Names[i], Cwd, SendPrompt, Model, Effort, Plan, CallTimeout);
+      Res := CallAcp(Acp, Spec.ProfileName, Cwd, SendPrompt, Model, Effort, Plan, CallTimeout);
       How := 'acp';
       if Res.SessionId <> '' then
         How := How + ' ' + Res.SessionId;
       if Res.Note <> '' then
         How := How + '; ' + Res.Note;
     end
+    else if (GPhasedParallel > 1) and (Acp = nil) and (GPhasedLlmSlot > 0) then
+    begin
+      Res := RunHarnessCallSlot(Spec.ProfileName, Cwd, SendPrompt, Model, Effort, Plan, CallTimeout, MaxTurns,
+        GPhasedLlmSlot, Res.ErrMsg);
+      How := 'exec pool';
+    end
     else
-      Res := CallHarness(Names[i], Cwd, SendPrompt, Model, Effort, Plan, CallTimeout, MaxTurns);
+      Res := CallHarness(Spec.ProfileName, Cwd, SendPrompt, Model, Effort, Plan, CallTimeout, MaxTurns);
     PhasedLogResumeTools(LHave, LCmd, LExit);
     { the model that answered, never presumed: session > proxy > alias (keen-platypus#465) }
     CallSess := Res.SessionId;
@@ -359,14 +310,24 @@ begin
     if ProxyErr <> '' then
       Log.Add('    proxy ' + Shown + ': ' + ProxyErr);
     CM := ResolveCallModel(SessU.Models, ProxyCfg, ProxyMarkOk, ProxyRes, PModels, PProviders, Model,
-      ProfileModelOf(Names[i]));
+      ProfileModelOf(Spec.ProfileName));
     GLastCallModel := CM;
     GLastCallProfile := Shown;
     GLastCallMade := True;
+    GLastSentPrompt := SendPrompt;
+    if GPhasedParallel > 1 then
+    begin
+      if GPhasedLlmSlot < 1 then
+        PhasedNoteSentPrompt(0, SendPrompt)
+      else
+        PhasedNoteSentPrompt(GPhasedLlmSlot - 1, SendPrompt);
+    end
+    else
+      PhasedNoteSentPrompt(0, SendPrompt);
     ModelTxt := PhasedModelText(CM.ModelSource, CM.ModelAlias, CM.ProxyJoin, CM.ModelsResponded);
     How := How + '; egress=' + Egress + '; ' + ModelTxt;
     CallRec := -1;
-    if GCallsOn then
+    if GCallsOn and not IsProbe then
     begin
       k := Length(GCalls);
       CallRec := k;
@@ -390,38 +351,23 @@ begin
         GCalls[k].TotalTok := Res.PromptTok + Res.CompTok;
       GCalls[k].Ok := False;
       GCalls[k].Failure := '';
+      GCalls[k].FileCount := GCallFileCount;
     end;
     if SessU.LogLine <> '' then
       Log.Add('    sessão ' + Shown + ': ' + SessU.LogLine);
-    if Res.Ok and not AnswerMeetsContract(Answer, Res.Text, Why, DropN) then
-    begin
-      Inc(FormatErrors);
-      Res.Ok := False;
-      Res.ErrMsg := 'format_error';
-      LastFormat := True;
-      LastCapCut := False;
-      AddTierCall(Shown, False, Res.Secs);
-      BreakerEvent(Shown, 'format_error', Log);
-      if CallRec >= 0 then
-        GCalls[CallRec].Failure := 'format_error';
-      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-        ': format_error: ' + Why + ' [' + How + ']');
-      if DropN > 0 then
-        Log.Add('  - ' + StageLabel + ': ' + IntToStr(DropN) +
-          ' alegação(ões) descartada(s): localização inválida (esperado file:line, linha com até 9 dígitos) ou sem corpo');
-    end
-    else if Res.Ok then
+    StopOk := False;
+    StopRun := False;
+    LadderApply(Ctx, Cur, Spec, Res, TLadderAnswerKind(Ord(Answer)), FormatErrors, How, StopOk, StopRun);
+    if StopOk then
     begin
       Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown + ': ok em ' +
         IntToStr(Res.Secs) + 's [' + How + '] ' + TokenNote(Res) + ' skill_loaded=sim');
-      AddTierCall(Shown, True, Res.Secs);
-      BreakerEvent(Shown, 'ok', Log);
       LadderLine('ok', '', Int64(GetTickCount64 - CallT0));
       if CallRec >= 0 then
         GCalls[CallRec].Ok := True;
-      if (i > 0) and not GLadderProbe then
+      if (i > 0) and not IsProbe then
         AddUniqueName(GReserveUsed, Shown);
-      UsedProfile := Shown;
+      UsedProfile := Cur.UsedProfile;
       if Res.SessionId <> '' then
         OwnSess := Res.SessionId
       else if Plan.Resume <> '' then
@@ -431,68 +377,40 @@ begin
       if Res.Denied <> '' then
         Log.Add('    permissão recusada (somente leitura): ' + Res.Denied);
       Exit(True);
-    end;
-    Reason := Res.ErrMsg;
-    if Pos('does not support tools', Reason) > 0 then
-    begin
-      if GNoTools = nil then
-        GNoTools := TStringList.Create;
-      if GNoTools.IndexOf(Names[i]) < 0 then
-        GNoTools.Add(Names[i]);
-    end;
-    Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown + ': falhou rc=' +
-      IntToStr(Res.Code) + ' em ' + IntToStr(Res.Secs) + 's [' + How + '] ' + Copy(Reason, 1, 140));
-    if Reason <> 'format_error' then
-    begin
-      LastFormat := False;
-      { a call the budget shortened that comes back with under a second left is the budget's, not
-        the profile's: it never counts for the breaker }
-      Cls := CallFailureClass(Reason, Res.Code, Clipped and (PhasedRemainingMs < 1000));
-      Res.Failure := Cls;
-      LadderLine('failed', Cls, Int64(GetTickCount64 - CallT0));
-      if CallRec >= 0 then
-        GCalls[CallRec].Failure := Cls;
-      AddTierCall(Shown, False, Res.Secs);
-      BreakerEvent(Shown, Cls, Log);
-      if Cls = 'budget_exhausted' then
-      begin
-        BudgetStop := True;
-        NoteBudgetExhausted(Log);
-        Break;
-      end;
-      { 5.44: the cut by the cap is the class timeout of a call the cap shortened; the text of the error
-        does not decide (it differs per transport) }
-      LastCapCut := CapBound and (Cls = 'timeout');
-      if LastCapCut then
-      begin
-        Inc(GCappedCalls);
-        CutTxt := '  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown +
-          ': cortada pelo teto por chamada (' + IntToStr(CallTimeout) + 's)';
-        if CapCutRetryAllowed(GLadderProbe, AlreadyRetried, CapS, PhasedRemainingMs) then
-        begin
-          AlreadyRetried := True;
-          RetryNow := True;
-          CutTxt := CutTxt + '; nova tentativa no mesmo perfil (2 de 2)';
-        end;
-        Log.Add(CutTxt);
-      end;
     end
-    else
+    else if Cur.LastFormat then
     begin
+      Res.Ok := False;
+      Res.ErrMsg := 'format_error';
       Res.Failure := 'format_error';
+      if CallRec >= 0 then
+        GCalls[CallRec].Failure := 'format_error';
       LadderLine('invalid', 'format_error', Int64(GetTickCount64 - CallT0));
+    end
+    else if not Res.Ok then
+    begin
+      Reason := Res.ErrMsg;
+      Log.Add('  - ' + StageLabel + ' tier ' + IntToStr(i + 1) + ' ' + Shown + ': falhou rc=' +
+        IntToStr(Res.Code) + ' em ' + IntToStr(Res.Secs) + 's [' + How + '] ' + Copy(Reason, 1, 140));
+      if Reason <> 'format_error' then
+      begin
+        Cls := CallFailureClass(Reason, Res.Code, Clipped and (PhasedRemainingMs < 1000));
+        Res.Failure := Cls;
+        LadderLine('failed', Cls, Int64(GetTickCount64 - CallT0));
+        if CallRec >= 0 then
+          GCalls[CallRec].Failure := Cls;
+      end;
     end;
+    if StopRun then
+      Break;
   end;
-  { 5.27, contract 4 (revises the rule 2 of the 5.25 contract 3): the consent marks the question only when
-    it is what left it unanswered; with the budget exhausted, the budget is the reason }
-  if (Attempted = 0) and (ConsentSkips > 0) and not BudgetStop then
-  begin
-    Res.ConsentDenied := True;
-    Res.ErrMsg := 'external_not_authorized';
-  end;
-  Res.Reason := LadderUnansweredReason(BudgetStop, Attempted, ConsentSkips, BreakerSkips, LastFormat, LastCapCut);
-  if (Attempted = 0) and (Res.ErrMsg = '') then
-    Res.ErrMsg := Res.Reason;
+  LadderFinalizeUnanswered(Cur, Attempted, Cur.ConsentSkips);
+  Res.ConsentDenied := Cur.ConsentDenied;
+  Res.Reason := Cur.UnansweredReason;
+  if Cur.FinalErrMsg <> '' then
+    Res.ErrMsg := Cur.FinalErrMsg
+  else if (Attempted = 0) and (Res.ErrMsg = '') then
+    Res.ErrMsg := Cur.UnansweredReason;
 end;
 
 function RunVerdictLadder(const Names: TStrArr; const Profiles: TProfileList;

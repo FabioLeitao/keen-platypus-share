@@ -44,6 +44,7 @@ func RenderMarkdown(receipt *kpreceipt.RunReceipt, opts Options) string {
 	}
 	b.WriteString(mdTable([]string{"Tool", "Version", "Coverage"}, toolRows))
 	b.WriteString("\n")
+	b.WriteString(coverageNoticeSection(receipt))
 
 	classByRule := classificationIndex(opts.Classification)
 	b.WriteString("## Findings\n\n")

@@ -37,13 +37,109 @@ and never a public key. Sage Remora verifies with its embedded anchor since sage
 architecture: [docs/USAGE.md](docs/USAGE.md) · [docs/USAGE.pt_BR.md](docs/USAGE.pt_BR.md) and
 [docs/TECH_GUIDE.md](docs/TECH_GUIDE.md) · [docs/TECH_GUIDE.pt_BR.md](docs/TECH_GUIDE.pt_BR.md).
 
+## Install Keen Platypus 0.1.0
+
+> **Valid once 0.1.0 is published.** Nothing is published yet. Until then, use the source checkout in
+> [§3](#3-repository-skill-and-scripts).
+
+Requirements for every channel: Linux x86_64, **glibc 2.34 or newer** and **Python 3.9 or newer**.
+Check both first:
+
+```bash
+ldd --version | head -n 1
+python3 --version
+```
+
+| Channel | For | Installs |
+| ------- | --- | -------- |
+| PyPI    | Any Linux that meets the requirements | A wheel with the compiled binaries. There is no sdist |
+| deb     | Debian, Ubuntu, LMDE and WSL2 | Native package |
+| rpm     | Fedora, RHEL family and WSL2 | Native package |
+| Arch    | Arch Linux | Native package |
+| xbps    | Void Linux with glibc | Native package |
+
+The native packages install into `/usr/lib/keen-platypus`, with symlinks in `/usr/bin`. Use one
+channel per machine: with two, `PATH` order decides which copy runs.
+
+The source repository is private, so its GitHub Releases page is not a public download. The native
+packages and their checksums will be on the Releases page of the public snapshot,
+<https://github.com/FabioLeitao/keen-platypus-share/releases>. The commands below assume that
+you already downloaded the file for your system and checked its SHA-256. Replace each `<...>` with the
+real file name.
+
+### PyPI
+
+```bash
+pipx install 'keen-platypus==0.1.0'
+```
+
+Keep the version pin. The `0.0.0` on PyPI is a name placeholder with no program in it.
+
+### deb (Debian, Ubuntu, LMDE)
+
+```bash
+sudo apt install ./<keen-platypus-0.1.0-file>.deb
+```
+
+### rpm (Fedora, RHEL family)
+
+```bash
+sudo dnf install ./<keen-platypus-0.1.0-file>.rpm
+```
+
+### Arch Linux
+
+```bash
+sudo pacman -U ./<keen-platypus-0.1.0-file>.pkg.tar.zst
+```
+
+### Void Linux (glibc)
+
+Run this in the directory that holds the downloaded `.xbps` file:
+
+```bash
+xbps-rindex -a ./<keen-platypus-0.1.0-file>.xbps
+sudo xbps-install --repository="$PWD" keen-platypus
+```
+
+### Windows, through WSL2 only
+
+There is no native Windows package. Install a WSL2 distribution that meets the requirements, open it,
+and follow the deb or the rpm steps inside it.
+
+### FreeBSD 15 (amd64)
+
+```bash
+sudo pkg install ./keen-platypus-0.1.0.pkg
+```
+
+`kp-template-scan` refuses to scan on FreeBSD, because no nuclei hash is pinned for it. FreeBSD 14 is
+not covered.
+
+### Check the install
+
+```bash
+command -v kp-health
+kp-health --help
+```
+
+The package brings KP only. The harness, the models and the external scanners come from the sections
+below.
+
+### Not available in 0.1.0
+
+- Alpine and Void musl: planned for later.
+- macOS (Homebrew): under study, with no date.
+- Native Windows (MSI, winget): out of scope.
+
 ## Prerequisites and security scope
 
 Use a lab machine or other target for which express authorization exists. Recon stages are limited
 and do not authorize exploring, persisting, pivoting, or altering a target. Do not put tokens,
 keys, private reports, or target data in this repository.
 
-The supported path for the full toolchain is Linux (Ubuntu/Debian or Fedora/RHEL) and macOS.
+The companion tools below are documented for Linux (Ubuntu/Debian or Fedora/RHEL) and macOS. That does
+not make KP itself available on macOS: 0.1.0 is packaged for Linux x86_64 only.
 Windows can run `zero` and Ollama natively, but recon commands (`nmap`, `whatweb`, `nikto`) must
 be installed in WSL2 Ubuntu to keep the same behavior as the scripts.
 
@@ -339,7 +435,7 @@ and red CI when hooks were missing).
 | **pre-commit** | `git commit` | Shellcheck on staged `bin/kp-*` / `scripts/*.sh`; if you staged Python → `ruff check` + `ruff format --check` + `bandit` on those paths; staged `.go` → `gofmt -l` on those paths; Markdown → markdown lint + docs guard tests; `docs/plans/` / `docs/adr/` / hub → plans drift + ADR index test; `docs/man/` or man generator → `check-man.sh`. Skips categories with nothing staged. Unsets `GIT_*` before checks (linked worktree safety). | ~2–15 s               |
 | **pre-push**   | `git push`   | `./scripts/check-all.sh --fast` (shellcheck, Python guards, ruff, bandit, plans drift, hermetic bats, gitleaks, language rewrites, `scripts/ci-parity.sh`). Unsets `GIT_*` first.                                                                                                                                                                                                                                                             | see **Rituals** below |
 
-Hooks block the commit or push on failure; they do not auto-fix (use `ruff format`, `python3 scripts/fix_markdown_sonar.py`, etc.). `./scripts/check-all.sh` also verifies hooks are installed (skipped when `CI=true`). Full `check-all` (no `--fast`) remains the pre-PR ritual when you want the complete mirror of `security.yml`.
+Hooks block the commit or push on failure; they do not auto-fix (use `ruff format`, `python3 scripts/fix_markdown_sonar.py`, etc.). `./scripts/check-all.sh` also verifies hooks are installed (skipped when `CI=true`). Full `check-all` (no `--fast`) is required before opening or updating a PR; it stamps HEAD, and the pre-push hook then skips.
 
 ### Rituals (local gates)
 
@@ -350,8 +446,8 @@ Shared implementation: `scripts/lib/kp-gates.sh` (sourced by the pre-commit hook
 | `./scripts/lint-only.sh`           | Any time; docs/style iterations                                    | Whole repo (read-only lint/docs gates, including `gofmt -l` on every `go/*/` module and `tui/`; `--staged` limits gofmt to staged `.go` paths)                                                                                                                                                                                                                                                                                                                     | ~3 s                                                                                                                    |
 | **pre-commit** hook                | Automatic on `git commit`                                          | Staged files only                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ~2–15 s                                                                                                                 |
 | `./scripts/quick-test.sh <target>` | One failing test file                                              | Single `.bats` or `tests/test_*.py` / `pywrap/tests/test_*.py`                                                                                                                                                                                                                                                                                                                                                                                                     | Seconds (varies)                                                                                                        |
-| `./scripts/check-all.sh --fast`    | Pre-push hook and before any PR update (**authority** for publish) | Fast CI mirror (includes hermetic bats + rewrites + `scripts/ci-parity.sh`). Ci-parity reruns the go, fpcunit, and bats jobs on a PATH taken from `security.yml` and the Ubuntu 24.04 image, in a tree whose parent has no sibling checkout. `run-kp-tests.sh` runs bats with `TMPDIR` in a directory of its own under `$HOME/.cache/bats-tmp` (avoids filling `/tmp` tmpfs on full clones) and fails listing anything the suite leaves there (keen-platypus#463). | **~194 s** wall before ci-parity (`/usr/bin/time`, epic/docs-plans-sweep worktree); ci-parity adds the three jobs again |
-| `./scripts/check-all.sh`           | Full local mirror of `security.yml`                                | All workflow jobs                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ~6+ min (Semgrep varies)                                                                                                |
+| `./scripts/check-all.sh --fast`    | Iteration loop and pre-push fallback (skips gates)                | Fast CI mirror (includes hermetic bats + rewrites + `scripts/ci-parity.sh`). Ci-parity reruns the go, fpcunit, and bats jobs on a PATH taken from `security.yml` and the Ubuntu 24.04 image, in a tree whose parent has no sibling checkout. `run-kp-tests.sh` runs bats with `TMPDIR` in a directory of its own under `$HOME/.cache/bats-tmp` (avoids filling `/tmp` tmpfs on full clones) and fails listing anything the suite leaves there (keen-platypus#463). | **~194 s** wall before ci-parity (`/usr/bin/time`, epic/docs-plans-sweep worktree); ci-parity adds the three jobs again |
+| `./scripts/check-all.sh`           | **Before any PR** (full mirror)                                    | All workflow jobs                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ~6+ min (Semgrep varies)                                                                                                |
 
 `lint-only.sh` runs every gate to completion and exits non-zero if any failed (fix hints on stderr). `quick-test.sh` prints the last 15 lines of tool output plus exit code; optional `--filter REGEX` applies to bats targets only.
 

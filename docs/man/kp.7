@@ -16,7 +16,8 @@ Unset means the tool default, not a silent widening of scan scope.
 .TP
 .B KP_NATIVE_BIN
 Absolute path of the native binary the Python shim execs for that command.
-The path must be a regular file. Unset: the shim searches the checkout candidates
+The path must be an executable regular file. A relative path or a file that is not
+executable exits 2 and nothing runs. Unset: the shim searches the checkout candidates
 for that tool.
 .TP
 .B KP_BIN

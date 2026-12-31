@@ -40,6 +40,10 @@ type
     SumComp: Integer;
   end;
 
+procedure MatrixPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileName, Scanner, DiffText,
+  PriorText: string; MaxClaims: Integer; out Names, Values: TStrArr);
+procedure MatrixBatchPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileList, DiffBlock, ScanBlock,
+  PriorBlock: string; MaxClaims: Integer; out Names, Values: TStrArr);
 procedure MatrixPerClaimPromptKeys(const Run: TPhasedMatrixRun; const Claim: TClaim;
   const EvidenceNote, PriorText: string; out Names, Values: TStrArr);
 function FormatIsolatedFiles(const Files: TIsolatedFiles): string;
@@ -71,17 +75,15 @@ procedure NoteTier0Of(const TierRes: TReviewTier0Result; Ms: Int64; var MxRun: T
 implementation
 
 uses
-  jsonparser, DateUtils, kpcommon, kpharnessinvoke, kpsecuretemp, kpphasedreportcomment, kpsqlitero,
+  jsonparser, DateUtils, kpphasedsyntaxcheck, kpcommon, kpharnessinvoke, kpsecuretemp, kpphasedreportcomment, kpsqlitero,
   kpphasedlog, kpphasedrefusal, kptier0state, kpphasedcheck, kpphasedrunstate, kpphasedusage, kpphasedcall,
-  kpphasedladder, kpphasedoutcome, kpphasedhistory, kpphasedstage1;
+  kpphasedladder, kpphasedoutcome, kpphasedhistory, kpphasedstage1, kpphasedapply, kpphasedbatch,
+  kpphasedllmpool, kpphasedstage2job, kpphasedstage2coord, kpphasedrunstatus;
 
 function NowPassID: string;
 begin
   Result := FormatDateTime('yyyymmdd"T"hhnnss"Z"', LocalTimeToUniversal(Now));
 end;
-
-const
-  PhasedVerdictNoAnswer = 'sem veredito';
 
 type
   TPhasedMatrixOutcome = record
@@ -94,38 +96,20 @@ type
 procedure MatrixPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileName, Scanner, DiffText,
   PriorText: string; MaxClaims: Integer; out Names, Values: TStrArr);
 begin
-  if Run.Mode = pmmBase then
-  begin
-    Names := ['base_ref', 'repo', 'title', 'base_sha', 'head_sha', 'file', 'scanner', 'diff',
-      'max_claims', 'prior_claims'];
-    Values := [Run.SubjectRef, Run.Repo, Run.Title, Run.BaseSHA, Run.HeadSHA, FileName, Scanner,
-      DiffText, IntToStr(MaxClaims), PriorText];
-  end
-  else
-  begin
-    Names := ['pr', 'repo', 'title', 'file', 'scanner', 'diff', 'max_claims', 'prior_claims'];
-    Values := [Run.SubjectRef, Run.Repo, Run.Title, FileName, Scanner, DiffText, IntToStr(MaxClaims),
-      PriorText];
-  end;
+  kpphasedreport.MatrixPerFilePromptKeys(Run, FileName, Scanner, DiffText, PriorText, MaxClaims, Names, Values);
+end;
+
+procedure MatrixBatchPerFilePromptKeys(const Run: TPhasedMatrixRun; const FileList, DiffBlock, ScanBlock,
+  PriorBlock: string; MaxClaims: Integer; out Names, Values: TStrArr);
+begin
+  kpphasedreport.MatrixBatchPerFilePromptKeys(Run, FileList, DiffBlock, ScanBlock, PriorBlock, MaxClaims,
+    Names, Values);
 end;
 
 procedure MatrixPerClaimPromptKeys(const Run: TPhasedMatrixRun; const Claim: TClaim;
   const EvidenceNote, PriorText: string; out Names, Values: TStrArr);
 begin
-  if Run.Mode = pmmBase then
-  begin
-    Names := ['base_ref', 'repo', 'title', 'base_sha', 'head_sha', 'file', 'claim_loc',
-      'claim_severity', 'claim_text', 'evidence_note', 'prior_verdicts'];
-    Values := [Run.SubjectRef, Run.Repo, Run.Title, Run.BaseSHA, Run.HeadSHA,
-      ClaimFileOf(Claim.Loc), Claim.Loc, Claim.Severity, Claim.Text, EvidenceNote, PriorText];
-  end
-  else
-  begin
-    Names := ['pr', 'repo', 'title', 'file', 'claim_loc', 'claim_severity', 'claim_text',
-      'evidence_note', 'prior_verdicts'];
-    Values := [Run.SubjectRef, Run.Repo, Run.Title, ClaimFileOf(Claim.Loc), Claim.Loc,
-      Claim.Severity, Claim.Text, EvidenceNote, PriorText];
-  end;
+  kpphasedreport.MatrixPerClaimPromptKeys(Run, Claim, EvidenceNote, PriorText, Names, Values);
 end;
 
 procedure CtxFlushLog(var C: TAskCtx);
@@ -481,16 +465,8 @@ begin
 end;
 
 procedure AddUnansweredItem(var U: TUnansweredList; const Stage, Target, Reason: string);
-var
-  k: Integer;
 begin
-  k := Length(U);
-  SetLength(U, k + 1);
-  U[k].Stage := Stage;
-  U[k].Target := Target;
-  U[k].Reason := Reason;
-  if U[k].Reason = '' then
-    U[k].Reason := 'harness_error';
+  ApplyAddUnanswered(U, Stage, Target, Reason);
 end;
 
 procedure ExecutePhasedMatrixStages(const MxRun: TPhasedMatrixRun; const Opt: TPhasedOptions;
@@ -500,16 +476,20 @@ procedure ExecutePhasedMatrixStages(const MxRun: TPhasedMatrixRun; const Opt: TP
   var TextErr: string; var Flushed, SessSeq: Integer; out ReportMD, Status: string;
   out RunFailed: Boolean);
 var
-  i, j, si, ci, UsageCalls, LogShown, FilesTaken, Dropped, OkCalls, FailCalls, FormatErrors,
+  i, j, si, ci, bi, fk, UsageCalls, LogShown, FilesTaken, Dropped, OkCalls, FailCalls, FormatErrors,
     ConsentDenied, Confirmed, Refuted, Unverif, InDiffCount, OutDiffCount, Tmp, StTimeout, StTurns,
-    SumPrompt, SumCached, SumComp: Integer;
+    SumPrompt, SumCached, SumComp, MaxBatchBytes, MaxBatchFiles, BatchCount, EmptyLoc: Integer;
+  Batches: TBatches;
+  SubIdx: TBatchFileIdxs;
+  FileList, DiffBlock, ScanBlock, PriorBlock, BatchLabel: string;
+  Kept, DropFora: TClaims;
+  Miss: TStrArr;
   ClosedFormat: Boolean;
   StageNames, FileSess, ClaimSess, VerdictProf, VerdictStage: TStrArr;
   Log, SkipLog, DeniedAll: TStringList;
   Claims, All: TClaims;
   Verdicts: array of TVerdict;
-  Claim, Swap: TClaim;
-  Verdict: TVerdict;
+  Claim: TClaim;
   Res: TCallResult;
   NoClaim: TClaim;
   ClaimHist: TStrArr;
@@ -521,41 +501,10 @@ var
   CapLine: string;
   NoCallModel: TCallModel;
   Scanner: string;
-  ModelVerdict: TVerdict;
   Unanswered: TUnansweredList;
   ProbeNames: TStrArr;
   ProbeFmt: Integer;
-
-  procedure AddOpinion(Idx: Integer; const Stage, Prof, Kind, Note: string; const M: TCallModel);
-  var
-    k: Integer;
-  begin
-    if Idx > High(Extras.Opinions) then
-      SetLength(Extras.Opinions, Idx + 1);
-    k := Length(Extras.Opinions[Idx]);
-    SetLength(Extras.Opinions[Idx], k + 1);
-    Extras.Opinions[Idx][k].Stage := Stage;
-    { the profile that answered, by name: "(ativo)" is resolved }
-    if (Prof = '(ativo)') and (ActiveProfileName(Profiles) <> '') then
-      Extras.Opinions[Idx][k].Profile := ActiveProfileName(Profiles)
-    else
-      Extras.Opinions[Idx][k].Profile := Prof;
-    Extras.Opinions[Idx][k].Kind := Kind;
-    Extras.Opinions[Idx][k].Note := Copy(Note, 1, 8192);
-    Extras.Opinions[Idx][k].Model := M;
-  end;
-
-  { "<stage> (<perfil>; modelo: …)" of one opinion, for the markdown }
-  function OpinionHead(const O: TOpinion): string;
-  var
-    P: string;
-  begin
-    P := O.Profile;
-    if P = '' then
-      P := 'sem perfil';
-    Result := O.Stage + ' (' + P + '; ' + PhasedModelText(O.Model.ModelSource, O.Model.ModelAlias,
-      O.Model.ProxyJoin, O.Model.ModelsResponded) + ')';
-  end;
+  ParNotice, HarnessTransport: string;
 
   procedure FlushLog;
   begin
@@ -589,19 +538,6 @@ var
     for k := 0 to High(ScanNames) do
       if ScanNames[k] = Name then
         Exit(ScanTexts[k]);
-  end;
-
-  procedure AddClaimQ(Idx: Integer; Answered: Boolean; const Why: string);
-  var
-    k: Integer;
-  begin
-    if Idx > High(Extras.ClaimQs) then
-      SetLength(Extras.ClaimQs, Idx + 1);
-    k := Length(Extras.ClaimQs[Idx]);
-    SetLength(Extras.ClaimQs[Idx], k + 1);
-    Extras.ClaimQs[Idx][k].Applied := True;
-    Extras.ClaimQs[Idx][k].Answered := Answered;
-    Extras.ClaimQs[Idx][k].Reason := Why;
   end;
 
   { 5.25, contract 1: the error inside stage 2 still writes the report (status error, run_error) }
@@ -641,10 +577,142 @@ var
       DeniedAll.Add(Res.Denied);
   end;
 
+  procedure RunStage2ForFile(const FileI, StageI: Integer);
+  begin
+    if Stages[StageI].Scope <> 'per_file' then
+      Exit;
+    if not StageApplies(Stages[StageI], Diffs[FileI].Name, CountClaimsFor(All, FileI), NoClaim, False) then
+    begin
+      Log.Add('  - ' + Stages[StageI].Id + ' ' + Diffs[FileI].Name + ': não se aplica (when)');
+      FlushLog;
+      Exit;
+    end;
+    ResolveStage(Stages[StageI], Names, Opt.Model, TimeoutS, MaxTurns, StageNames, StageModel,
+      StTimeout, StTurns);
+    PriorText := PriorClaimsText(All, FileI);
+    Ask(Stages[StageI].Id + ' ' + Diffs[FileI].Name);
+    MatrixPerFilePromptKeys(MxRun, Diffs[FileI].Name, ScannerFor(Diffs[FileI].Name), Diffs[FileI].Text,
+      PriorText, MaxClaims, MxNames, MxValues);
+    if not PromptForStage(Stages[StageI], Diffs[FileI].Name, MxNames, MxValues, Prompt, SkillErr) then
+    begin
+      TextErr := TextErr + 'kp-review-phased: ' + SkillErr + LineEnding;
+      Log.Add('  - ' + Stages[StageI].Id + ' ' + Diffs[FileI].Name + ': ' + SkillErr);
+      Status := 'error';
+      RunFailed := True;
+      WriteErrorReport;
+      Exit;
+    end;
+    GPhasedStageTools := Stages[StageI].Tools;
+    GCallFileCount := 1;
+    if RunLadder(Stages[StageI].Id + ' ' + Diffs[FileI].Name, StageNames, Profiles, Acp, Opt.AllowExternal,
+      RootDir, Prompt, StageModel,
+      Stages[StageI].Effort, Stages[StageI].ExecProfile, Stages[StageI].Session, FileSess[FileI], '', SessPrefix,
+      StTimeout, StTurns, SessSeq, Log, Res, Used, Own, laClaims, FormatErrors) then
+    begin
+      FlushLog;
+      AddTokens;
+      FileSess[FileI] := Own;
+      Claims := ParseClaimsCapped(Res.Text, MaxClaims, Dropped, Excess);
+      Inc(OkCalls);
+      if Dropped > 0 then
+        Log.Add('  - ' + Stages[StageI].Id + ' ' + Diffs[FileI].Name + ': ' + IntToStr(Dropped) +
+          ' alegação(ões) descartada(s): localização inválida (esperado file:line, linha com até 9 dígitos) ou sem corpo');
+      if Length(Excess) > 0 then
+        Log.Add(PerAnswerCapLine(Stages[StageI].Id, Diffs[FileI].Name, Length(Excess), MaxClaims));
+      ApplyStage2Claims(All, Extras, Claims, Excess, FileI, Stages[StageI].Id, Diffs[FileI].Name, Used);
+    end
+    else
+    begin
+      Inc(FailCalls);
+      if Res.ConsentDenied then
+        Inc(ConsentDenied);
+      AddUnansweredItem(Unanswered, Stages[StageI].Id, Diffs[FileI].Name, Res.Reason);
+      FlushLog;
+      AddTokens;
+    end;
+  end;
+
+  procedure RunStage2Batched;
+  var
+    bx, sx, fx, ji: Integer;
+    JobPlan: TStage2LlmJobs;
+    Job: TStage2LlmJob;
+    PromptFailed: Boolean;
+  begin
+    BatchStageLimits(Stages, MaxBatchBytes, MaxBatchFiles);
+    Batches := PlanBatchesWithScanner(Diffs, Extras.Skipped, ScanNames, ScanTexts, MaxBatchBytes, MaxBatchFiles);
+    BatchCount := Length(Batches);
+    JobPlan := PlanStage2LlmJobs(Stages, Diffs, All, Batches);
+    if StagesAllPerFileBatched(Stages) then
+    begin
+      if not RunStage2CoordinatedJobs(GPhasedParallel, JobPlan, MxRun, Opt, RootDir, SessPrefix, Profiles, Names, Stages,
+        Diffs, ScanNames, ScanTexts, MaxClaims, TimeoutS, MaxTurns, Acp, Log, TextErr, Status, RunFailed, FileSess, All,
+        Extras, Unanswered, OkCalls, FailCalls, ConsentDenied, FormatErrors, SessSeq, LogShown, Flushed, UsageCalls,
+        SumPrompt, SumCached, SumComp, DeniedAll, PromptFailed) then
+      begin
+        if PromptFailed then
+          WriteErrorReport;
+        Exit;
+      end;
+      if RunFailed then
+        Exit;
+      Exit;
+    end;
+    ji := 0;
+    for bx := 0 to High(Batches) do
+    begin
+      for sx := 0 to High(Stages) do
+      begin
+        if Stages[sx].Scope <> 'per_file' then
+          Continue;
+        if Stages[sx].BatchMaxFiles < 1 then
+        begin
+          for fx := 0 to High(Batches[bx].FileIdx) do
+            RunStage2ForFile(Batches[bx].FileIdx[fx], sx);
+          if RunFailed then
+            Exit;
+          Continue;
+        end;
+        if (ji > High(JobPlan)) or (JobPlan[ji].BatchIx <> bx) or (JobPlan[ji].StageIx <> sx) then
+        begin
+          Log.Add('  - ' + Stages[sx].Id + ' lote ' + IntToStr(bx + 1) + ': nenhum arquivo (when)');
+          FlushLog;
+          Continue;
+        end;
+        Job := JobPlan[ji];
+        Inc(ji);
+        Job.SubIdx := BatchFilesForStage(Stages[sx], Diffs, All, Job.LoteIdx);
+        if Length(Job.SubIdx) = 0 then
+        begin
+          Log.Add('  - ' + Stages[sx].Id + ' lote ' + IntToStr(bx + 1) + ': nenhum arquivo (when)');
+          FlushLog;
+          Continue;
+        end;
+        if not RunStage2BatchLlmJob(ji, MxRun, Opt, RootDir, SessPrefix, Profiles, Names, Stages[sx], Job, Diffs,
+          ScanNames, ScanTexts, MaxClaims, TimeoutS, MaxTurns, Acp, Log, TextErr, Status, RunFailed, FileSess, All,
+          Extras, Unanswered, OkCalls, FailCalls, ConsentDenied, FormatErrors, SessSeq, LogShown, Flushed,
+          UsageCalls, SumPrompt, SumCached, SumComp, DeniedAll, PromptFailed) then
+        begin
+          if PromptFailed then
+            WriteErrorReport;
+          Exit;
+        end;
+        if RunFailed then
+          Exit;
+      end;
+    end;
+  end;
+
 begin
   RunFailed := False;
   Status := '';
   ReportMD := '';
+  HarnessTransport := LowerCase(Trim(KpGetenv('KP_HARNESS_TRANSPORT')));
+  if HarnessTransport = '' then
+    HarnessTransport := 'acp';
+  GPhasedParallel := PhasedParallelPrepareTransport(KpGetenv('KP_REVIEW_PHASED_PARALLEL'), Opt.PR <> '',
+    HarnessTransport, ParNotice);
+  GCallFileCount := 1;
   { the family table of the installed KP (Run*Core loaded it), never RootDir's (keen-platypus#465) }
   FamilyTable := GFamilyTable;
   LogShown := 0;
@@ -663,6 +731,7 @@ begin
   Extras.ChronicRuns := 0;
   Extras.ChronicReason := '';
   Extras.ChronicHint := '';
+  Extras.Stage2Omitted := 0;
   NoCallModel.ModelRequested := '';
   NoCallModel.ModelAlias := '';
   NoCallModel.ModelSource := 'alias';
@@ -673,6 +742,13 @@ begin
   { the entry refused without a table (5.12); a direct call with no table logs nothing here }
   if FamilyTable <> '' then
     Log.Add('  - tabela de famílias: ' + GFamilyTablePath);
+  if ParNotice <> '' then
+    Log.Add('  - ' + ParNotice);
+  if (GPhasedParallel > 1) and (Acp <> nil) then
+  begin
+    Acp.Free;
+    Acp := nil;
+  end;
   SkipLog := TStringList.Create;
   DeniedAll := TStringList.Create;
   GCalls := nil;
@@ -682,6 +758,7 @@ begin
     { 5.24, contract 3: one cheap call to the first profile of the global ladder, through the same
       gates (table, consent, redaction, breaker, budget); out of calls[] and of every counter }
     GProbe.Result := 'off';
+    GParallelProbeDeferred := False;
     if Length(Names) > 0 then
     begin
       GProbe.Profile := Names[0];
@@ -690,14 +767,18 @@ begin
     end;
     if (Length(Names) > 0) and (KpGetenv('KP_REVIEW_PHASED_PROBE') <> '0') then
     begin
-      SetLength(ProbeNames, 1);
-      ProbeNames[0] := Names[0];
-      ProbeFmt := 0;
-      GLadderProbe := True;
-      GCallsOn := False;
-      try
+      if (GPhasedParallel > 1) and (Acp = nil) and StagesUseBatch(Stages) and StagesAllPerFileBatched(Stages) then
+        GParallelProbeDeferred := True
+      else
+      begin
+        SetLength(ProbeNames, 1);
+        ProbeNames[0] := Names[0];
+        ProbeFmt := 0;
+        { contract 13 (revisão de 03/dez): the probe is marked on its own ladder; GCallsOn is never touched. In
+          series there is one ladder at a time, so GLastCallMade is still the probe's right after it. }
         if RunLadder('sonda', ProbeNames, Profiles, Acp, Opt.AllowExternal, RootDir, PhasedProbePrompt, Opt.Model,
-          '', '', 'new', '', '', SessPrefix, TimeoutS, MaxTurns, SessSeq, Log, Res, Used, Own, laAny, ProbeFmt) then
+          '', '', 'new', '', '', SessPrefix, TimeoutS, MaxTurns, SessSeq, Log, Res, Used, Own, laAny, ProbeFmt,
+          True) then
           GProbe.Result := 'ok'
         else if GLastCallMade then
         begin
@@ -708,11 +789,8 @@ begin
           GProbe.Result := 'skipped';
         if GLastCallMade then
           GProbe.Secs := Res.Secs;
-      finally
-        GLadderProbe := False;
-        GCallsOn := True;
+        FlushLog;
       end;
-      FlushLog;
     end;
 
     OkCalls := 0;
@@ -737,112 +815,34 @@ begin
         if Extras.Skipped[j].Idx = i then
           Reason := Extras.Skipped[j].Reason;
       if Reason <> '' then
-      begin
-        SkipLog.Add('  - ' + Diffs[i].Name + ': ' + Reason);
-        Continue;
-      end;
-      Inc(FilesTaken);
-      for si := 0 to High(Stages) do
-      begin
-        if Stages[si].Scope <> 'per_file' then
-          Continue;
-        if not StageApplies(Stages[si], Diffs[i].Name, CountClaimsFor(All, i), NoClaim, False) then
-        begin
-          Log.Add('  - ' + Stages[si].Id + ' ' + Diffs[i].Name + ': não se aplica (when)');
-          FlushLog;
-          Continue;
-        end;
-        ResolveStage(Stages[si], Names, Opt.Model, TimeoutS, MaxTurns, StageNames, StageModel,
-          StTimeout, StTurns);
-        PriorText := PriorClaimsText(All, i);
-        Ask(Stages[si].Id + ' ' + Diffs[i].Name);
-        MatrixPerFilePromptKeys(MxRun, Diffs[i].Name, ScannerFor(Diffs[i].Name), Diffs[i].Text,
-          PriorText, MaxClaims, MxNames, MxValues);
-        if not PromptForStage(Stages[si], Diffs[i].Name, MxNames, MxValues, Prompt, SkillErr) then
-        begin
-          TextErr := TextErr + 'kp-review-phased: ' + SkillErr + LineEnding;
-          Log.Add('  - ' + Stages[si].Id + ' ' + Diffs[i].Name + ': ' + SkillErr);
-          Status := 'error';
-          RunFailed := True;
-          WriteErrorReport;
-          Exit;
-        end;
-        if RunLadder(Stages[si].Id + ' ' + Diffs[i].Name, StageNames, Profiles, Acp, Opt.AllowExternal,
-          RootDir, Prompt, StageModel,
-          Stages[si].Effort, Stages[si].ExecProfile, Stages[si].Session, FileSess[i], '', SessPrefix, StTimeout, StTurns,
-          SessSeq, Log, Res, Used, Own, laClaims, FormatErrors) then
-        begin
-          FlushLog;
-          AddTokens;
-          FileSess[i] := Own;
-          Claims := ParseClaimsCapped(Res.Text, MaxClaims, Dropped, Excess);
-          Inc(OkCalls);
-          if Dropped > 0 then
-            Log.Add('  - ' + Stages[si].Id + ' ' + Diffs[i].Name + ': ' + IntToStr(Dropped) +
-              ' alegação(ões) descartada(s): localização inválida (esperado file:line, linha com até 9 dígitos) ou sem corpo');
-          if Length(Excess) > 0 then
-          begin
-            for j := 0 to High(Excess) do
-            begin
-              Excess[j].FileIdx := i;
-              Excess[j].Stage := Stages[si].Id;
-              Excess[j].Profile := Used;
-            end;
-            Log.Add(PerAnswerCapLine(Stages[si].Id, Diffs[i].Name, Length(Excess), MaxClaims));
-            AddPerAnswerCapped(Extras.Capped, Excess, Stages[si].Id, Diffs[i].Name);
-          end;
-          for j := 0 to High(Claims) do
-          begin
-            Claims[j].FileIdx := i;
-            Claims[j].Stage := Stages[si].Id;
-            Claims[j].Profile := Used;
-            { a later row may raise again what an earlier one already raised on this file }
-            if not HasClaim(All, Claims[j]) then
-            begin
-              SetLength(All, Length(All) + 1);
-              All[High(All)] := Claims[j];
-            end;
-          end;
-        end
-        else
-        begin
-          Inc(FailCalls);
-          if Res.ConsentDenied then
-            Inc(ConsentDenied);
-          AddUnansweredItem(Unanswered, Stages[si].Id, Diffs[i].Name, Res.Reason);
-          FlushLog;
-          AddTokens;
-        end;
-      end;
+        SkipLog.Add('  - ' + Diffs[i].Name + ': ' + Reason)
+      else
+        Inc(FilesTaken);
     end;
-
-    { highest severity first, then cap the validation budget }
-    for i := 1 to High(All) do
+    if StagesUseBatch(Stages) then
+      RunStage2Batched
+    else
     begin
-      Swap := All[i];
-      j := i - 1;
-      while (j >= 0) and (SeverityRank(All[j].Severity) < SeverityRank(Swap.Severity)) do
+      for i := 0 to High(Diffs) do
       begin
-        All[j + 1] := All[j];
-        Dec(j);
+        if IsSkippedIdx(Extras.Skipped, i) then
+          Continue;
+        for si := 0 to High(Stages) do
+          RunStage2ForFile(i, si);
+        if RunFailed then
+          Exit;
       end;
-      All[j + 1] := Swap;
     end;
+    if RunFailed then
+      Exit;
+
+    ApplySortClaimsBySeverity(All);
     DropCappedAlreadyKept(Extras.Capped, All);
     CapLine := ApplyTotalClaimCap(All, MaxClaims, Extras.Capped);
     if CapLine <> '' then
       SkipLog.Add(CapLine);
 
-    InDiffCount := 0;
-    OutDiffCount := 0;
-    for ci := 0 to High(All) do
-    begin
-      All[ci].OutOfDiff := ClaimIsOutOfDiff(All[ci].Loc, All[ci].FileIdx, Diffs);
-      if All[ci].OutOfDiff then
-        Inc(OutDiffCount)
-      else
-        Inc(InDiffCount);
-    end;
+    ApplyMarkClaimsOutOfDiff(All, Diffs, InDiffCount, OutDiffCount);
 
     { Stage 3: every per_claim row, on every claim. Deterministic combination, no scoring:
       any REFUTED refutes; CONFIRMED needs every row to confirm; anything else is unverified. }
@@ -889,7 +889,7 @@ begin
             if FamErr <> '' then
             begin
               { the second opinion that refused without calling is an opinion too (contract 3) }
-              AddOpinion(ci, Stages[si].Id, '', 'unverifiable', FamErr, NoCallModel);
+              ApplyAddOpinion(Extras, Profiles, ci, Stages[si].Id, '', 'unverifiable', FamErr, NoCallModel);
               Verdicts[ci].Note := FamErr;
               Log.Add('  - ' + Stages[si].Id + ' ' + Claim.Loc + ': ' + FamErr +
                 '; veredito não confirmado');
@@ -917,6 +917,7 @@ begin
           WriteErrorReport;
           Exit;
         end;
+        GPhasedStageTools := Stages[si].Tools;
         if RunLadder(Stages[si].Id + ' ' + Claim.Loc, StageNames, Profiles, Acp, Opt.AllowExternal, RootDir,
           Prompt, StageModel, Stages[si].Effort, Stages[si].ExecProfile,
           Stages[si].Session, ClaimSess[ci], FileSess[Claim.FileIdx], SessPrefix, StTimeout, StTurns,
@@ -924,67 +925,24 @@ begin
         begin
           FlushLog;
           AddTokens;
-          AddClaimQ(ci, True, '');
+          ApplyAddClaimQ(Extras, ci, True, '');
           ClaimSess[ci] := Own;
-          Verdict := ParseVerdict(Res.Text);
-          { the opinion is the model's answer as given (5.11, contract 6); the check changes only the
-            claim's verdict, whose note says why }
-          ModelVerdict := Verdict;
           if Claim.FileIdx >= 0 then
             Scanner := ScannerFor(Diffs[Claim.FileIdx].Name)
           else
             Scanner := '';
-          if (Verdict.Kind = 'CONFIRMED') and
-            DeterministicCheckOverturns(Claim, Diffs, Opt.DiffOnly, Scanner, Verdict.Note) then
-          begin
-            Verdict.Kind := 'REFUTED';
-            Verdict.Note := 'evidência determinística contradiz o veredito';
-          end;
-          AddOpinion(ci, Stages[si].Id, Used, OpinionKindOf(ModelVerdict.Kind, False), ModelVerdict.Note,
+          ApplyStage3VerdictOk(Extras, Profiles, Verdicts, VerdictProf, VerdictStage, ClaimHist, ci, Claim,
+            Stages[si].Id, Used, Scanner, PhasedSentPromptForApply(GPhasedLlmSlot), Diffs, Opt.DiffOnly, Res.Text,
             GLastCallModel);
-          if Verdict.Kind = '' then
-            ClaimHist[ci] := ClaimHist[ci] + Stages[si].Id + ': (no parseable verdict)' + LineEnding
-          else
-            ClaimHist[ci] := ClaimHist[ci] + Stages[si].Id + ': VERDICT|' + Verdict.Kind + '|' +
-              Verdict.Loc + '|' + Verdict.Note + LineEnding;
-          if Verdict.Kind = 'REFUTED' then
-          begin
-            Verdicts[ci] := Verdict;
-            VerdictProf[ci] := Used;
-            VerdictStage[ci] := Stages[si].Id;
+          if Verdicts[ci].Kind = 'REFUTED' then
             Break;
-          end
-          else if Verdict.Kind = 'CONFIRMED' then
-          begin
-            if (Verdicts[ci].Kind <> 'UNVERIFIABLE') and (Verdicts[ci].Kind <> 'UNPARSEABLE') then
-            begin
-              Verdicts[ci] := Verdict;
-              VerdictProf[ci] := Used;
-              VerdictStage[ci] := Stages[si].Id;
-            end;
-          end
-          else
-          begin
-            if Verdict.Kind = 'UNVERIFIABLE' then
-              Verdicts[ci].Kind := 'UNVERIFIABLE'
-            else
-              Verdicts[ci].Kind := 'UNPARSEABLE';
-            Verdicts[ci].Note := Verdict.Note;
-            VerdictProf[ci] := Used;
-            VerdictStage[ci] := Stages[si].Id;
-          end;
         end
         else
         begin
           FlushLog;
           AddTokens;
-          AddUnansweredItem(Unanswered, Stages[si].Id, 'claim-' + IntToStr(ci + 1), Res.Reason);
-          AddClaimQ(ci, False, Unanswered[High(Unanswered)].Reason);
-          Verdicts[ci].Kind := 'UNVERIFIABLE';
-          Verdicts[ci].Note := PhasedVerdictNoAnswer + ': ' + Copy(Res.ErrMsg, 1, 100);
-          ClaimHist[ci] := ClaimHist[ci] + Stages[si].Id + ': (call failed)' + LineEnding;
-          if GLastCallMade then
-            AddOpinion(ci, Stages[si].Id, GLastCallProfile, 'call_failed', Verdicts[ci].Note, GLastCallModel);
+          ApplyStage3VerdictFail(Extras, Profiles, Verdicts, VerdictProf, VerdictStage, ClaimHist, Unanswered,
+            ci, Stages[si].Id, Res.ErrMsg, Res.Reason, GLastCallProfile, GLastCallModel, GLastCallMade);
         end;
       end;
     end;
@@ -1000,16 +958,9 @@ begin
       else
         Inc(Unverif);
 
-    if (OkCalls = 0) and (FailCalls > 0) and (ConsentDenied = FailCalls) then
-      Status := 'external_not_authorized'
-    else if (OkCalls = 0) and (FailCalls > 0) then
-      Status := Stage1RunStatus('failed')  { 5.36: with stage 1 complete, a partial result }
-    else if FailCalls > 0 then
-      Status := 'partial'
-    else if OkCalls = 0 then
-      Status := 'nothing_reviewed'
-    else
-      Status := 'ok';
+    { 5.45 (contract 12, D5.45-33): a file of stage 2 omitted from a batch answer leaves the status partial;
+      5.36: a failed run with stage 1 complete is a partial result (Stage1RunStatus) }
+    Status := Stage1RunStatus(PhasedRunStatus(OkCalls, FailCalls, ConsentDenied, Extras.Stage2Omitted));
 
     if UsageCalls = 0 then
       TokLine := 'n/d (o transporte não informou uso)'
@@ -1084,11 +1035,11 @@ begin
           begin
             for i := 0 to High(Extras.Opinions[ci]) do
               if Extras.Opinions[ci][i].Kind = 'confirmed' then
-                Body := Body + '  - divergência: ' + OpinionHead(Extras.Opinions[ci][i]) + ' confirmou: ' +
+                Body := Body + '  - divergência: ' + ApplyOpinionHead(Extras.Opinions[ci][i]) + ' confirmou: ' +
                   Extras.Opinions[ci][i].Note + LineEnding;
             for i := 0 to High(Extras.Opinions[ci]) do
               if Extras.Opinions[ci][i].Kind = 'refuted' then
-                Body := Body + '  - divergência: ' + OpinionHead(Extras.Opinions[ci][i]) + ' refutou: ' +
+                Body := Body + '  - divergência: ' + ApplyOpinionHead(Extras.Opinions[ci][i]) + ' refutou: ' +
                   Extras.Opinions[ci][i].Note + LineEnding;
             Break;
           end;
@@ -1103,7 +1054,8 @@ begin
         Inc(Tmp);
         Body := Body + '- **[' + All[ci].Severity + ']** `' + All[ci].Loc + '` — ' + All[ci].Text +
           ClaimOutOfDiffSuffix(All[ci]) + LineEnding;
-        if Copy(Verdicts[ci].Note, 1, Length(PhasedVerdictNoAnswer)) = PhasedVerdictNoAnswer then
+        if Copy(Verdicts[ci].Note, 1, Length(kpphasedapply.PhasedVerdictNoAnswer)) =
+          kpphasedapply.PhasedVerdictNoAnswer then
           Body := Body + '  - ' + Verdicts[ci].Note + LineEnding
         else if Verdicts[ci].Kind = 'UNVERIFIABLE' then
           Body := Body + '  - sem evidência: ' + Verdicts[ci].Note + LineEnding

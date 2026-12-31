@@ -27,7 +27,7 @@ class CheckAllToolchain(unittest.TestCase):
         )
         self.assertEqual(0, proc.returncode)
         last_line = proc.stdout.strip().splitlines()[-1]
-        self.assertEqual("go1.27.4+auto", last_line)
+        self.assertEqual("go1.27.5+auto", last_line)
 
     def test_empty_gototoolchain_counts_as_unset(self) -> None:
         env = os.environ.copy()
@@ -43,7 +43,7 @@ class CheckAllToolchain(unittest.TestCase):
         )
         self.assertEqual(0, proc.returncode)
         last_line = proc.stdout.strip().splitlines()[-1]
-        self.assertEqual("go1.27.4+auto", last_line)
+        self.assertEqual("go1.27.5+auto", last_line)
 
     def test_go_toolchain_variable_override_with_high_value(self) -> None:
         env = os.environ.copy()

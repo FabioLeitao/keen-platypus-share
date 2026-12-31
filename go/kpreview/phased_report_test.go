@@ -550,3 +550,109 @@ func TestValidatePhasedReportStage1Budget(t *testing.T) {
 		}
 	}
 }
+
+// D5.45-23: budget.parallel and calls[].files are optional; reject 0 or negative.
+func TestValidatePhasedReport545Parallel(t *testing.T) {
+	parallel := func(extra map[string]any) func(doc map[string]any) {
+		return func(doc map[string]any) {
+			b := doc["budget"].(map[string]any)
+			for k, v := range extra {
+				b[k] = v
+			}
+			c := doc["calls"].([]any)[0].(map[string]any)
+			c["files"] = 3
+		}
+	}
+	if err := phasedEdited(t, parallel(map[string]any{"parallel": 4})); err != nil {
+		t.Fatalf("budget.parallel=4 recusado: %v", err)
+	}
+	if err := phasedEdited(t, parallel(nil)); err != nil {
+		t.Fatalf("relatório sem parallel recusado: %v", err)
+	}
+	for name, extra := range map[string]map[string]any{
+		"parallel 0":   {"parallel": 0},
+		"parallel -1":  {"parallel": -1},
+		"call files 0": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			edit := parallel(extra)
+			if name == "call files 0" {
+				edit = func(doc map[string]any) {
+					c := doc["calls"].([]any)[0].(map[string]any)
+					c["files"] = 0
+				}
+			}
+			if err := phasedEdited(t, edit); err == nil {
+				t.Fatalf("%s: aceito", name)
+			}
+		})
+	}
+	_, file, _, _ := runtime.Caller(0)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", "schemas", "kp-phased-review-report.v1.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sch struct {
+		Defs map[string]struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(b, &sch); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sch.Defs["budget"].Properties["parallel"]; !ok {
+		t.Fatal("schema sem budget.parallel")
+	}
+	if _, ok := sch.Defs["call"].Properties["files"]; !ok {
+		t.Fatal("schema sem call.files")
+	}
+}
+
+// keen-platypus#533: the three optional counters of the syntax claim checks are read strictly, never
+// negative; the two refuting ones never exceed counters.refuted together, syntax_unchecked never exceeds
+// counters.confirmed.
+func TestValidatePhasedReportSyntaxCounters(t *testing.T) {
+	cases := []struct {
+		name   string
+		verd   string
+		counts map[string]int
+		okay   bool
+	}{
+		{"zeros", "refuted", map[string]int{"redaction_artifacts": 0, "syntax_false_positives": 0, "syntax_unchecked": 0}, true},
+		{"one artifact", "refuted", map[string]int{"redaction_artifacts": 1}, true},
+		{"one false positive", "refuted", map[string]int{"syntax_false_positives": 1}, true},
+		{"one unchecked", "confirmed", map[string]int{"syntax_unchecked": 1}, true},
+		{"refuting above refuted", "refuted", map[string]int{"redaction_artifacts": 1, "syntax_false_positives": 1}, false},
+		{"artifact without refuted", "confirmed", map[string]int{"redaction_artifacts": 1}, false},
+		{"unchecked without confirmed", "refuted", map[string]int{"syntax_unchecked": 1}, false},
+		{"negative", "refuted", map[string]int{"syntax_false_positives": -1}, false},
+	}
+	for _, c := range cases {
+		var doc map[string]any
+		if err := json.Unmarshal(loadPhasedFixture(t, "phased_report_minimal.json"), &doc); err != nil {
+			t.Fatal(err)
+		}
+		counters := doc["counters"].(map[string]any)
+		doc["claims"].([]any)[0].(map[string]any)["verdict"] = c.verd
+		counters["confirmed"], counters["refuted"] = 0, 0
+		if c.verd == "refuted" {
+			counters["refuted"] = 1
+		} else {
+			counters["confirmed"] = 1
+		}
+		for k, v := range c.counts {
+			counters[k] = v
+		}
+		b, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = ValidatePhasedReviewReport(decodePhasedStrict(t, b))
+		if c.okay && err != nil {
+			t.Errorf("%s: refused: %v", c.name, err)
+		}
+		if !c.okay && err == nil {
+			t.Errorf("%s: accepted", c.name)
+		}
+	}
+}

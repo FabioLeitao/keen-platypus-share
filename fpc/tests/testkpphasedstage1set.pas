@@ -35,6 +35,7 @@ type
     procedure TestD53627DiffOnlySetJobGetsRoot;
     procedure TestD53627CheckoutSetJobWithoutRoot;
     procedure TestD53630bGitleaksWithoutCommit;
+    procedure TestSetFailLongIncludesReason;
   end;
 
 implementation
@@ -58,6 +59,11 @@ const
     '  sleep "$(awk "BEGIN{print ${KP_T_SET_MS:-300}/1000}")"' + NL +
     '  rmdir "$KP_T_CONC/$$"' + NL +
     '  if [ -n "${KP_T_SET_FAIL:-}" ]; then echo "conjunto falhou" >&2; exit 1; fi' + NL +
+    '  if [ -n "${KP_T_SET_FAIL_LONG:-}" ]; then' + NL +
+    '    for i in $(seq 1 12); do echo "linha $i antes do reason"; done' + NL +
+    '    echo "[!] gitleaks: comando git ausente, pulando" >&2' + NL +
+    '    exit 1' + NL +
+    '  fi' + NL +
     '  [ -n "${KP_CODE_REVIEW_SEMGREP_JSON:-}" ] && printf ''{"results":[{"check_id":"s.r","path":"%s","start":{"line":3},"extra":{"severity":"ERROR","lines":"CASADO"}}],"errors":[]}\n'' "$first" >"$KP_CODE_REVIEW_SEMGREP_JSON"' + NL +
     '  [ -n "${KP_CODE_REVIEW_GITLEAKS_JSON:-}" ] && printf ''[{"RuleID":"g.r","File":"c.txt","StartLine":2,"Commit":"0123456789ab","Secret":"S3CR3T","Match":"M4TCH"},{"RuleID":"g.old","File":"docs/velho.md","StartLine":1,"Commit":"fedcba987654","Secret":"S3CR3T","Match":"M4TCH"}]\n'' >"$KP_CODE_REVIEW_GITLEAKS_JSON"' + NL +
     '  [ -z "${KP_CODE_REVIEW_RUFF_JSON:-}" ] || echo "ruff-no-conjunto" >>"$KP_T_ORDER"' + NL +
@@ -75,8 +81,8 @@ const
     'echo "scan: $b"' + NL +
     'echo "=== kp-code-review: fim ($b) ==="' + NL +
     'exit 0' + NL;
-  EnvNames: array[0..8] of string = ('KP_CODE_REVIEW_BIN', 'KP_T_CONC', 'KP_T_PEAKS', 'KP_T_ORDER', 'KP_T_DIR',
-    'KP_T_SET_MS', 'KP_T_SET_FAIL', 'KP_REVIEW_PHASED_STAGE1_PARALLEL', 'KP_REVIEW_PHASED_DEADLINE_S');
+  EnvNames: array[0..9] of string = ('KP_CODE_REVIEW_BIN', 'KP_T_CONC', 'KP_T_PEAKS', 'KP_T_ORDER', 'KP_T_DIR',
+    'KP_T_SET_MS', 'KP_T_SET_FAIL', 'KP_T_SET_FAIL_LONG', 'KP_REVIEW_PHASED_STAGE1_PARALLEL', 'KP_REVIEW_PHASED_DEADLINE_S');
 
 var
   GFiles: TChangedFiles;
@@ -270,6 +276,18 @@ begin
   KpSetEnv('KP_T_SET_FAIL', '1');
   AssertFalse('falha', RunStage1ForFiles('', FRepo, '', FRepo, 'PR', GFiles, False, J));
   AssertTrue('linha kp-bin: ' + J.ErrMsg, Pos('kp-bin: kp-code-review falhou (rc=1) arquivo `--set`', J.ErrMsg) = 1);
+end;
+
+{ #533: the set job fails with >8 lines before a [!] reason line; ErrMsg must include that line }
+procedure TTestPhasedStage1Set.TestSetFailLongIncludesReason;
+var
+  J: TStage1Join;
+begin
+  Files(['a.txt', 'b.txt']);
+  KpSetEnv('KP_T_SET_FAIL_LONG', '1');
+  AssertFalse('falha longa', RunStage1ForFiles('', FRepo, '', FRepo, 'PR', GFiles, False, J));
+  AssertTrue('linha kp-bin: ' + J.ErrMsg, Pos('kp-bin: kp-code-review falhou (rc=1) arquivo `--set`', J.ErrMsg) = 1);
+  AssertTrue('reason no ErrMsg: ' + J.ErrMsg, Pos('[!] gitleaks: comando git ausente, pulando', J.ErrMsg) > 0);
 end;
 
 { D5.36-35: the deadline ends with the set job in flight: no file counts as scanned }

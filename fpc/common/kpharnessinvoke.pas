@@ -29,6 +29,9 @@ function InvokeHarness(const Extra: array of string; out Combined: string;
 { Same as InvokeHarness with a wall-clock limit (0 = none). Code 124 = timeout. }
 function InvokeHarnessTimed(const Extra: array of string; TimeoutMs: Integer;
   out Combined: string; out Code: Integer): Boolean;
+{ ChildEnv sets variables on the harness child only (5.45 pool channels); nil = inherit process env. }
+function InvokeHarnessTimedEnv(const Extra: array of string; TimeoutMs: Integer; ChildEnv: TStringList;
+  out Combined: string; out Code: Integer): Boolean;
 { Runs the configured harness binary with Args verbatim, WITHOUT the exec
   subcommand (for harness meta commands such as listing provider profiles).
   The binary name still comes only from HarnessCmd. }
@@ -144,6 +147,12 @@ end;
 
 function InvokeHarnessTimed(const Extra: array of string; TimeoutMs: Integer;
   out Combined: string; out Code: Integer): Boolean;
+begin
+  Result := InvokeHarnessTimedEnv(Extra, TimeoutMs, nil, Combined, Code);
+end;
+
+function InvokeHarnessTimedEnv(const Extra: array of string; TimeoutMs: Integer; ChildEnv: TStringList;
+  out Combined: string; out Code: Integer): Boolean;
 var
   Exe: string;
   SL: TStringList;
@@ -165,10 +174,10 @@ begin
     SetLength(Dyn, SL.Count);
     for i := 0 to SL.Count - 1 do
       Dyn[i] := SL[i];
-    Result := RunCapture(Exe, Dyn, TimeoutMs, Combined, Code);
   finally
     SL.Free;
   end;
+  Result := RunCaptureExDirEnv(Exe, Dyn, TimeoutMs, '', '', ChildEnv, Combined, Code);
 end;
 
 function InvokeHarness(const Extra: array of string; out Combined: string;

@@ -30,6 +30,8 @@ type
     Ok: Boolean;
     Secs: Integer;
     Probe: Boolean;
+    { #553: the matrix stage (or probe), never the file, and how the call ended (ok or the failure class) }
+    Stage, Outcome: string;
   end;
   TTierCalls = array of TTierCall;
   { 5.25: a matrix question left without a valid answer }
@@ -49,7 +51,6 @@ var
   GNoTools: TStringList;
   GTierCalls: TTierCalls;
   GReserveUsed: TStrArr;
-  GLadderProbe: Boolean = False;  { the RunLadder in course is the tier-1 probe }
   GProbe: TProbeRecord;
   GRunElapsedS: Int64 = 0;  { the elapsed seconds the stdout and the report of this run both show }
   GBudgetMs: Int64 = 0;          { 0 = no budget (the caller passed no deadline) }
@@ -63,6 +64,21 @@ var
     StartPhasedLlmBudget, frozen with GRunElapsedS by FreezePhasedElapsed }
   GStage1S: Int64 = -1;
   GLlmElapsedS: Int64 = 0;
+  { 5.45: P of this run (KP_REVIEW_PHASED_PARALLEL); wired to budget.parallel in the report }
+  GPhasedParallel: Integer = 1;
+  { files in the current harness call (1 = omit calls[].files in the report) }
+  GCallFileCount: Integer = 1;
+  { 5.45: current job/slot for the ladder call and the run log (set by the pool coordinator) }
+  GPhasedLlmJob: Integer = 0;
+  GPhasedLlmSlot: Integer = 0;
+  GLastSentPromptBySlot: array[0..15] of string; { PhasedParallelMax slots }
+  { 5.45 D5.45-20: probe runs inside the stage-2 pool when P > 1 }
+  GParallelProbeDeferred: Boolean = False;
+
+const
+  { 5.45 (keen-platypus#533): KP_REVIEW_PHASED_PARALLEL defaults (S22 = 4 on --pr) }
+  PhasedParallelDefaultPr = 4;
+  PhasedParallelMax = 16;
 
 { the class of a failed call (contract 1 of 5.24); Clipped = shortened by the budget and less than
   1000 ms of it left when the call came back }
@@ -104,7 +120,7 @@ function PhasedRunElapsedS: Int64;
 function BreakerIsOpen(const Name: string; out Cls: string): Boolean;
 procedure BreakerEvent(const Name, Event: string; Log: TStringList);
 procedure AddUniqueName(var A: TStrArr; const V: string);
-procedure AddTierCall(const Profile: string; Ok: Boolean; Secs: Integer);
+procedure AddTierCall(const Profile: string; Ok: Boolean; Secs: Integer; Probe: Boolean; const Stage, Outcome: string);
 procedure StartPhasedBudget;
 { 5.36 contract 0.5: with KP_REVIEW_PHASED_DEADLINE_S unset, the run gets DefaultS seconds (the --pr
   default, 300 s); an explicit value, 0 included, wins }
@@ -118,6 +134,14 @@ procedure StartPhasedLlmBudget;
 { 5.36 contract 10: GRunElapsedS and GLlmElapsedS from the clock, the same for the stdout and the report }
 { 5.36 contract 10: StartPhasedLlmBudget ran in this run }
 function PhasedLlmStarted: Boolean;
+{ KP_REVIEW_PHASED_PARALLEL: 1..PhasedParallelMax; empty or invalid → PhasedParallelDefaultPr on --pr, else 1 }
+function PhasedParallelOf(const S: string; PrMode: Boolean): Integer;
+{ job/slot for PhasedLogLadder when GPhasedParallel > 1; both 0 when P = 1 }
+procedure PhasedModelLogJobSlot(out Job, Slot: Integer);
+{ the redacted prompt sent on an exec channel (5.45); slot 0 when P = 1 }
+procedure PhasedNoteSentPrompt(Slot: Integer; const Prompt: string);
+function PhasedSentPrompt(Slot: Integer): string;
+function PhasedSentPromptForApply(Slot: Integer): string;
 procedure FreezePhasedElapsed;
 { what is left of the deadline of the run (KP_REVIEW_PHASED_DEADLINE_S, from its start), never below 0;
   -1 = no deadline. Stage 1 is bounded by it. }
@@ -130,7 +154,7 @@ implementation
 
 uses
   fpjson, jsonparser, DateUtils, kpcommon, kpreviewtier0, kpsecuretemp, kpsqlitero, kpphasedlog,
-  kpphasedrefusal;
+  kpphasedrefusal, kpphasedspend;
 
 { ---- 5.24 skeletons ---- }
 
@@ -267,7 +291,7 @@ const
   UnansweredReasons: array[0..5] of string = ('budget_exhausted', 'call_capped', 'breaker_open',
     'external_not_authorized', 'format_error', 'harness_error');
 
-procedure AddTierCall(const Profile: string; Ok: Boolean; Secs: Integer);
+procedure AddTierCall(const Profile: string; Ok: Boolean; Secs: Integer; Probe: Boolean; const Stage, Outcome: string);
 var
   k: Integer;
 begin
@@ -276,7 +300,9 @@ begin
   GTierCalls[k].Profile := Profile;
   GTierCalls[k].Ok := Ok;
   GTierCalls[k].Secs := Secs;
-  GTierCalls[k].Probe := GLadderProbe;
+  GTierCalls[k].Probe := Probe;
+  GTierCalls[k].Stage := Stage;
+  GTierCalls[k].Outcome := Outcome;
 end;
 
 const
@@ -347,7 +373,8 @@ begin
     Result := 1;
 end;
 
-{ 5.44: the cap of a call to an external profile (the probe has its own), read on every call }
+{ 5.44: the cap of a call to an external profile (the probe has its own), read on every call. #533: the
+  question cap defaults to 100% (no cap below the budget); the 25% of S5.44-1 was never measured }
 function PhasedCallCapS(Probe: Boolean): Integer;
 begin
   if GBudgetMs <= 0 then
@@ -355,7 +382,7 @@ begin
   if Probe then
     Result := CapSecondsOf(GBudgetMs, ParseCapPct(KpGetenv('KP_REVIEW_PHASED_PROBE_CAP_PCT'), 10))
   else
-    Result := CapSecondsOf(GBudgetMs, ParseCapPct(KpGetenv('KP_REVIEW_PHASED_CALL_CAP_PCT'), 25));
+    Result := CapSecondsOf(GBudgetMs, ParseCapPct(KpGetenv('KP_REVIEW_PHASED_CALL_CAP_PCT'), 100));
 end;
 
 { 5.44: the cap limits only below the stage timeout and strictly below what is left of the budget; on a
@@ -515,6 +542,8 @@ begin
 end;
 
 procedure ResetPhasedRunState;
+var
+  N: Integer;
 begin
   GProbe.Profile := '';
   GProbe.Result := '';
@@ -531,10 +560,16 @@ begin
   GBreaker := nil;
   GTierCalls := nil;
   GReserveUsed := nil;
-  GLadderProbe := False;
   GRunElapsedS := 0;
   GStage1S := -1;
   GLlmElapsedS := 0;
+  GPhasedParallel := 1;
+  GCallFileCount := 1;
+  GPhasedLlmJob := 0;
+  GPhasedLlmSlot := 0;
+  GParallelProbeDeferred := False;
+  for N := Low(GLastSentPromptBySlot) to High(GLastSentPromptBySlot) do
+    GLastSentPromptBySlot[N] := '';
   { 5.28: the refusal and the outcome line of the run }
   ResetPhasedRefusal;
   PhasedLogResetRun;
@@ -643,6 +678,7 @@ begin
       Result := Result + '- teto por chamada: ' + IntToStr(GCappedCalls) + ' chamada(s) cortada(s), ' +
         IntToStr(GRetriedCalls) + ' repetida(s) (perfil externo ' + IntToStr(PhasedCallCapS(False)) + 's, sonda ' +
         IntToStr(PhasedCallCapS(True)) + 's)' + LineEnding;
+    Result := Result + TopCallLine(PhasedTopCall);
   end;
   if Length(Unanswered) > 0 then
   begin
@@ -668,6 +704,67 @@ end;
 function PhasedRunElapsedS: Int64;
 begin
   Result := GRunElapsedS;
+end;
+
+function PhasedParallelOf(const S: string; PrMode: Boolean): Integer;
+var
+  N: Integer;
+begin
+  if TryStrToInt(Trim(S), N) and (N >= 1) and (N <= PhasedParallelMax) then
+    Exit(N);
+  if PrMode then
+    Result := PhasedParallelDefaultPr
+  else
+    Result := 1;
+end;
+
+procedure PhasedModelLogJobSlot(out Job, Slot: Integer);
+begin
+  Job := 0;
+  Slot := 0;
+  if GPhasedParallel <= 1 then
+    Exit;
+  Job := GPhasedLlmJob;
+  Slot := GPhasedLlmSlot;
+  if Job < 1 then
+    Job := 1;
+  if Slot < 1 then
+    Slot := 1;
+end;
+
+procedure PhasedNoteSentPrompt(Slot: Integer; const Prompt: string);
+begin
+  if Slot < 0 then
+    Slot := 0;
+  if Slot > High(GLastSentPromptBySlot) then
+    Slot := High(GLastSentPromptBySlot);
+  GLastSentPromptBySlot[Slot] := Prompt;
+end;
+
+function PhasedSentPrompt(Slot: Integer): string;
+begin
+  Result := '';
+  if Slot < 0 then
+    Exit;
+  if Slot > High(GLastSentPromptBySlot) then
+    Exit;
+  Result := GLastSentPromptBySlot[Slot];
+end;
+
+function PhasedSentPromptForApply(Slot: Integer): string;
+var
+  Idx: Integer;
+begin
+  if GPhasedParallel > 1 then
+  begin
+    if Slot < 1 then
+      Idx := 0
+    else
+      Idx := Slot - 1;
+    Result := PhasedSentPrompt(Idx);
+  end
+  else
+    Result := PhasedSentPrompt(0);
 end;
 
 finalization

@@ -47,6 +47,8 @@ ra_env_common() {
   for _gv in $(compgen -e | grep '^GIT_'); do unset "$_gv"; done
   export HOME="${BATS_TEST_TMPDIR}/ra-home"
   mkdir -p "$HOME"
+  # 5.45: hermetic suites keep P=1 until A5.45-* exercises the pool (S22 on --pr is 4).
+  export KP_REVIEW_PHASED_PARALLEL=1
   export KP_REVIEW_SKIP_CLJ=1
   export KP_HARNESS_CMD="zero-phased"
   export KP_CODE_REVIEW_GITLEAKS_BIN="${KP_ROOT}/scripts/.cache/gitleaks"

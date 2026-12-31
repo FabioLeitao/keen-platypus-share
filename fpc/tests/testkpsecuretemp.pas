@@ -22,6 +22,7 @@ type
     procedure TestRemoveDeletesDotfileDotdirDanglingAndLoop;
     procedure TestRemoveLockedSubdirReportsWithoutRaising;
     procedure TestMakeFailureClearsDir;
+    procedure TestDefaultNameEndsWithSixteenHexDigits;
   end;
 
 implementation
@@ -423,6 +424,26 @@ begin
   end;
   if FpLstat('/dev/null', St) <> 0 then
     Fail('/dev/null missing after failed Make');
+end;
+
+{ The digit zero came out as #16: Trim cut it at the end of a path, and git clone then looked for a
+  directory that does not exist, in 1 of 16 runs. The high digits are always zero, so this never passes
+  by luck. }
+procedure TTestKpSecureTemp.TestDefaultNameEndsWithSixteenHexDigits;
+var
+  Dir, Err, Hex: string;
+  i: Integer;
+begin
+  if not MakePrivateTempDir('kp-securetemp-test', Dir, Err) then
+    Fail(Err);
+  try
+    Hex := Copy(Dir, Length(Dir) - 15, 16);
+    AssertEquals('.', Dir[Length(Dir) - 16]);
+    for i := 1 to Length(Hex) do
+      AssertTrue('byte ' + IntToStr(Ord(Hex[i])) + ' at ' + IntToStr(i), Hex[i] in ['0'..'9', 'a'..'f']);
+  finally
+    RemovePrivateTempDir(Dir);
+  end;
 end;
 
 initialization

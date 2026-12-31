@@ -25,7 +25,7 @@ uses
   fpjson, jsonparser, DateUtils, kpcommon, kpcodereview, kpharnessacp, kpreviewtier0, kpsecuretemp,
   kpsqlitero, kpphasedlog, kpphasedrefusal, kptier0state, kpphasedclaims, kpphasedargs, kpphasedprofiles,
   kpphaseddiff, kpphasedmatrix, kpphasedcall, kpphasedoutcome, kpphasedreport, kpphasedhistory, kpphasedrun, kpphasedstage1,
-  kpphasedstage1pool, kpphasedrunstate;
+  kpphasedstage1pool, kpphasedrunstate, kpphasedsyntaxcheck, kpphasedllmpool, kpphasedprissue;
 
 var
   { Private dir holding the ruff config copied from the base ref. }
@@ -255,6 +255,11 @@ begin
     SetPhasedRefusal(RefConfigError);
     ExitCode := ExitPhasedUsage;
     Exit(False);
+  end;
+  if PhasedParallelPrepareTransport(KpGetenv('KP_REVIEW_PHASED_PARALLEL'), False, Transport, Msg) > 1 then
+  begin
+    if Msg <> '' then
+      TextErr := TextErr + 'kp-review-phased: ' + Msg + LineEnding;
   end;
   TimeoutS := EnvInt('KP_REVIEW_PHASED_TIMEOUT', 900);
   MaxTurns := EnvInt('KP_REVIEW_PHASED_MAX_TURNS', 12);
@@ -553,6 +558,7 @@ begin
     WritePhasedProvisionalReport(Opt, MxRun, TextErr);
     FlushErr;
   end;
+  GSyntaxHeadRoot := RootDir; { keen-platypus#533: the checkout of --base }
   try
     ExecutePhasedMatrixStages(MxRun, Opt, RootDir, SessPrefix, Profiles, Names, Stages, Diffs,
       ScanNames, ScanTexts, Acp, TimeoutS, MaxTurns, MaxFiles, MaxClaims, MaxFileBytes, TextErr, Flushed,
@@ -622,6 +628,8 @@ var
   MxRun: TPhasedMatrixRun;
   MatrixFailed: Boolean;
   TitleStdErr, ChangedStdErr, BaseStdErr, DiffStdErr: string;
+  PrNote: string;
+  PrIsIssue: Boolean;
 
   procedure FlushErr;
   begin
@@ -695,6 +703,11 @@ begin
     ExitCode := ExitPhasedUsage;
     Exit(False);
   end;
+  if PhasedParallelPrepareTransport(KpGetenv('KP_REVIEW_PHASED_PARALLEL'), True, Transport, Msg) > 1 then
+  begin
+    if Msg <> '' then
+      TextErr := TextErr + 'kp-review-phased: ' + Msg + LineEnding;
+  end;
 
   TimeoutS := EnvInt('KP_REVIEW_PHASED_TIMEOUT', 900);
   MaxTurns := EnvInt('KP_REVIEW_PHASED_MAX_TURNS', 12);
@@ -746,11 +759,17 @@ begin
     '.[] | "\(.status)\t\(.filename)"'], 120000, Changed, ChangedStdErr, Code) then
   begin
     { the error text of gh must never be parsed as a list of changed files }
-    TextErr := TextErr + 'kp-review-phased: gh api .../pulls/' + Opt.PR + '/files falhou (PR ou repositório inexistente, ou sem acesso): ' +
-      Trim(ChangedStdErr);
-    if Trim(ChangedStdErr) = '' then
-      TextErr := TextErr + ' ' + Trim(Changed);
-    TextErr := TextErr + LineEnding;
+    PrNote := PrNumberNote(Opt.Repo, Opt.PR, PrIsIssue);
+    if not PrIsIssue then
+    begin
+      TextErr := TextErr + 'kp-review-phased: gh api .../pulls/' + Opt.PR + '/files falhou (PR ou repositório inexistente, ou sem acesso): ' +
+        Trim(ChangedStdErr);
+      if Trim(ChangedStdErr) = '' then
+        TextErr := TextErr + ' ' + Trim(Changed);
+      TextErr := TextErr + LineEnding;
+    end;
+    if PrNote <> '' then
+      TextErr := TextErr + 'kp-review-phased: ' + PrNote + LineEnding;
     SetPhasedRefusal(RefGhFailed);
     ExitCode := ExitPhasedFail;
     Exit(False);
@@ -959,6 +978,7 @@ begin
   end;
   WritePhasedProvisionalReport(Opt, MxRun, TextErr);
   FlushErr;
+  GSyntaxHeadRoot := S1Root; { keen-platypus#533: the checkout, or the head files of --diff-only }
   try
     ExecutePhasedMatrixStages(MxRun, Opt, RootDir, SessPrefix, Profiles, Names, Stages, Diffs,
       ScanNames, ScanTexts, Acp, TimeoutS, MaxTurns, MaxFiles, MaxClaims, MaxFileBytes, TextErr, Flushed,

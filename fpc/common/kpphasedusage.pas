@@ -51,6 +51,7 @@ type
     PromptTok, CompTok, CachedTok, TotalTok: Integer;
     Ok: Boolean;          { 5.24: answered within the contract }
     Failure: string;      { 5.24: with Ok = False, the class of the failure }
+    FileCount: Integer;   { 5.45: files in this candidates call; 1 = default, omit in JSON }
   end;
   TCallRecords = array of TCallRecord;
 
@@ -183,7 +184,8 @@ begin
   Fd := FpOpen(PChar(Path), O_RDONLY or O_NOFOLLOW or O_NONBLOCK);
   if Fd < 0 then
   begin
-    if fpgeterrno = ESysELOOP then
+    { FreeBSD answers EMLINK, not ELOOP, when O_NOFOLLOW meets a link: open(2) }
+    if (fpgeterrno = ESysELOOP) {$IFDEF FREEBSD} or (fpgeterrno = ESysEMLINK) {$ENDIF} then
       Why := 'eventos da sessão não são um arquivo regular (link simbólico ou outro): não lidos'
     else
       Why := 'eventos da sessão ausentes ou ilegíveis';

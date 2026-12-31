@@ -62,6 +62,25 @@ reported unavailable with an empty version (stable bytes for CI).
 | `ci` | `ci.github_actions` |
 | `boundary` | `vendor`, `node_modules`, generated paths |
 
+## Language detection and declared gaps (#442)
+
+- **Clojure:** `deps.edn`, `project.clj`, `bb.edn`, and `shadow-cljs.edn` emit `lang.clojure` with the
+  manifest path. `deps.edn` also emits `build.clojure_cli`, and `project.clj` emits `build.leiningen`.
+- **Gradle:** a Gradle manifest emits `build.gradle`, not a language. It supports `lang.java` only when
+  its directory subtree has `.java` source, and `lang.kotlin` only when it has `.kt` or `.kts` source.
+  A `*.gradle.kts` file is a build script, not source. `pom.xml` still emits `lang.java`.
+- **Dockerfiles:** `Dockerfile`, `*.dockerfile`, and `Dockerfile.<suffix>` emit `iac.dockerfile`
+  (`Dockerfile.dockerignore` does not). `Containerfile` is not detected.
+
+**Declared gaps.** When source files of a language are seen by extension but nothing emits that
+language's signal, `tree.boundaries[]` gets one entry with `kind` `undetected_language.<id>` and the
+first path in sorted order as a sample. This covers languages with no detector (Swift, Dart, C, C++)
+and known ones without a manifest (Python files and no `pyproject.toml`). The entry **never** becomes a
+signal and never plans an adapter. Ambiguous extensions such as `.h` and `.m` are not reported.
+
+`boundaries[].kind` was already an open string, so documents with these entries still validate against
+earlier copies of the v1 schema. `digest_tree_signals` changes for trees that contain such files.
+
 ## Related
 
 - Run receipt contract: [RECEIPT_SCHEMA.md](RECEIPT_SCHEMA.md)

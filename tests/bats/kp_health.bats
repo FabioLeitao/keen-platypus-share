@@ -2,10 +2,27 @@
 
 load test_helper
 
+# Host shell often exports KP_HARNESS_CMD as an absolute zero-phased stub path (#533).
+# That breaks substrate probes (providers list, --list-tools) and makes status != 0.
+setup() {
+  kp_bats_common_setup
+  export KP_HEALTH_SAVED_HARNESS_CMD="${KP_HARNESS_CMD:-}"
+  unset KP_HARNESS_CMD
+}
+
+teardown_case_harness() {
+  if [[ -n "${KP_HEALTH_SAVED_HARNESS_CMD:-}" ]]; then
+    export KP_HARNESS_CMD="$KP_HEALTH_SAVED_HARNESS_CMD"
+  else
+    unset KP_HARNESS_CMD
+  fi
+}
+
 INFERENCE_SERVER_PID=""
 INFERENCE_TEST_DIRS=()
 
 teardown() {
+  teardown_case_harness
   if [[ -n "${INFERENCE_SERVER_PID:-}" ]]; then
     kill "$INFERENCE_SERVER_PID" 2>/dev/null || true
     wait "$INFERENCE_SERVER_PID" 2>/dev/null || true
@@ -37,31 +54,17 @@ health_real_curl_path() {
   local _p curl_bin curl_dir
   _p="${PATH}"
   curl_bin="$(PATH="/usr/local/bin:/usr/bin:/bin" command -v curl 2>/dev/null || true)"
-  if [[ -n "$curl_bin" ]]; then
-    curl_dir="${curl_bin%/*}"
-  else
-    curl_dir="/usr/bin"
-  fi
-  # bin-stubs/ stays on PATH for zero/ollama/gh; real curl must win before that directory.
+  # bin-stubs/ stays on PATH for zero/ollama/gh; only curl is exposed before it,
+  # otherwise the real /usr/bin/ollama shadows the ollama stub.
+  curl_dir="${BATS_TEST_TMPDIR}/real-curl"
+  mkdir -p "$curl_dir"
+  ln -sf "${curl_bin:-/usr/bin/curl}" "${curl_dir}/curl"
   PATH="${KP_BIN}:${curl_dir}:${KP_STUB_PATH}:$(printf '%s' "$_p" | tr ':' '\n' | grep -Fv "${KP_STUB_PATH}" | paste -sd: -)"
   export PATH
 }
 
 health_skills_ok_env() {
-  KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/skills-all-matching.lock"
-  export KP_HEALTH_ZERO_SKILLS_LOCK
-  python3 - <<PY
-import hashlib, json, pathlib
-root = pathlib.Path("${KP_ROOT}") / "skills"
-lock = {}
-for skill_dir in sorted(root.iterdir()):
-    skill_md = skill_dir / "SKILL.md"
-    if not skill_md.is_file():
-        continue
-    digest = hashlib.sha256(skill_md.read_bytes()).hexdigest()
-    lock[skill_dir.name] = {"source": "bats", "hash": f"sha256:{digest}"}
-pathlib.Path("${KP_HEALTH_ZERO_SKILLS_LOCK}").write_text(json.dumps(lock))
-PY
+  kp_bats_skills_lock_sync
 }
 
 start_inference_static_server() {
@@ -82,6 +85,8 @@ stop_inference_server() {
 
 @test "kp-health exit 0 when local HTTP listener responds" {
   local port server_pid
+  health_skills_ok_env
+  health_real_curl_path
   # Host ~/.local/share/zero/skills/skills.lock can be stale vs repo SKILL.md
   # (keen-platypus#101/#102). Isolate this liveness test from that substrato fail.
   export KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-http-$$.lock"
@@ -108,6 +113,7 @@ stop_inference_server() {
 # keen-platypus#382: the skill-hash line moved to kp-doctor. kp-health must not print it.
 
 @test "kp-health lists tier-0 CLJ Remora prerequisites as info when unset" {
+  health_skills_ok_env
   kp_run "$KP_BIN/kp-health"
   [ "$status" -eq 0 ]
   [[ "$output" == *"tier-0 (CLJ/Remora)"* ]]
@@ -116,6 +122,7 @@ stop_inference_server() {
 }
 
 @test "kp-health does not print a skill line" {
+  health_skills_ok_env
   KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-$$.lock"
   export KP_HEALTH_ZERO_SKILLS_LOCK
   kp_run "$KP_BIN/kp-health"
@@ -285,7 +292,10 @@ stamp227_sha() {
 }
 
 stamp227_init_repo() {
+  local _gv
+  for _gv in $(compgen -e | grep '^GIT_'); do unset "$_gv"; done
   STAMP227_ROOT="${BATS_TEST_TMPDIR}/stamp227"
+  rm -rf "$STAMP227_ROOT"
   mkdir -p "$STAMP227_ROOT/go/kp-recon" "$STAMP227_ROOT/fpc/kp-health" "$STAMP227_ROOT/bin"
   printf 'module kp.stamp227\n' >"$STAMP227_ROOT/go/kp-recon/go.mod"
   printf '#!/bin/sh\nexit 0\n' >"$STAMP227_ROOT/go/kp-recon/kp-recon"
@@ -311,7 +321,9 @@ stamp227_write_v2_stamp() {
 }
 
 stamp227_run_substrate_health() {
-  local oldpwd="$PWD"
+  local oldpwd="$PWD" _gv
+  for _gv in $(compgen -e | grep '^GIT_'); do unset "$_gv"; done
+  health_skills_ok_env
   KP_ROOT="$STAMP227_ROOT"
   export KP_ROOT
   KP_HEALTH_ZERO_SKILLS_LOCK="${BATS_TEST_TMPDIR}/does-not-exist-stamp227-$$.lock"
@@ -447,6 +459,16 @@ EOF
   [[ "$output" == *"[fail] provider code-review-granite"* ]]
   [[ "$output" == *"tag ausente no ollama list"* ]]
   [[ "$output" != *"[ok] provider code-review-granite"* ]]
+}
+
+@test "regression #548: local router model auto is not an ollama tag" {
+  health_harness_providers_env
+  KP_ZERO_STUB_PROVIDERS=local-auto
+  export KP_ZERO_STUB_PROVIDERS
+  kp_run "$KP_BIN/kp-health"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[ok] provider freellmapi-auto"* ]]
+  [[ "$output" != *"tag ausente no ollama list"* ]]
 }
 
 @test "regression #376: idle local provider warns and points at kp-doctor" {

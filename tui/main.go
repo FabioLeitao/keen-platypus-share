@@ -2133,8 +2133,8 @@ func wrap(s string, width int) string {
 
 func main() {
 	kpbuildstamp.ExitIfRequested(os.Args[1:])
-	p := tea.NewProgram(initialModel(), tea.WithAltScreen())
-	if _, err := p.Run(); err != nil {
-		fmt.Println("erro:", err)
-	}
+	os.Exit(runCLI(os.Args[1:], os.Stderr, func() error {
+		_, err := tea.NewProgram(initialModel(), tea.WithAltScreen()).Run()
+		return err
+	}))
 }

@@ -49,6 +49,9 @@ cc_env() {
   ra_env_pr acp
   unset KP_REVIEW_PHASED_CALL_CAP_PCT KP_REVIEW_PHASED_PROBE_CAP_PCT KP_REVIEW_PHASED_TIMEOUT \
     FAKE_ACP_SLOW_PROMPTS FAKE_ACP_SLOW_PROVIDER FAKE_ACP_SLOW_S
+  # O padrão do produto agora é 100 (teto desligado); 25 é o valor de teste do mecanismo do teto.
+  # Os testes que precisam de outro valor (10, 50, 100) o exportam depois do cc_env.
+  export KP_REVIEW_PHASED_CALL_CAP_PCT=25
   case "$1" in
     x1) ra_providers "$CC_X1"; export KP_REVIEW_LADDER_PROFILES=x1 ;;
     x1p2) ra_providers "$CC_X1_P2"; export KP_REVIEW_LADDER_PROFILES=x1,p2 ;;
@@ -299,6 +302,27 @@ assert "budget_exhausted" in reasons, reasons
 }
 @test "A5.44-6 (controle, já passa): com CALL_CAP_PCT=100 e orçamento de 12 s, sem call_capped, com budget_exhausted e sem linha de teto" {
   verifica a544_6
+}
+
+# --- A5.44-6b: o padrão do produto (sem a variável) é 100: o teto está desligado --------------------------
+a544_6b() {
+  cc_env x1
+  unset KP_REVIEW_PHASED_CALL_CAP_PCT
+  export FAKE_ACP_SLOW_PROMPTS=1 KP_REVIEW_PHASED_DEADLINE_S=12
+  cc_review --allow-external-tier
+  cc_eq "saída" "$status" 1
+  ra_shape_check "$RA_REPORT"
+  cc_eq "prompts de a.py em x1" "$(cc_prompts x1 'Stage CANDIDATES for a.py')" 1
+  ra_json "$RA_REPORT" '
+assert doc["status"] == "failed", doc["status"]
+reasons = [x["reason"] for x in doc["unanswered"]]
+assert "call_capped" not in reasons, reasons
+assert "budget_exhausted" in reasons, reasons
+'
+  cc_eq "linhas do teto" "$(cc_lines_containing "$CC_CAP_LINE")" 0
+}
+@test "A5.44-6b (padrão 100): sem CALL_CAP_PCT definida nenhuma chamada é cortada pelo teto" {
+  verifica a544_6b
 }
 
 # --- A5.44-7: as duas tentativas cortadas deixam a pergunta sem resposta, e nunca há uma 3ª ------------

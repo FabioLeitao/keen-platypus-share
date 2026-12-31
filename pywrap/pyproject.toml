@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keen-platypus"
-version = "0.0.1"
-description = "Keen Platypus (KP) — sidecar local de DevSecOps. Pacote pipx fino: detecta o OS e despacha o binário nativo (Go/Rust/FPC). Sem lógica de missão (ADR-0008)."
+version = "0.1.0"
+description = "DevSecOps sidecar, BYO-LLM and harness-agnostic: recon of one authorized target and code review from the command line."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "proprietary" }
@@ -13,8 +13,6 @@ authors = [{ name = "Data Boar" }]
 classifiers = [
     "Environment :: Console",
     "Operating System :: POSIX :: Linux",
-    "Operating System :: MacOS",
-    "Operating System :: Microsoft :: Windows",
 ]
 
 [project.scripts]
@@ -64,12 +62,12 @@ kp-release-verify = "keen_platypus.dispatch:entry_release_verify"
 [project.urls]
 Repository = "https://github.com/DataBoar/keen-platypus"
 
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/keen_platypus"]
 
 [tool.hatch.build.targets.wheel.sources]
 "src/keen_platypus" = "keen_platypus"
-
-[tool.hatch.build.targets.wheel.force-include]
-"src/keen_platypus/payloads" = "keen_platypus/payloads"
 

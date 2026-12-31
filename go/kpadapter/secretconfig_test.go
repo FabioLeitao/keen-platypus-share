@@ -124,6 +124,7 @@ func TestCloneBareRepo_dashNameIsNotAnOption(t *testing.T) {
 
 func TestSecretE2E_baseLeavesHostileConfigUnread(t *testing.T) {
 	gl := findPinnedGitleaks(t)
+	hostileGitHome(t) // 5.51: the host git config must not decide this test
 	sg := findScanner(t, "semgrep", "/usr/bin/semgrep", "KP_REQUIRE_SEMGREP")
 	repo := t.TempDir()
 	rules := t.TempDir()
@@ -252,6 +253,9 @@ func gitleaksRuleIDs(t *testing.T, bin, dir string, args []string) []string {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
+	// The environment of defaultToolExec: the host git config is not the
+	// scanner's (5.51, #543: safe.bareRepository=explicit refused the bare clone).
+	cmd.Env = scrubbedEnv(nil)
 	out, err := cmd.Output()
 	if err != nil {
 		ee, ok := err.(*exec.ExitError)

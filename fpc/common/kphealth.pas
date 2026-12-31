@@ -698,7 +698,7 @@ end;
 
 function OllamaTagToCheck(const Model: string): Boolean;
 begin
-  Result := (Model <> '') and (Pos('/', Model) = 0);
+  Result := (Model <> '') and (Pos('/', Model) = 0) and (LowerCase(Model) <> 'auto');
 end;
 
 { True when `ollama show` printed a Capabilities section that lists tools.
@@ -761,11 +761,6 @@ begin
   finally
     Lines.Free;
   end;
-end;
-
-function SameBinPath(const A, B: string): Boolean;
-begin
-  Result := ExpandFileName(A) = ExpandFileName(B);
 end;
 
 procedure ProbeHarnessAndProviders(const RepoRoot: string; var Sub: TKpCheckList);
@@ -1031,7 +1026,7 @@ begin
       Resolved := Which(TName);
       if Resolved = '' then
         AppendCheck(Sub, 'info', 'bin/' + TName, 'executável, fora do PATH')
-      else if SameBinPath(Resolved, Tool) then
+      else if KpSameFile(Resolved, Tool) then
         AppendCheck(Sub, 'ok', 'bin/' + TName, 'executável, no PATH')
       else
         AppendCheck(Sub, 'warn', 'bin/' + TName,

@@ -120,7 +120,7 @@ func runVulnScan(args []string, argv0 string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	fmt.Fprintf(stdout, "=== kp-vuln-scan (purple-team): %s ===\n\n", opt.target)
+	fmt.Fprintf(stdout, "=== kp-vuln-scan (blue-team): %s ===\n\n", opt.target)
 
 	httpFound := 0
 	tlsScanned := map[int]struct{}{}
@@ -253,12 +253,8 @@ func resolveTLSScanner(tsharkVerify bool) string {
 }
 
 func resolveCaptureIface(target string) string {
-	out, _ := kpscan.RunArgv([]string{"ip", "-o", "route", "get", target}, 5, nil)
-	fields := strings.Fields(string(out))
-	for i, f := range fields {
-		if f == "dev" && i+1 < len(fields) {
-			return fields[i+1]
-		}
+	if iface := kpscan.CaptureIface(target); iface != "" {
+		return iface
 	}
 	return "any"
 }

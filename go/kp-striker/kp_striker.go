@@ -21,8 +21,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -634,7 +632,7 @@ findings.
 // skillLoadMarker é um texto só presente no corpo real da skill security-recon — usado pra
 // VERIFICAR que ela carregou de fato (AGENTS.md: "nunca assumir... verificar via grep no
 // transcript"), nunca inferido só por termos pedido no prompt.
-const skillLoadMarker = "Security Recon (purple-team / blue-team)"
+const skillLoadMarker = "Security Recon (blue-team)"
 
 func readIfSet(path string) (string, error) {
 	if path == "" {
@@ -875,62 +873,6 @@ func startMitmCapture(logPath string) (proxyURL string, stop func(), err error) 
 	}
 	stop = func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }
 	return "http://127.0.0.1:" + mitmCapturePort, stop, nil
-}
-
-// lynxBin resolve o binário do latent-lynx — LYNX_BIN primeiro (mesma convenção de env
-// configurável de outras integrações), senão PATH (mesmo harness-agnóstico do resto do arquivo).
-func lynxBin() (string, error) {
-	v, err := envAbsPath("LYNX_BIN")
-	if err != nil {
-		return "", err
-	}
-	if v != "" {
-		return v, nil
-	}
-	return exec.LookPath("latent-lynx")
-}
-
-// lynxRecord espelha o schema REAL confirmado em latent-lynx/src/quati.rs (QuatiFileLine,
-// camelCase) — nunca um schema inventado. kp-finding.v1 tem campos próprios (ver coordenação
-// com o latitude na #326 sobre bumps de schema); aqui mapeamos pro que o Lynx já aceita hoje.
-type lynxRecord struct {
-	RelPath       string `json:"relPath"`
-	Hash          string `json:"hash"`
-	Excerpt       string `json:"excerpt"`
-	ExcerptStatus string `json:"excerptStatus"`
-}
-
-// logSarifToLynx indexa o relatório da fase de correlação no store sqlite-vec do Lynx —
-// embedder "mock" por padrão (determinístico, sem pesos) pra não exigir --model-dir aqui; quem
-// quiser embedding semântico real troca via --embedder candle na config do Lynx, não aqui.
-func logSarifToLynx(runID, dbPath, reportText string) error {
-	bin, err := lynxBin()
-	if err != nil {
-		return fmt.Errorf("latent-lynx não encontrado (LYNX_BIN ou PATH): %w", err)
-	}
-	if err := requireExecutableFile(bin); err != nil {
-		return fmt.Errorf("latent-lynx não executado: %w", err)
-	}
-	sum := sha256.Sum256([]byte(reportText))
-	rec := lynxRecord{
-		RelPath:       "kp-striker/" + runID + "/report.md",
-		Hash:          hex.EncodeToString(sum[:]),
-		Excerpt:       reportText,
-		ExcerptStatus: "ok",
-	}
-	line, err := json.Marshal(rec)
-	if err != nil {
-		return fmt.Errorf("montar linha JSONL do Lynx: %w", err)
-	}
-
-	cmd := exec.Command(bin, "--db", dbPath) //#nosec G204,G702 -- bin from absolute LYNX_BIN or LookPath (operator-controlled), checked executable (#456), dbPath from our own fixed convention, no shell
-	cmd.Stdin = bytes.NewReader(append(line, '\n'))
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("latent-lynx falhou: %w (stderr: %s)", err, stderr.String())
-	}
-	return nil
 }
 
 // stubTortoiseAttest é o ponto de encaixe da atestação Tortoise (bestiário: "Tortoise prova") —
@@ -1196,17 +1138,8 @@ func run(args []string, argv0 string, stdout, stderr io.Writer) int {
 
 	// Pós-pipeline: Lynx (indexação semântica do SARIF) e Tortoise (atestação) — stubs
 	// honestos, chamados de verdade a cada run pra nunca "esquecer" de reportar o estado real.
-	lynxDB := os.Getenv("KP_STRIKER_LYNX_DB")
-	if lynxDB == "" {
-		lynxDB = filepath.Join(os.Getenv("HOME"), ".local", "share", "kp-striker", "lynx.db")
-	}
-	_ = os.MkdirAll(filepath.Dir(lynxDB), 0o700) //#nosec G703 -- lynxDB from KP_STRIKER_LYNX_DB env (operator-controlled) or our own fixed default under $HOME
-	runID := opt.target + "-" + opt.maxTurns     // identificador leve nesta fatia; trocar por UUID real depois
-	if err := logSarifToLynx(runID, lynxDB, lastFinal); err != nil {
-		fmt.Fprintf(stdout, "[lynx] %v\n", err)
-	} else {
-		fmt.Fprintf(stdout, "[lynx] relatório indexado em %s\n", lynxDB)
-	}
+	runID := opt.target + "-" + opt.maxTurns // identificador leve nesta fatia; trocar por UUID real depois
+	indexReportInLynx(runID, lastFinal, stdout, stderr)
 	if sig, attested := stubTortoiseAttest([]byte(lastFinal)); attested {
 		fmt.Fprintf(stdout, "[tortoise] relatório atestado (%d bytes de assinatura)\n", len(sig))
 	} else {

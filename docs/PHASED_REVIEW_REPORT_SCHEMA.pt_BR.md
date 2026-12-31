@@ -21,7 +21,7 @@ e contadores da revisão LLM faseada para a TUI e automação.
 | `repo` | Slug `owner/repo` em minúsculas. |
 | `head_sha` | Commit revisado em hex de 40 caracteres (`000…0` se desconhecido). |
 | `status` | Resultado da execução (enum no schema). |
-| `counters` | Arquivos, contagem de alegações, pulos por limite. `format_errors` é opcional e conta respostas de candidatos ou de veredito fora do contrato. |
+| `counters` | Arquivos, contagem de alegações, pulos por limite. `format_errors` é opcional e conta respostas de candidatos ou de veredito fora do contrato. `syntax_false_positives`, `redaction_artifacts` e `syntax_unchecked` (keen-platypus#533), opcionais, contam as alegações de sintaxe confirmadas que o KP refutou porque o arquivo Python real do head compila, que refutou porque a linha citada chegou redigida ao modelo e não há parser para o arquivo, e as que ficaram sem checagem no arquivo real. |
 | `tiers_used` | Etiquetas únicas de tier/perfil/transporte usadas. |
 | `claims` | Linhas por alegação (pode ser vazio). |
 
@@ -76,6 +76,14 @@ Tudo opcional; um relatório antigo continua válido.
   `unverifiable`, `unparseable` ou `call_failed`. `verdict`, `tier` e `profile` da alegação seguem
   a ADR-0015: confirmada pelo `validate` e refutada pela `second_opinion` fica
   `refuted`/`second_opinion`, e `opinions` guarda as duas respostas.
+- `claims[].kp_check` (opcional, keen-platypus#533): `{kind, reason}`, a checagem própria do KP
+  sobre uma alegação de sintaxe, separada da nota do modelo. `kind` é `falso_positivo_sintaxe`
+  (refutada: o arquivo Python real do head compila), `redaction_artifact` (refutada: a linha citada
+  chegou redigida ao modelo), `sintaxe_nao_checada` (confirmada: o arquivo real não foi checado) ou
+  `sintaxe_citada_arquivo_compila` (confirmada: a alegação só cita sintaxe junto com outro efeito e o
+  arquivo Python real compila; o KP anota e nunca descarta). Só a alegação inteira na gramática
+  fechada do contrato 17 de `docs/desenho/5.45.md` é refutada; o último `kind` conta em `confirmed`
+  e em nenhum de `syntax_false_positives`, `redaction_artifacts` e `syntax_unchecked`.
 
 ## Orçamento da rodada, disjuntor e sonda (keen-platypus#498)
 
@@ -91,13 +99,23 @@ Todos opcionais e aditivos; presentes só no relatório de uma rodada em que o e
   `KP_REVIEW_PHASED_DEADLINE_S` ligou o orçamento. Desde a 5.44 (keen-platypus#530) leva também,
   opcionais e escritos sempre que o `budget` é escrito: `call_cap_s` e `probe_cap_s` (≥ 1, o teto
   por chamada de uma pergunta e da sonda a um perfil externo, `KP_REVIEW_PHASED_CALL_CAP_PCT` e
-  `KP_REVIEW_PHASED_PROBE_CAP_PCT` do orçamento), `capped_calls` (≥ 0, as chamadas cortadas pelo
+  `KP_REVIEW_PHASED_PROBE_CAP_PCT` do orçamento; desde a keen-platypus#533 o teto da pergunta tem
+  padrão 100%, então `call_cap_s` é igual a `budget_s`, a menos que o operador o baixe), `capped_calls` (≥ 0, as chamadas cortadas pelo
   teto, com a sonda e as repetições) e `retried_calls` (≥ 0, as repetições de uma pergunta cortada
   que chegaram ao perfil; nunca acima de `capped_calls`). Uma repetição é mais um item de `calls[]`.
   Desde a 5.36, uma rodada `--pr` ou `--base` cujo orçamento do LLM começa no fim do estágio 1 grava
   também `stage1_s` (≥ 0, segundos do estágio 1, fora do orçamento) e `llm_elapsed_s` (≥ 0, segundos
   desde o início do orçamento do LLM); `elapsed_s` segue sendo a rodada inteira. Os dois são opcionais,
   e os relatórios antigos seguem válidos.
+  Desde a 5.45 (keen-platypus#533), `parallel` (inteiro ≥ 1, opcional) registra o
+  `KP_REVIEW_PHASED_PARALLEL` da rodada. Ausente = relatório antigo ou execução serial.
+  Desde a keen-platypus#553, `top_call` (opcional) diz qual chamada gastou mais segundos, só quando o
+  orçamento ou o teto por chamada cortou algo: `{profile, stage, call, calls, secs, outcome}`. `stage` é
+  o estágio da matriz, `probe` ou `unknown`; `call` é a posição entre as `calls` da rodada (com a sonda e
+  as repetições); `outcome` é `ok` ou a classe da falha. Nunca traz o nome do arquivo. No stdout sai como
+  `- maior gasto do prazo: perfil <profile>, <stage>, chamada <call> de <calls>, <secs>s (<outcome>)`.
+- `calls[].files` (inteiro ≥ 1, opcional): quantos arquivos do diff o lote `candidates` cobriu na
+  chamada. Omitido quando a chamada não é em lote (consumidores que precisam de número assumem 1).
 - `reserve_used`: os perfis que responderam a alguma pergunta num tier que não era o 1º da escada
   dela (a linha `- reserva usada:` do stdout).
 - `calls[].ok` (respondeu dentro do contrato) e, com `ok` falso, `calls[].failure` (a classe). A
@@ -145,6 +163,8 @@ O KP não emite veredito: `outcome` é o resultado dele, e o veredito
   não conta — 5.38) e `files_isolated`. Um status diferente de `ok` sem nenhum deles recebe `harness_error`.
   `reason` é `reasons[0]` ou `null`; `conclusive` é verdadeiro só quando `reasons` é vazio, e aí
   `status` é `ok` e `unanswered` é vazio.
+  Um arquivo do Estágio 2 em `unanswered` nunca deixa o `status` em `ok`: ele sai `partial` quando alguma
+  chamada respondeu (5.45, contrato 12).
 
   | Nome na issue | `outcome.reason` |
   |---|---|
@@ -295,7 +315,9 @@ ambiente ou prompt chega ao log. Uma escrita que falha no meio é uma linha no s
 
 Toda rodada que calcula um `outcome` acrescenta uma linha a um histórico local:
 `{"v":1,"at":"<UTC>","mode":"pr|base","repo":"<owner/repo ou vazio>","conclusive":<bool>,"reason":<enum ou null>}`.
-Nada mais: nenhum texto do PR, do modelo ou de caminho. O arquivo é
+Nada mais: nenhum texto do PR, do modelo ou de caminho. Desde a keen-platypus#553, uma rodada cortada
+pelo orçamento ou pelo teto por chamada leva também `"budget_s":<int>` e `"top_call":{…}`, o objeto de
+`budget.top_call`; `v` segue 1, e as linhas antigas seguem válidas. O arquivo é
 `KP_REVIEW_PHASED_HISTORY` (`off` desliga histórico e autodiagnóstico), padrão
 `${XDG_STATE_HOME:-$HOME/.local/state}/kp/review-phased-history.jsonl`, um por usuário e máquina.
 Os diretórios são criados `0700`, o arquivo `0600`, aberto com `O_NOFOLLOW` (um link é recusado) e

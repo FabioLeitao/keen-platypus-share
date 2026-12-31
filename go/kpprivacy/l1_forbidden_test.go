@@ -16,7 +16,7 @@ func TestFindingsFromL1_forbiddenScan_arrayRootNestedKey(t *testing.T) {
 
 func TestFindingsFromL1_forbiddenScan_objectFindingsRow(t *testing.T) {
 	payload := map[string]interface{}{
-		"contract_version": pinnedL1ContractVersion,
+		"contract_version": l1ContractVersions[0],
 		"kind":             "metadata_manifest",
 		"plane":            "L1",
 		"findings": []map[string]interface{}{

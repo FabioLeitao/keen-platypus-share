@@ -229,6 +229,38 @@ var
   procedure Finish(var S: TSlot; State: TStage1JobState; Code: Integer);
   var
     j: Integer;
+
+    function AppendBangLines(const Buf: string; const BaseErr: string): string;
+    var
+      SL: TStringList;
+      i, Added: Integer;
+      Line: string;
+    begin
+      Result := BaseErr;
+      SL := TStringList.Create;
+      try
+        SL.Text := Buf;
+        Added := 0;
+        for i := 0 to SL.Count - 1 do
+        begin
+          Line := Trim(SL[i]);
+          if (Length(Line) > 2) and (Copy(Line, 1, 2) = '[!') and (Pos(Line, Result) = 0) then
+          begin
+            if Length(Line) > 200 then
+              Line := Copy(Line, 1, 200);
+            if Result <> '' then
+              Result := Result + LineEnding;
+            Result := Result + Line;
+            Inc(Added);
+            if Added >= 10 then
+              Break;
+          end;
+        end;
+      finally
+        SL.Free;
+      end;
+    end;
+
   begin
     j := S.Job;
     if (Off = 1) and (j = 0) then
@@ -249,7 +281,7 @@ var
       if Code = 124 then
         ErrMsg := FormatKpBinRunFailure(CrName, [JobTarget(j)], 124, 'timeout')
       else
-        ErrMsg := FormatKpBinRunFailure(CrName, [JobTarget(j)], Code, S.Buf);
+        ErrMsg := AppendBangLines(S.Buf, FormatKpBinRunFailure(CrName, [JobTarget(j)], Code, S.Buf));
     end;
     if S.Dir <> '' then
       RemovePrivateTempDir(S.Dir);

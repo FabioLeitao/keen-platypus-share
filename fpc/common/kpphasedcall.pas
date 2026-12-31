@@ -37,10 +37,16 @@ var
   External tiers need explicit consent; the session policy is re-planned per attempt so a
   failed --init-session-id never collides with the next tier. }
   GRedactBin: string = '';
+  { 5.45: matrix row tools (none|read); empty between questions = read, like today }
+  GPhasedStageTools: string = '';
+
+function PhasedEnabledToolsList: string;
 
 function ParseHarnessEvents(const Raw: string; ExitCode: Integer): TCallResult;
+{ 5.45 D5.45-17: with P > 1, fork/continue become a fresh session (argv matches serial new). }
+function PlanSessionForCall(const Mode, LastOwn, ParentFile, NewId: string; out ParallelForcedNew: Boolean): TSessionPlan;
 function PhasedExecArgs(const PromptFile, Cwd, Model, Effort: string;
-  const Sess: TSessionPlan; MaxTurns: Integer): TStrArr;
+  const Sess: TSessionPlan; MaxTurns: Integer; const Tools: string = ''): TStrArr;
 { session tokens replace the transport's, never add to them; returns usage_source }
 function MergeCallUsage(const U: TSessionUsage; var Res: TCallResult): string;
 function CallHarness(const Profile, Cwd, Prompt, Model, Effort: string;
@@ -55,7 +61,19 @@ implementation
 
 uses
   fpjson, jsonparser, DateUtils, kpcommon, kpharnessinvoke, kpreviewtier0, kpsecuretemp, kpjsonutf8,
-  kpsqlitero, kpphasedlog, kpphasedrefusal;
+  kpsqlitero, kpphasedlog, kpphasedrefusal, kpphasedrunstate;
+
+function PlanSessionForCall(const Mode, LastOwn, ParentFile, NewId: string; out ParallelForcedNew: Boolean): TSessionPlan;
+begin
+  ParallelForcedNew := False;
+  if (GPhasedParallel > 1) and ((Mode = 'fork') or (Mode = 'continue')) then
+  begin
+    ParallelForcedNew := True;
+    Result := PlanSession('new', '', '', NewId);
+    Exit;
+  end;
+  Result := PlanSession(Mode, LastOwn, ParentFile, NewId);
+end;
 
 { The harness event stream is JSONL. -o json uses prompt_tokens and done.exit_code.
   -o stream-json (schema 2) uses promptTokens and run_end.exitCode. The answer is the
@@ -156,8 +174,16 @@ begin
   Result.Ok := (Result.Code = 0) and (Trim(Result.Text) <> '');
 end;
 
+function PhasedEnabledToolsList: string;
+begin
+  if LowerCase(Trim(GPhasedStageTools)) = 'none' then
+    Result := 'skill'
+  else
+    Result := 'read_file,grep,glob,skill';
+end;
+
 function PhasedExecArgs(const PromptFile, Cwd, Model, Effort: string;
-  const Sess: TSessionPlan; MaxTurns: Integer): TStrArr;
+  const Sess: TSessionPlan; MaxTurns: Integer; const Tools: string): TStrArr;
 
   procedure Add(const S: string);
   begin
@@ -176,7 +202,15 @@ begin
   Add('stream-json');
   { ACP cannot carry these. They apply only when this argv is the exec transport. }
   Add('--enabled-tools');
-  Add('read_file,grep,glob,skill');
+  if Tools <> '' then
+  begin
+    if LowerCase(Trim(Tools)) = 'none' then
+      Add('skill')
+    else
+      Add('read_file,grep,glob,skill');
+  end
+  else
+    Add(PhasedEnabledToolsList);
   Add('--no-completion-gate');
   if Sess.Tag <> '' then
   begin
@@ -231,8 +265,8 @@ end;
 function CallHarness(const Profile, Cwd, Prompt, Model, Effort: string;
   const Sess: TSessionPlan; TimeoutS, MaxTurns: Integer): TCallResult;
 var
-  TempDir, PromptFile, Prev, Raw, ErrMsg: string;
-  SL: TStringList;
+  TempDir, PromptFile, Raw, ErrMsg: string;
+  SL, ChildEnv: TStringList;
   Extra: TStrArr;
   Started: TDateTime;
   Code: Integer;
@@ -256,18 +290,17 @@ begin
     finally
       SL.Free;
     end;
-    Prev := KpGetenv('ZERO_PROVIDER');
-    Started := Now;
-    Code := 1;
-    Raw := '';
+    ChildEnv := TStringList.Create;
     try
       if Profile <> '' then
-        KpSetEnv('ZERO_PROVIDER', Profile);
-      Extra := PhasedExecArgs(PromptFile, Cwd, Model, Effort, Sess, MaxTurns);
-      InvokeHarnessTimed(Extra, TimeoutS * 1000, Raw, Code);
+        ChildEnv.Values['ZERO_PROVIDER'] := Profile;
+      Started := Now;
+      Code := 1;
+      Raw := '';
+      Extra := PhasedExecArgs(PromptFile, Cwd, Model, Effort, Sess, MaxTurns, GPhasedStageTools);
+      InvokeHarnessTimedEnv(Extra, TimeoutS * 1000, ChildEnv, Raw, Code);
     finally
-      if Profile <> '' then
-        KpSetEnv('ZERO_PROVIDER', Prev);
+      ChildEnv.Free;
     end;
     Result := ParseHarnessEvents(Raw, Code);
     Result.Secs := Round((Now - Started) * 86400);

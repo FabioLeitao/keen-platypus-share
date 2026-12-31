@@ -134,6 +134,10 @@ func runTemplateScan(args []string, argv0 string, stdout, stderr io.Writer) int 
 	ports = kpscan.UniqueSortedPorts(ports)
 
 	root := kpscan.RepoRoot(argv0)
+	if root == "" {
+		fmt.Fprintf(stderr, "kp-template-scan: raiz de instalação não identificada por %q (fora do PATH) — chame o binário pelo caminho\n", argv0)
+		return 1
+	}
 	tmpl := opt.templatesDir
 	if tmpl == "" {
 		tmpl = os.Getenv("KP_TEMPLATE_SCAN_TEMPLATES")
@@ -161,7 +165,11 @@ func runTemplateScan(args []string, argv0 string, stdout, stderr io.Writer) int 
 		return 1
 	}
 
-	nuclei := os.Getenv("KP_TEMPLATE_SCAN_NUCLEI_BIN")
+	nuclei, err := nucleiBinFromEnv()
+	if err != nil {
+		fmt.Fprintf(stderr, "kp-template-scan: %v — nenhum scanner foi executado\n", err)
+		return 2
+	}
 	if nuclei == "" {
 		nuclei = kpscan.Which("nuclei")
 	}

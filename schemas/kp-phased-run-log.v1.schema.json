@@ -364,6 +364,14 @@
         "exit": {
           "type": "integer",
           "minimum": -1
+        },
+        "job": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "dependentRequired": {
@@ -372,6 +380,12 @@
         ],
         "exit": [
           "cmd"
+        ],
+        "job": [
+          "slot"
+        ],
+        "slot": [
+          "job"
         ]
       },
       "allOf": [

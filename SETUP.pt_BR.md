@@ -38,13 +38,108 @@ dele desde sage-remora#74. Uso e arquitetura: [docs/USAGE.md](docs/USAGE.md) ·
 [docs/USAGE.pt_BR.md](docs/USAGE.pt_BR.md) e [docs/TECH_GUIDE.md](docs/TECH_GUIDE.md) ·
 [docs/TECH_GUIDE.pt_BR.md](docs/TECH_GUIDE.pt_BR.md).
 
+## Instalar o Keen Platypus 0.1.0
+
+> **Válido a partir da publicação da 0.1.0.** Nada foi publicado ainda. Até lá, use o checkout do
+> código, em [§3](#3-skill-e-scripts-do-repositório).
+
+Requisitos de todos os canais: Linux x86_64, **glibc 2.34 ou mais nova** e **Python 3.9 ou mais novo**.
+Confira os dois antes:
+
+```bash
+ldd --version | head -n 1
+python3 --version
+```
+
+| Canal | Para | Instala |
+| ----- | ---- | ------- |
+| PyPI  | Qualquer Linux que atenda aos requisitos | Um wheel com os binários compilados. Não há sdist |
+| deb   | Debian, Ubuntu, LMDE e WSL2 | Pacote nativo |
+| rpm   | Fedora, família RHEL e WSL2 | Pacote nativo |
+| Arch  | Arch Linux | Pacote nativo |
+| xbps  | Void Linux com glibc | Pacote nativo |
+
+Os pacotes nativos instalam em `/usr/lib/keen-platypus`, com symlinks em `/usr/bin`. Use um canal por
+máquina: com dois, a ordem do `PATH` decide qual cópia roda.
+
+O repositório do código é privado, então a página de GitHub Releases dele não serve de download
+público. Os pacotes nativos e os checksums ficarão na página de Releases do snapshot público,
+<https://github.com/FabioLeitao/keen-platypus-share/releases>. Os comandos abaixo
+supõem que você já baixou o arquivo do seu sistema e conferiu o SHA-256. Troque cada `<...>` pelo nome
+real do arquivo.
+
+### PyPI
+
+```bash
+pipx install 'keen-platypus==0.1.0'
+```
+
+Mantenha a versão fixada. A `0.0.0` no PyPI só reserva o nome e não traz programa nenhum.
+
+### deb (Debian, Ubuntu, LMDE)
+
+```bash
+sudo apt install ./<arquivo-keen-platypus-0.1.0>.deb
+```
+
+### rpm (Fedora, família RHEL)
+
+```bash
+sudo dnf install ./<arquivo-keen-platypus-0.1.0>.rpm
+```
+
+### Arch Linux
+
+```bash
+sudo pacman -U ./<arquivo-keen-platypus-0.1.0>.pkg.tar.zst
+```
+
+### Void Linux (glibc)
+
+Rode na pasta em que está o arquivo `.xbps` baixado:
+
+```bash
+xbps-rindex -a ./<arquivo-keen-platypus-0.1.0>.xbps
+sudo xbps-install --repository="$PWD" keen-platypus
+```
+
+### Windows, só via WSL2
+
+Não há pacote nativo para Windows. Instale uma distribuição WSL2 que atenda aos requisitos, abra-a e
+siga nela os passos do deb ou do rpm.
+
+### FreeBSD 15 (amd64)
+
+```bash
+sudo pkg install ./keen-platypus-0.1.0.pkg
+```
+
+O `kp-template-scan` recusa o scan no FreeBSD, porque não há hash do nuclei fixado para ele. O FreeBSD
+14 não é coberto.
+
+### Conferir a instalação
+
+```bash
+command -v kp-health
+kp-health --help
+```
+
+O pacote traz só o KP. O harness, os modelos e os scanners externos vêm das seções abaixo.
+
+### Fora da 0.1.0
+
+- Alpine e Void musl: ficam para depois.
+- macOS (Homebrew): em estudo, sem data.
+- Windows nativo (MSI, winget): fora do escopo.
+
 ## Pré-requisitos e escopo de segurança
 
 Use uma máquina de laboratório ou outro alvo para o qual exista autorização expressa. Os estágios
 de recon são limitados e não autorizam explorar, persistir, pivotar ou alterar um alvo. Não
 coloque tokens, chaves, relatórios privados ou dados de alvo neste repositório.
 
-O caminho suportado para o toolchain completo é Linux (Ubuntu/Debian ou Fedora/RHEL) e macOS.
+As ferramentas de apoio abaixo estão documentadas para Linux (Ubuntu/Debian ou Fedora/RHEL) e macOS.
+Isso não torna o KP disponível no macOS: a 0.1.0 só tem pacote para Linux x86_64.
 Windows pode executar `zero` e Ollama nativamente, mas os comandos de recon (`nmap`, `whatweb`,
 `nikto`) devem ser instalados no WSL2 Ubuntu para manter o mesmo comportamento dos scripts.
 
@@ -344,7 +439,7 @@ e CI vermelho).
 | **pre-commit** | `git commit` | Shellcheck em `bin/kp-*` / `scripts/*.sh` staged; Python staged → `ruff check` + `ruff format --check` + `bandit` nesses caminhos; `.go` staged → `gofmt -l` nesses caminhos; Markdown → lint + testes de guarda de docs; `docs/plans/` / `docs/adr/` / hub → drift de planos + índice ADR; `docs/man/` ou gerador → `check-man.sh`. Pula categorias sem staged. Remove `GIT_*` antes dos checks (segurança em worktree ligada). | ~2–15 s                |
 | **pre-push**   | `git push`   | `./scripts/check-all.sh --fast` (shellcheck, guards Python, ruff, bandit, drift de planos, bats hermético, gitleaks, rewrites, `scripts/ci-parity.sh`). Remove `GIT_*` antes.                                                                                                                                                                                                                                                    | ver **Rituais** abaixo |
 
-Os hooks bloqueiam commit ou push em falha; não auto-corrigem (use `ruff format`, `python3 scripts/fix_markdown_sonar.py`, etc.). `./scripts/check-all.sh` também verifica se os hooks estão instalados (pula com `CI=true`). O `check-all` completo (sem `--fast`) continua sendo o ritual pré-PR quando você quer o espelho integral do `security.yml`.
+Os hooks bloqueiam commit ou push em falha; não auto-corrigem (use `ruff format`, `python3 scripts/fix_markdown_sonar.py`, etc.). `./scripts/check-all.sh` também verifica se os hooks estão instalados (pula com `CI=true`). O `check-all` completo (sem `--fast`) é obrigatório antes de abrir ou atualizar um PR; ele carimba o HEAD e aí o hook pre-push não repete.
 
 ### Rituais (gates locais)
 
@@ -355,8 +450,8 @@ Implementação compartilhada: `scripts/lib/kp-gates.sh` (carregado pelo hook pr
 | `./scripts/lint-only.sh`         | A qualquer momento; iterações de docs/estilo                                  | Repositório inteiro (gates lint/docs, só leitura, incluindo `gofmt -l` em cada módulo `go/*/` e `tui/`; `--staged` limita o gofmt aos `.go` staged)                                                                                                                                                                                                         | ~3 s                                                                                                                             |
 | Hook **pre-commit**              | Automático no `git commit`                                                    | Só arquivos staged                                                                                                                                                                                                                                                                                                                                          | ~2–15 s                                                                                                                          |
 | `./scripts/quick-test.sh <alvo>` | Um arquivo de teste falhando                                                  | Um `.bats` ou `tests/test_*.py` / `pywrap/tests/test_*.py`                                                                                                                                                                                                                                                                                                  | Segundos (varia)                                                                                                                 |
-| `./scripts/check-all.sh --fast`  | Hook pre-push e antes de atualizar qualquer PR (**autoridade** para publicar) | Espelho rápido do CI (inclui bats hermético + rewrites + `scripts/ci-parity.sh`). O ci-parity repete os jobs de go, fpcunit e bats num PATH tirado do `security.yml` e da imagem Ubuntu 24.04, numa árvore cujo pai não tem checkout irmão. Temp do Bats padrão em `$HOME/.cache/bats-tmp` via `run-kp-tests.sh` (evita encher tmpfs de `/tmp` nos clones). | **~194 s** de parede antes do ci-parity (`/usr/bin/time`, worktree epic/docs-plans-sweep); o ci-parity soma os três jobs de novo |
-| `./scripts/check-all.sh`         | Espelho local completo do `security.yml`                                      | Todos os jobs do workflow                                                                                                                                                                                                                                                                                                                                   | ~6+ min (Semgrep varia)                                                                                                          |
+| `./scripts/check-all.sh --fast`  | Ciclo de iteração e reserva do hook pre-push (pula gates)                     | Espelho rápido do CI (inclui bats hermético + rewrites + `scripts/ci-parity.sh`). O ci-parity repete os jobs de go, fpcunit e bats num PATH tirado do `security.yml` e da imagem Ubuntu 24.04, numa árvore cujo pai não tem checkout irmão. Temp do Bats padrão em `$HOME/.cache/bats-tmp` via `run-kp-tests.sh` (evita encher tmpfs de `/tmp` nos clones). | **~194 s** de parede antes do ci-parity (`/usr/bin/time`, worktree epic/docs-plans-sweep); o ci-parity soma os três jobs de novo |
+| `./scripts/check-all.sh`         | **Antes de todo PR** (espelho completo)                                       | Todos os jobs do workflow                                                                                                                                                                                                                                                                                                                                   | ~6+ min (Semgrep varia)                                                                                                          |
 
 O `lint-only.sh` executa todos os gates até o fim e sai com código diferente de zero se algum falhar (dicas de correção no stderr). O `quick-test.sh` imprime as últimas 15 linhas da ferramenta mais o código de saída; `--filter REGEX` opcional só para alvos bats.
 

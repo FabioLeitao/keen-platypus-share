@@ -36,6 +36,10 @@ function RunCaptureEx(const Exe: string; const Args: array of string;
 function RunCaptureExDir(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; const StdInText, WorkDir: string; out Combined: string;
   out Code: Integer): Boolean;
+procedure ApplyChildEnvironment(P: TProcess; ChildEnv: TStringList);
+function RunCaptureExDirEnv(const Exe: string; const Args: array of string;
+  TimeoutMs: Integer; const StdInText, WorkDir: string; ChildEnv: TStringList;
+  out Combined: string; out Code: Integer): Boolean;
 function RunCaptureStreams(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; out StdOut, StdErr: string; out Code: Integer): Boolean;
 function RunCaptureStreamsEx(const Exe: string; const Args: array of string;
@@ -88,9 +92,9 @@ implementation
 
 uses
   {$IFDEF UNIX}
-  cthreads
+  cthreads,
   {$ENDIF}
-  ;
+  kpsigpipe;
 
 var
   EnvOverrides: TStringList;
@@ -524,6 +528,33 @@ begin
     P.Environment.Add('PATH=' + KpGetenv('PATH'));
 end;
 
+{ Per-child overrides for parallel harness channels (5.45 D5.45-16): never KpSetEnv on the process. }
+procedure ApplyChildEnvironment(P: TProcess; ChildEnv: TStringList);
+var
+  i, j: Integer;
+  Name, Prefix, Val: string;
+begin
+  if ChildEnv = nil then
+    Exit;
+  for i := 0 to ChildEnv.Count - 1 do
+  begin
+    Name := ChildEnv.Names[i];
+    if Name = '' then
+      Continue;
+    Val := ChildEnv.ValueFromIndex[i];
+    Prefix := Name + '=';
+    j := 0;
+    while j < P.Environment.Count do
+    begin
+      if Copy(P.Environment[j], 1, Length(Prefix)) = Prefix then
+        P.Environment.Delete(j)
+      else
+        Inc(j);
+    end;
+    P.Environment.Add(Prefix + Val);
+  end;
+end;
+
 function ExecutableHasPathSeparator(const Exe: string): Boolean;
 begin
   Result := (Pos(PathDelim, Exe) > 0) or (Pos('/', Exe) > 0) or (Pos('\', Exe) > 0);
@@ -576,8 +607,9 @@ procedure TProcessStdinPump.Execute;
 const
   ChunkSize = 65536;
 var
-  Off, N, W: Integer;
+  Off, N: Integer;
 begin
+  KpBlockSigPipeInThisThread; { 5.53: a child that closes stdin must not kill the process }
   Off := 1;
   while Off <= Length(FPayload) do
   begin
@@ -586,13 +618,10 @@ begin
       N := ChunkSize;
     try
       FProc.Input.WriteBuffer(FPayload[Off], N);
-      W := N;
     except
       Exit;
     end;
-    if W <= 0 then
-      Break;
-    Off := Off + W;
+    Off := Off + N;
   end;
   try
     FProc.CloseInput;
@@ -651,7 +680,7 @@ begin
 end;
 
 function RunCaptureExDirImpl(const Exe: string; const Args: array of string;
-  TimeoutMs: Integer; const StdInText, WorkDir: string; out Combined: string;
+  TimeoutMs: Integer; const StdInText, WorkDir: string; ChildEnv: TStringList; out Combined: string;
   out Code: Integer; out Spawned, TimedOut: Boolean): Boolean;
 var
   P: TProcess;
@@ -681,6 +710,7 @@ begin
     P.Options := [poUsePipes, poStdErrToOutPut];
     P.ShowWindow := swoHIDE;
     ApplyEnvOverrides(P);
+    ApplyChildEnvironment(P, ChildEnv);
     try
       P.Execute;
     except
@@ -819,12 +849,20 @@ end;
 function RunCaptureExDir(const Exe: string; const Args: array of string;
   TimeoutMs: Integer; const StdInText, WorkDir: string; out Combined: string;
   out Code: Integer): Boolean;
+begin
+  Result := RunCaptureExDirEnv(Exe, Args, TimeoutMs, StdInText, WorkDir, nil, Combined, Code);
+end;
+
+function RunCaptureExDirEnv(const Exe: string; const Args: array of string;
+  TimeoutMs: Integer; const StdInText, WorkDir: string; ChildEnv: TStringList;
+  out Combined: string; out Code: Integer): Boolean;
 var
   T0: QWord;
   Spawned, TimedOut: Boolean;
 begin
   T0 := GetTickCount64;
-  Result := RunCaptureExDirImpl(Exe, Args, TimeoutMs, StdInText, WorkDir, Combined, Code, Spawned, TimedOut);
+  Result := RunCaptureExDirImpl(Exe, Args, TimeoutMs, StdInText, WorkDir, ChildEnv, Combined, Code,
+    Spawned, TimedOut);
   NotifyProcessObserver(Exe, Args, Code, T0, Spawned, TimedOut);
 end;
 

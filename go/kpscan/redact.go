@@ -18,11 +18,30 @@ func Which(name string) string {
 	return p
 }
 
-func RepoRoot(argv0 string) string {
-	dir := filepath.Dir(argv0)
-	abs, err := filepath.Abs(dir)
+// installDir is the absolute directory of the running binary. A bare argv0
+// (called by name) counts only where PATH finds it: exec.LookPath returns an
+// error for a match relative to the current directory (#457).
+func installDir(argv0 string) string {
+	if argv0 == "" || filepath.Base(argv0) == argv0 {
+		p, err := exec.LookPath(argv0)
+		if err != nil {
+			return ""
+		}
+		argv0 = p
+	}
+	abs, err := filepath.Abs(filepath.Dir(argv0))
 	if err != nil {
-		abs = dir
+		return ""
+	}
+	return abs
+}
+
+// RepoRoot returns "" when argv0 does not identify an install directory. The
+// caller must refuse it: joining "" would yield a path relative to the cwd.
+func RepoRoot(argv0 string) string {
+	abs := installDir(argv0)
+	if abs == "" {
+		return ""
 	}
 	cur := abs
 	for i := 0; i < 10; i++ {
@@ -44,7 +63,11 @@ func ResolveRedactBin(tool, argv0 string) (string, error) {
 			return p, nil
 		}
 	}
-	cand := filepath.Join(filepath.Dir(argv0), "kp-redact")
+	dir := installDir(argv0)
+	if dir == "" {
+		return "", fmt.Errorf("%s: ERRO: kp-redact ausente no PATH e raiz de instalação não identificada por %q — abortando", tool, argv0)
+	}
+	cand := filepath.Join(dir, "kp-redact")
 	if st, err := os.Stat(cand); err == nil && !st.IsDir() {
 		return cand, nil
 	}

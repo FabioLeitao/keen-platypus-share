@@ -101,29 +101,29 @@ link_image_packages() {
   done
 }
 
-resolve_symlink() {
-  local path="$1" next i
+# True when a hop of the symlink chain of $2 is already in the room $1. The last hop is not enough: the
+# runner has cc -> alternatives/cc -> gcc -> gcc-13, and the room holds gcc from the gcc package.
+chain_meets_room() {
+  local dest="$1" path="$2" next i
   for ((i = 0; i < 8; i++)); do
-    [[ -L "$path" ]] || break
+    [[ -L "$path" ]] || return 1
     next="$(readlink "$path")"
     if [[ "$next" != /* ]]; then
       next="$(dirname "$path")/$next"
     fi
     path="$next"
+    [[ ! -e "$dest/$(basename "$path")" ]] || return 0
   done
-  printf '%s\n' "$path"
+  return 1
 }
 
 link_image_alternatives() {
-  local dest="$1" dir entry target base
+  local dest="$1" dir entry
   for dir in /usr/bin /bin; do
     [[ -d "$dir" ]] || continue
     for entry in "$dir"/*; do
-      [[ -L "$entry" ]] || continue
-      target="$(resolve_symlink "$entry")"
-      [[ -n "$target" && -x "$target" ]] || continue
-      base="$(basename "$target")"
-      [[ -e "$dest/$base" ]] || continue
+      [[ -L "$entry" && -x "$entry" ]] || continue
+      chain_meets_room "$dest" "$entry" || continue
       ln -sfn "$entry" "$dest/$(basename "$entry")"
     done
   done
@@ -452,6 +452,11 @@ if [[ "${1:-}" == "--print-path" ]]; then
   job="${2:-}"
   if [[ -z "$job" ]]; then
     echo "ci-parity: --print-path exige o id do job" >&2
+    exit 2
+  fi
+  if [[ $# -gt 2 ]]; then
+    echo "ci-parity: argumento inesperado: $3" >&2
+    usage >&2
     exit 2
   fi
   dest="$(mktemp -d "${TMPDIR:-/tmp}/kp-ci-parity-path.XXXXXX")"

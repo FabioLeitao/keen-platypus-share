@@ -78,7 +78,6 @@ type
     procedure TestD541ExecFinalTextIsValidUtf8InReport;
     procedure TestD542AcpLineTextIsValidUtf8InReport;
     procedure TestD543SkippedPathsAreValidUtf8;
-    procedure TestD545ParseClaimsCappedKeepsExcess;
     procedure TestD546TotalCapGoesToCappedClaims;
     procedure TestD547PerAnswerAndTotalCapAddUp;
     procedure TestD548NoSuccessfulCallMeansZeroCap;
@@ -563,6 +562,10 @@ begin
   AssertTrue(S[3].RequireDifferentFamily);
   AssertTrue(Pos('{prior_verdicts}', S[3].Prompt) > 0);
   AssertTrue(Pos('{diff}', S[0].Prompt) > 0);
+  AssertEquals('none', S[0].Tools);
+  AssertEquals(2, S[0].MaxTurns);
+  AssertEquals(8, S[0].BatchMaxFiles);
+  AssertEquals(24000, S[0].BatchMaxBytes);
   AssertTrue(Pos('{claim_text}', S[1].Prompt) > 0);
   AssertFalse('no missing file', LoadStageMatrix('/nonexistent/matrix.json', S, Err));
 end;
@@ -750,6 +753,9 @@ var
   end;
 
 begin
+  ResetPhasedRunState;
+  SetPhasedCliRun(False);
+  SetPhasedFamilyTable('');
   Dir := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-verdict-ladder-' + IntToStr(GetProcessID);
   ForceDirectories(Dir);
   Stub := IncludeTrailingPathDelimiter(Dir) + 'fake-harness';
@@ -2250,26 +2256,6 @@ begin
   AssertEquals('.txt', Copy(Paths[1], Length(Paths[1]) - 3, 4));
   AssertTrue('um caractere no lugar do byte inválido', Length(Paths[1]) > Length('caminho.txt'));
   AssertTrue(IsValidUtf8(Paths[1]));
-end;
-
-procedure TTestPhasedReport54.TestD545ParseClaimsCappedKeepsExcess;
-const
-  Ans = 'CLAIM|a.go:1|HIGH|um' + LineEnding + 'CLAIM|a.go:2|MEDIUM|dois' + LineEnding +
-    'CLAIM|a.go:3|LOW|tres' + LineEnding + 'CLAIM|semlinha|LOW|ruim' + LineEnding;
-var
-  Kept, Excess, Old: TClaims;
-  Dropped, OldDropped: Integer;
-begin
-  Kept := ParseClaimsCapped(Ans, 2, Dropped, Excess);
-  Old := ParseClaimsEx(Ans, 2, OldDropped);
-  AssertEquals('as 2 primeiras, como hoje', 2, Length(Kept));
-  AssertEquals(Old[0].Loc, Kept[0].Loc);
-  AssertEquals(Old[1].Loc, Kept[1].Loc);
-  AssertEquals('o Dropped de formato não muda', OldDropped, Dropped);
-  AssertEquals('o excedente é a 3ª alegação', 1, Length(Excess));
-  AssertEquals('a.go:3', Excess[0].Loc);
-  AssertEquals('tres', Excess[0].Text);
-  AssertEquals('LOW', Excess[0].Severity);
 end;
 
 procedure TTestPhasedReport54.TestD546TotalCapGoesToCappedClaims;

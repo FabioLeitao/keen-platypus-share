@@ -23,8 +23,8 @@ Shared library: `scripts/lib/kp-gates.sh`. Install hooks once: `./scripts/instal
 | `./scripts/lint-only.sh` | Any time; docs/style | Whole repo lint/docs gates | ~3 s |
 | **pre-commit** hook | `git commit` | Staged shellcheck, ruff/bandit, markdown + docs guards, plans/ADR, man when relevant | ~2–15 s |
 | `./scripts/quick-test.sh <file>` | One test file | `.bats` → bats; `tests/test_*.py` → unittest; `pywrap/tests/test_*.py` → discover | Seconds |
-| `./scripts/check-all.sh --fast` | Pre-push / before PR (**authority**) | Includes this bats suite + gitleaks + rewrites | **~194 s** wall |
-| `./scripts/check-all.sh` | Full `security.yml` mirror | Semgrep, actionlint, OSV, etc. | ~6+ min |
+| `./scripts/check-all.sh --fast` | Iteration / pre-push fallback | Includes this bats suite + gitleaks + rewrites | **~194 s** wall |
+| `./scripts/check-all.sh` | **Before any PR** (full `security.yml` mirror) | Semgrep, actionlint, OSV, etc. | ~6+ min |
 
 Example focused runs:
 

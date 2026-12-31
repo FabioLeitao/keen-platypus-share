@@ -1,22 +1,29 @@
-# keen-platypus (pipx)
+# Keen Platypus
 
-Wrapper **fino** (ADR-0008 item 2): localiza o binário nativo da plataforma e
-chama `subprocess.run`. **Não** orquestra scan, harness ou LLM.
+DevSecOps sidecar, BYO-LLM and harness-agnostic: recon of one authorized target and code review,
+from the command line. Deep-test is opt-in and uses a Strix you install yourself.
 
 ```bash
-pipx install ./pywrap
+pipx install 'keen-platypus==0.1.0'
+kp --version
 kp-health --help
-kp kp-recon 127.0.0.1
 ```
 
-No checkout, `bin/kp-health` (e os demais listados na issue #138) são o mesmo
-dispatcher via `PYTHONPATH=pywrap/src`. Compile os nativos antes:
+- **Runs on:** Linux x86_64, glibc 2.34 or newer, Python 3.9 or newer. On Windows, use WSL2.
+- **Not bundled:** the model, the harness and the external scanners. You choose and install them.
+- **Telemetry:** commands export OpenTelemetry spans to `http://127.0.0.1:4318` by default, on your
+  own machine. Set `KP_RUN_NO_OTEL=1` to turn it off.
+- **License:** proprietary, evaluation use only. The full text ships in the package as `LICENSE`.
+- **Not permission to scan:** you need authorization for every target.
 
-```bash
-./scripts/build-native-bins.sh
-```
+## Português
 
-Payloads de wheel (quando o CI empacota): `keen_platypus/payloads/<os>-<arch>/`.
-Instalação de `zero`/`ollama` **não** fica neste pacote — está em
-`kp-health --install-missing --yes` / `kp-harness-setup --install-deps --yes`
-(FPC, gerenciadores nativos; ver `SETUP.md`).
+Sidecar de DevSecOps para a linha de comando, com o modelo e o harness que você escolher: recon de um
+alvo autorizado e revisão de código. Requer Linux x86_64, glibc 2.34 ou mais nova e Python 3.9 ou mais
+novo; no Windows, use o WSL2. A licença é proprietária, só para avaliação.
+
+## From a source checkout
+
+This package is a thin dispatcher (ADR-0008): it finds the native binary and runs it, with no mission
+logic. The published wheel carries the binaries in `keen_platypus/payloads/<os>-<arch>/`. In a
+checkout, build them first with `./scripts/build-native-bins.sh` and use `bin/kp-*`.

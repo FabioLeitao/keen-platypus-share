@@ -1,9 +1,16 @@
 #!/usr/bin/env bats
 
-setup() {
+setup_file() {
+  local root
   root="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
+  (cd "$root/go/kp-code-security" && go build -o "${BATS_FILE_TMPDIR}/kp-code-security" ./cmd/kp-code-security)
+}
+
+setup() {
   bin="${BATS_FILE_TMPDIR}/kp-code-security"
-  (cd "$root/go/kp-code-security" && go build -o "$bin" ./cmd/kp-code-security)
+  # the real semgrep of the host writes $TMPDIR/semgrep-mcp, even for --version (#463)
+  export TMPDIR="${BATS_FILE_TMPDIR}/tmp"
+  mkdir -p "$TMPDIR"
 }
 
 @test "kp-code-security: report invalid receipt exits 3" {
@@ -53,13 +60,15 @@ setup() {
     git commit -q -m init
   )
   run "$bin" run --root "$repo" --out "$out" --validate-candidates
-  if [ "$status" -eq 0 ] || [ "$status" -eq 4 ]; then
-    grep -q '"schema_version": "1.4"' "$out/receipt.json"
-    grep -q 'candidates_summary' "$out/receipt.json"
-  elif [ "$status" -eq 5 ]; then
-    # semgrep without an operator bundle is not_configured (exit 5), schema 1.6
+  if [ "$status" -eq 5 ] || grep -q '"not_configured"' "$out/receipt.json"; then
+    # semgrep without an operator bundle is not_configured, schema 1.6: exit 5, or 4 when another tool
+    # did not run (the gitleaks of the distro is refused)
+    [ "$status" -eq 5 ] || [ "$status" -eq 4 ]
     grep -q '"schema_version": "1.6"' "$out/receipt.json"
     grep -q '"not_configured"' "$out/receipt.json"
+    grep -q 'candidates_summary' "$out/receipt.json"
+  elif [ "$status" -eq 0 ] || [ "$status" -eq 4 ]; then
+    grep -q '"schema_version": "1.4"' "$out/receipt.json"
     grep -q 'candidates_summary' "$out/receipt.json"
   else
     # incomplete tool coverage still must not write a sub-1.3 receipt when flag is set

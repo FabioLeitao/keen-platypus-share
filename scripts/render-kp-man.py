@@ -223,10 +223,11 @@ def man1(cmd) -> str:
             '"cobertura parcial".',
             ".P",
             ".B KP_REVIEW_PHASED_CALL_CAP_PCT",
-            "Per-call cap of a question to an external profile, in % of the budget (1..100, default 25; at",
-            "least 1 s). Only with a budget, never for a local profile. A call cut by it is a timeout; it is",
-            "repeated once on the same profile, before the next tier, when a whole cap is still left; never a",
-            "third try. Unanswered, the question is call_capped. 100 is the behaviour before the cap",
+            "Per-call cap of a question to an external profile, in % of the budget (1..100, default 100",
+            "since keen-platypus#533, when 25 was an unmeasured assumption; at least 1 s). Only with a",
+            "budget, never for a local profile. A call cut by it is a timeout; it is repeated once on the",
+            "same profile, before the next tier, when a whole cap is still left; never a third try.",
+            "Unanswered, the question is call_capped. 100, the default, is the behaviour before the cap",
             "(keen-platypus#530).",
             ".P",
             ".B KP_REVIEW_PHASED_PROBE_CAP_PCT",
@@ -238,6 +239,19 @@ def man1(cmd) -> str:
             ".B \\-\\-pr",
             "(1..32; default min(8, CPUs); 1 is the serial run). The results are joined in file order, the same",
             "bytes as the serial run (keen-platypus#515).",
+            ".P",
+            ".B KP_REVIEW_PHASED_PARALLEL",
+            "How many harness exec channels run LLM work at once after stage 1 (1..16; default 4 on",
+            ".BR \\-\\-pr ,",
+            "1 on",
+            ".B \\-\\-base",
+            "and issue modes). With P > 1 the coordinator multiplexes batch ladders and claim chains; the probe",
+            "overlaps the first stage-2 wave. P = 1 is byte-identical to the serial path (keen-platypus#533).",
+            ".P",
+            ".B KP_REVIEW_PHASED_MAX_OUTPUT_BYTES",
+            "Cap of the stdout and stderr of each harness child of the pool (65536..67108864, default",
+            "8388608; anything else is the default). Past it the child is killed, its output is dropped unread",
+            "and the call fails as harness_error, with no retry on the same profile (keen-platypus#533).",
             ".P",
             ".B KP_REVIEW_PHASED_PROBE",
             "0 turns off the tier-1 probe of",
@@ -399,7 +413,8 @@ Unset means the tool default, not a silent widening of scan scope.
 .TP
 .B KP_NATIVE_BIN
 Absolute path of the native binary the Python shim execs for that command.
-The path must be a regular file. Unset: the shim searches the checkout candidates
+The path must be an executable regular file. A relative path or a file that is not
+executable exits 2 and nothing runs. Unset: the shim searches the checkout candidates
 for that tool.
 .TP
 .B KP_BIN

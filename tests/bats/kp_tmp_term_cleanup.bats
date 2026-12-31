@@ -21,6 +21,8 @@ setup_file() { ra_setup_file; }
 @test "regression: KP com SIGHUP herdado como SIG_IGN sobrevive ao kill -HUP" {
   lg_env p1
   export LC_ALL=C
+  # long enough for the HUP to find the process alive; the default 30 s was only waiting (the kill fails if it ended)
+  export FAKE_ACP_SLOW_S=5
   export KP_GH_STUB_FILES="modified\ta.py\nmodified\tb_FAKE_SLOW.py"
   ( trap '' HUP; exec "$KP_ROOT/fpc/kp-review-phased/kp_review_phased" --pr 1 --repo DataBoar/keen-platypus --diff-only \
       --json-out "$RA_REPORT" "${LG_LOGARGS[@]}" ) >"${BATS_TEST_TMPDIR}/hup-out" 2>"${BATS_TEST_TMPDIR}/hup-err" 3>&- &

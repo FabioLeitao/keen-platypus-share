@@ -62,6 +62,26 @@ como indisponíveis e versão vazia (bytes estáveis no CI).
 | `ci` | `ci.github_actions` |
 | `boundary` | `vendor`, `node_modules`, caminhos gerados |
 
+## Detecção de linguagem e lacunas declaradas (#442)
+
+- **Clojure:** `deps.edn`, `project.clj`, `bb.edn` e `shadow-cljs.edn` emitem `lang.clojure` com o
+  caminho do manifesto. `deps.edn` também emite `build.clojure_cli`, e `project.clj` emite
+  `build.leiningen`.
+- **Gradle:** um manifesto Gradle emite `build.gradle`, não uma linguagem. Ele sustenta `lang.java` só
+  quando a subárvore do diretório tem fonte `.java`, e `lang.kotlin` só quando tem fonte `.kt` ou
+  `.kts`. Um `*.gradle.kts` é script de build, não fonte. `pom.xml` continua emitindo `lang.java`.
+- **Dockerfiles:** `Dockerfile`, `*.dockerfile` e `Dockerfile.<sufixo>` emitem `iac.dockerfile`
+  (`Dockerfile.dockerignore` não). `Containerfile` não é detectado.
+
+**Lacunas declaradas.** Quando há arquivos-fonte de uma linguagem, vistos pela extensão, mas nada emite
+o sinal dela, `tree.boundaries[]` ganha uma entrada com `kind` `undetected_language.<id>` e, como
+amostra, o primeiro caminho em ordem alfabética. Isso cobre linguagens sem detector (Swift, Dart, C,
+C++) e linguagens conhecidas sem manifesto (arquivos Python sem `pyproject.toml`). A entrada **nunca**
+vira sinal nem planeja adaptador. Extensões ambíguas, como `.h` e `.m`, não são relatadas.
+
+`boundaries[].kind` já era texto aberto, então documentos com essas entradas continuam válidos contra
+cópias anteriores do schema v1. O `digest_tree_signals` muda em árvores que têm esses arquivos.
+
 ## Relacionados
 
 - Contrato de receipt: [RECEIPT_SCHEMA.pt_BR.md](RECEIPT_SCHEMA.pt_BR.md)

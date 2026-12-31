@@ -33,6 +33,7 @@ func detectFromWalk(root string, report WalkReport) (tree TreeSection, signals [
 	var ci []pathEvidence
 	var boundaries []pathEvidence
 	var dataFiles []pathEvidence
+	var gradleManifests []string
 	langEvidence := map[string][]string{}
 	frameworkHits := map[string][]FrameworkEvidence{}
 
@@ -86,7 +87,21 @@ func detectFromWalk(root string, report WalkReport) (tree TreeSection, signals [
 			}
 			manifests = append(manifests, pathEvidence{rel, kind})
 			builds = append(builds, pathEvidence{rel, "gradle"})
-			langEvidence["java"] = appendUnique(langEvidence["java"], rel)
+			gradleManifests = append(gradleManifests, rel)
+		case "deps.edn":
+			manifests = append(manifests, pathEvidence{rel, "deps_edn"})
+			builds = append(builds, pathEvidence{rel, "clojure_cli"})
+			langEvidence["clojure"] = appendUnique(langEvidence["clojure"], rel)
+		case "project.clj":
+			manifests = append(manifests, pathEvidence{rel, "project_clj"})
+			builds = append(builds, pathEvidence{rel, "leiningen"})
+			langEvidence["clojure"] = appendUnique(langEvidence["clojure"], rel)
+		case "bb.edn":
+			manifests = append(manifests, pathEvidence{rel, "bb_edn"})
+			langEvidence["clojure"] = appendUnique(langEvidence["clojure"], rel)
+		case "shadow-cljs.edn":
+			manifests = append(manifests, pathEvidence{rel, "shadow_cljs_edn"})
+			langEvidence["clojure"] = appendUnique(langEvidence["clojure"], rel)
 		case "Cargo.toml":
 			manifests = append(manifests, pathEvidence{rel, "cargo_toml"})
 			builds = append(builds, pathEvidence{rel, "cargo"})
@@ -106,7 +121,7 @@ func detectFromWalk(root string, report WalkReport) (tree TreeSection, signals [
 		case "Chart.yaml":
 			iac = append(iac, pathEvidence{rel, "helm"})
 		}
-		if lower == "dockerfile" || strings.HasSuffix(lower, ".dockerfile") {
+		if isDockerfileName(lower) {
 			if base != "Dockerfile" {
 				iac = append(iac, pathEvidence{rel, "dockerfile"})
 			}
@@ -134,6 +149,8 @@ func detectFromWalk(root string, report WalkReport) (tree TreeSection, signals [
 		kind := boundaryDirKind(dir)
 		boundaries = append(boundaries, pathEvidence{dir, kind})
 	}
+	addGradleLanguages(report.Files, gradleManifests, langEvidence)
+	boundaries = append(boundaries, undetectedLanguages(report.Files, langEvidence)...)
 
 	tree = TreeSection{
 		RootLabel:    ".",
@@ -157,6 +174,13 @@ func detectFromWalk(root string, report WalkReport) (tree TreeSection, signals [
 	signals = buildSignals(tree)
 	sortSignals(signals)
 	return tree, signals
+}
+
+// isDockerfileName takes a lowercase base name: Dockerfile, app.dockerfile or Dockerfile.prod.
+// Dockerfile.dockerignore is the per-Dockerfile ignore list, not a build file.
+func isDockerfileName(lower string) bool {
+	return lower == "dockerfile" || strings.HasSuffix(lower, ".dockerfile") ||
+		strings.HasPrefix(lower, "dockerfile.") && lower != "dockerfile.dockerignore"
 }
 
 func sniffPackageJSONFrameworks(root, rel string, hits map[string][]FrameworkEvidence) {
@@ -318,6 +342,9 @@ func buildSignals(tree TreeSection) []Signal {
 		add("data."+kind, "data", dataByKind[kind])
 	}
 	for _, b := range tree.Boundaries {
+		if strings.HasPrefix(b.Kind, undetectedLanguagePrefix) {
+			continue
+		}
 		add("boundary."+b.Kind, "boundary", []string{b.Path})
 	}
 	return signals

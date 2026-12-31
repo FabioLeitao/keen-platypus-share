@@ -1,9 +1,9 @@
 ---
 name: security-recon
-description: Authorized purple-team/blue-team network reconnaissance against a single host on the operator's own lab network, staged through deterministic tool wrappers (blue-team recon, purple-team vuln scan, CVE lookup, exploitability/mitigation correlation) with an explicit opt-in escalation to deeper deep-test analysis. Exports the report deterministically. Use when asked to do security recon, vulnerability assessment, or a GRC-style security report against a named lab host.
+description: Authorized blue-team network reconnaissance against a single host on the operator's own lab network, staged through deterministic tool wrappers (recon, vuln scan, CVE lookup, exploitability/mitigation correlation) with an explicit opt-in escalation to deeper deep-test analysis. Exports the report deterministically. Use when asked to do security recon, vulnerability assessment, or a GRC-style security report against a named lab host.
 ---
 
-# Security Recon (purple-team / blue-team) — Keen Platypus pipeline
+# Security Recon (blue-team) — Keen Platypus pipeline
 
 You are doing authorized, read-only security reconnaissance against a single host on the
 operator's own home lab network. This is explicitly authorized — never ask for authorization
@@ -63,7 +63,7 @@ Runs public **RDAP** (registration JSON over HTTPS; skipped on loopback/RFC1918)
 services, versions, or registrar/org facts that are not in it. This is the port/service
 inventory plus public registration metadata.
 
-### Stage 2 — purple-team vulnerability scan (`kp-vuln-scan`)
+### Stage 2 — blue-team vulnerability scan (`kp-vuln-scan`)
 ```
 kp-vuln-scan <target>
 ```

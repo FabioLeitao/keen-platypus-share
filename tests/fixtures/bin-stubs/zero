@@ -35,6 +35,9 @@ if [[ "${1:-}" == "providers" && "${2:-}" == "list" && "${3:-}" == "--json" ]]; 
     local-missing-idle)
       printf '%s\n' '{"providers":[{"name":"code-review-granite","providerKind":"ollama","baseUrl":"http://127.0.0.1:11434/v1","model":"gone:tag","apiModel":"","active":false,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
       ;;
+    local-auto)
+      printf '%s\n' '{"providers":[{"name":"freellmapi-auto","providerKind":"openai-compatible","baseUrl":"http://127.0.0.1:3001/v1","model":"auto","apiModel":"","active":true,"apiKeySet":false,"oauthLogin":false,"status":"ok"}]}'
+      ;;
     external)
       printf '%s\n' '{"providers":[{"name":"openrouter","providerKind":"openai-compatible","baseUrl":"https://openrouter.ai/api/v1","model":"free-model","apiModel":"","active":true,"apiKeySet":true,"oauthLogin":false,"status":"ok"}]}'
       ;;

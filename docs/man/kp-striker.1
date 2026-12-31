@@ -162,8 +162,27 @@ exits 2 and is never executed.
 Optional. Absolute path of the latent-lynx binary. Absent or empty: resolved via PATH. A relative
 value, including a bare name, exits 2 before anything runs. An absolute path that is not an
 executable regular file is not run; kp-striker prints
-.B [lynx]
-with the error and still exits 0.
+.B [lynx] N\[u00C3]O INDEXADO
+with the error, repeats it on stderr and still exits 0. Any other indexing failure does the same.
+.TP
+.B KP_LYNX_EMBEDDER
+Optional.
+.B mock
+(default) is deterministic and not semantic; the summary and stderr say so.
+.B candle
+is semantic and needs
+.B KP_LYNX_MODEL_DIR
+and a latent-lynx built with that feature. Any other value is an indexing failure.
+.B kp-lynx-query
+reads the same variable. An index refuses a different embedder: after a change, point
+.B KP_STRIKER_LYNX_DB
+at a new file.
+.TP
+.B KP_LYNX_MODEL_DIR
+Local model directory for
+.BR KP_LYNX_EMBEDDER=candle .
+Never downloaded. Missing or not a directory: indexing failure, and latent-lynx is not run.
+Ignored with mock.
 .TP
 .B KP_OTEL_BIN
 Optional. Absolute path of the kp-otel wrapper that re-executes kp-striker for telemetry. Absent

@@ -86,12 +86,14 @@ var
   Opt: THarnessOptions;
   OutT, ErrT: string;
   Code: Integer;
-  OldPath, Empty: string;
+  OldPath, Empty, SaveHarness: string;
 begin
   Empty := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-empty-path-' + IntToStr(GetProcessID);
   ForceDirectories(Empty);
   OldPath := KpGetenv('PATH');
+  SaveHarness := KpGetenv('KP_HARNESS_CMD');
   try
+    KpSetEnv('KP_HARNESS_CMD', '');
     KpSetEnv('PATH', Empty);
     Opt := ParseHarnessArgs([]);
     AssertFalse(RunHarness('/tmp', Opt, OutT, ErrT, Code));
@@ -99,6 +101,7 @@ begin
     AssertTrue(Pos('não encontrado no PATH', ErrT) > 0);
   finally
     KpSetEnv('PATH', OldPath);
+    KpSetEnv('KP_HARNESS_CMD', SaveHarness);
     RemoveTestTree(Empty);
   end;
 end;
@@ -136,7 +139,7 @@ var
   Opt: THarnessOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath: string;
+  Root, StubDir, OldPath, SaveHarness: string;
 begin
   Root := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-harn-fail-' + IntToStr(GetProcessID);
   StubDir := Root + '-bin';
@@ -145,7 +148,9 @@ begin
   WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
     '#!/bin/sh' + LineEnding + 'echo boom >&2' + LineEnding + 'exit 1' + LineEnding);
   OldPath := KpGetenv('PATH');
+  SaveHarness := KpGetenv('KP_HARNESS_CMD');
   try
+    KpSetEnv('KP_HARNESS_CMD', '');
     KpSetEnv('PATH', StubDir + PathSeparator + OldPath);
     Opt := ParseHarnessArgs([]);
     AssertFalse(RunHarness(Root, Opt, OutT, ErrT, Code));
@@ -153,6 +158,7 @@ begin
     AssertTrue(Pos('[fail]', OutT) > 0);
   finally
     KpSetEnv('PATH', OldPath);
+    KpSetEnv('KP_HARNESS_CMD', SaveHarness);
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
   end;

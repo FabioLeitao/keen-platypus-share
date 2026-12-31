@@ -51,8 +51,11 @@ func (a *GitleaksAdapter) Run(ctx context.Context, root string, entry kpinventor
 		return Result{Coverage: kpreceipt.CoverageNotApplicable}, nil
 	}
 	execFn := toolExecOrDefault(a.Exec, nil)
+	if gitleaksTooOld(ctx, binPath, root, execFn) {
+		return Result{Coverage: kpreceipt.CoverageNotRun, CoverageReason: gitleaksTooOldReason}, nil
+	}
 	scanRoot := root
-	args := gitleaksArgsForBinary(ctx, binPath, root, execFn)
+	args := buildGitleaksArgs()
 	if a.ConfigPath != "" {
 		bare, cleanup, cloneErr := cloneBareRepo(ctx, root)
 		if cloneErr != nil {
@@ -60,7 +63,7 @@ func (a *GitleaksAdapter) Run(ctx context.Context, root string, entry kpinventor
 		}
 		defer cleanup()
 		scanRoot = bare
-		args = append(gitleaksArgsForBinary(ctx, binPath, bare, execFn), "-c", a.ConfigPath)
+		args = append(args, "-c", a.ConfigPath)
 		if a.IgnorePath != "" {
 			args = append(args, "-i", a.IgnorePath)
 		}
@@ -72,6 +75,9 @@ func (a *GitleaksAdapter) Run(ctx context.Context, root string, entry kpinventor
 	}
 	if scannerFailedExit(code) {
 		return Result{Coverage: kpreceipt.CoverageFailed, CoverageReason: diag}, nil
+	}
+	if gitReason, failed := gitleaksGitFailure(stderr); failed {
+		return Result{Coverage: kpreceipt.CoverageFailed, CoverageReason: gitReason}, nil
 	}
 	findings, err := decodeGitleaksFindings(stdout, root, adapterHeadSHA(a.HeadSHA))
 	if err != nil {
@@ -139,23 +145,29 @@ func buildGitleaksArgs() []string {
 	}
 }
 
-func buildGitleaksDetectArgs() []string {
-	return []string{
-		"detect",
-		"--no-banner",
-		"--redact",
-		"--exit-code", "1",
-		"--report-format", "json",
-		"--report-path", "-",
-	}
-}
+// gitleaksTooOldReason is fixed text: it must not echo output of a binary KP refuses to run.
+const gitleaksTooOldReason = "gitleaks is too old: it needs the git subcommand and --report-path - on stdout; install the version pinned in scripts/lib/kp-tool-bootstrap.sh"
 
-func gitleaksArgsForBinary(ctx context.Context, binPath, root string, execFn ToolExec) []string {
+// gitleaksTooOld reads --help before any scan. A release without the git subcommand (Debian
+// ships 8.16) takes --report-path - as a file name and writes "-" into the target. When --help
+// says nothing usable the answer is false: the git argv is still safe, because such a release
+// stops at the unknown command. The version string cannot decide, since the Debian build
+// prints "version is set by build process".
+func gitleaksTooOld(ctx context.Context, binPath, root string, execFn ToolExec) bool {
 	stdout, stderr, code, runErr := execFn(ctx, binPath, []string{"--help"}, root)
-	if runErr == nil && code == 0 && gitleaksHelpListsGit(string(stdout)+"\n"+string(stderr)) {
-		return buildGitleaksArgs()
+	if runErr != nil || code != 0 {
+		return false
 	}
-	return buildGitleaksDetectArgs()
+	help := string(stdout) + "\n" + string(stderr)
+	if !gitleaksHelpListsGit(help) {
+		return true
+	}
+	for _, line := range strings.Split(help, "\n") {
+		if strings.Contains(line, "--report-path") {
+			return !strings.Contains(line, "stdout")
+		}
+	}
+	return false
 }
 
 func gitleaksHelpListsGit(help string) bool {
@@ -166,6 +178,26 @@ func gitleaksHelpListsGit(help string) bool {
 		}
 	}
 	return false
+}
+
+var ansiEscapeRE = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
+
+// gitleaksGitFailure reports the git error that gitleaks logged. gitleaks
+// 8.30.1 logs "[git] fatal: ..." and error="stderr is not empty" when the git
+// it runs fails (for one, safe.bareRepository=explicit refusing the bare
+// clone), and still exits 0 with an empty report. That scan did not read the
+// history, so it is failed coverage, never a clean one (5.51, #543).
+func gitleaksGitFailure(stderr []byte) (string, bool) {
+	text := ansiEscapeRE.ReplaceAllString(string(stderr), "")
+	if !strings.Contains(text, "[git] fatal:") && !strings.Contains(text, "stderr is not empty") {
+		return "", false
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if i := strings.Index(line, "[git] "); i >= 0 {
+			return kpreceipt.SanitizeIdentifierField("gitleaks: git failed: " + strings.TrimSpace(line[i+len("[git] "):])), true
+		}
+	}
+	return "gitleaks: git failed: stderr is not empty", true
 }
 
 func firstStderrLine(stderr []byte) string {

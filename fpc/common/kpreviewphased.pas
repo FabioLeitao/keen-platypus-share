@@ -74,7 +74,7 @@ function IsSafeSkillName(const S: string): Boolean;
 function IsSafeSessionId(const S: string): Boolean;
 function ParseHarnessEvents(const Raw: string; ExitCode: Integer): TCallResult;
 function PhasedExecArgs(const PromptFile, Cwd, Model, Effort: string;
-  const Sess: TSessionPlan; MaxTurns: Integer): TStrArr;
+  const Sess: TSessionPlan; MaxTurns: Integer; const Tools: string = ''): TStrArr;
 function PlanSession(const Mode, LastOwn, ParentFile, NewId: string): TSessionPlan;
 procedure ResolveStage(const St: TStage; const LadderNames: TStrArr; const GlobalModel: string;
   GlobalTimeoutS, GlobalTurns: Integer; out Names: TStrArr; out Model: string;
@@ -649,9 +649,9 @@ begin
 end;
 
 function PhasedExecArgs(const PromptFile, Cwd, Model, Effort: string;
-  const Sess: TSessionPlan; MaxTurns: Integer): TStrArr;
+  const Sess: TSessionPlan; MaxTurns: Integer; const Tools: string = ''): TStrArr;
 begin
-  Result := kpphasedcall.PhasedExecArgs(PromptFile, Cwd, Model, Effort, Sess, MaxTurns);
+  Result := kpphasedcall.PhasedExecArgs(PromptFile, Cwd, Model, Effort, Sess, MaxTurns, Tools);
 end;
 
 function AnswerMeetsContract(Answer: TLadderAnswer; const Text: string;

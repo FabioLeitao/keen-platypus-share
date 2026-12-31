@@ -13,6 +13,23 @@ Human docs follow **[ADR-0011](docs/adr/ADR-0011-documentation-policy-bilingual.
 English canonical plus `*.pt_BR.md` mirrors where pairs exist. Runtime agent files (`AGENTS.md`,
 `skills/*/SKILL.md`) stay English-only per [ADR-0007](docs/adr/ADR-0007-runtime-docs-english-only.md).
 
+## v0.1 scope
+
+> **DevSecOps sidecar, BYO-LLM / harness-agnostic**
+
+Version 0.1.0 covers two jobs: **recon** of one authorized target and **code review**. Deep-test is
+opt-in, through a Strix you install yourself (`kp-deep-test`). KP brings no model, no harness and no
+external scanner: you choose and install them.
+
+- **Runs on:** Linux x86_64, glibc 2.34 or newer, Python 3.9 or newer. Windows only through WSL2.
+- **Install:** PyPI, deb, rpm, Arch or Void glibc, once 0.1.0 is published. Steps per channel in
+  [SETUP.md](SETUP.md#install-keen-platypus-010).
+- **Not in 0.1.0:** native Windows, macOS, Alpine and Void musl packages, and `kp-striker` as an
+  installed command. The mission table below describes the source tree, which is wider than the package.
+- **Is not:** a substitute for a human pentest or reviewer, or permission to scan a target.
+
+What it does, the roadmap and the limits: [CHANGELOG.md](CHANGELOG.md).
+
 ## Identity and origin
 
 > *“Our first step toward our own strix+metatron+greptile (Data Boar sidecar plugin, with LLM
@@ -56,7 +73,7 @@ Main interface today: **`kp-tui`** (Go + Bubble Tea, `tui/`): pick mission (`sec
 `code-review`), navigate stages 1–6. Documented Stage 5 is `kp-striker` (phase 1). Flow, flags, CLI:
 [`docs/USAGE.md`](docs/USAGE.md).
 
-Install via **`pipx install ./pywrap`** (console scripts) or checkout + `bin/kp-*` Python shims — see
+Packaged install: [SETUP.md](SETUP.md#install-keen-platypus-010). From source: **`pipx install ./pywrap`** (console scripts) or checkout + `bin/kp-*` Python shims — see
 [`docs/deploy/DEPLOY.md`](docs/deploy/DEPLOY.md) and USAGE §1.
 
 ## Optional layers (Stage 5 / consent)
@@ -117,7 +134,8 @@ Agent runtime (`AGENTS.md`, `skills/*/SKILL.md`) remains **English-only** ([ADR-
 
 ## License and ecosystem position
 
-Sidecar via `data-boar-sdk`, same operator Ed25519 Golden Key, open-core like the rest of the bestiary.
+Keen Platypus is **proprietary software**: evaluation use only, all rights reserved. Read the
+[LICENSE](LICENSE). It is a sidecar via `data-boar-sdk`, with the same operator Ed25519 Golden Key.
 Publication and signature contracts must stay explicit and auditable; no implicit pentest mode or merge gate.
 
 ---

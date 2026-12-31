@@ -262,7 +262,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:generic/keen-platypus@0.0.1#runtime",
+      "bom-ref": "pkg:generic/keen-platypus@0.1.0#runtime",
       "description": "Distributable native executable set + pipx shim. No container image in this repository \u2014 image SBOM is not applicable.",
       "licenses": [
         {
@@ -273,7 +273,7 @@
       ],
       "name": "keen-platypus-runtime",
       "type": "application",
-      "version": "0.0.1"
+      "version": "0.1.0"
     },
     "properties": [
       {

@@ -75,6 +75,118 @@ class OtelWrapStdoutTests(unittest.TestCase):
         self.assertIn("export OTLP FALHOU", proc.stderr)
 
 
+class OtelBinEnvTests(unittest.TestCase):
+    """#457: KP_OTEL_BIN is absent, or an absolute path to an executable file."""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve()
+        self.log = self.root / "ran"
+        for name in ("tool", "bin/kp-otel", "fallback/kp-otel"):
+            self._script(name, 0o755)
+        self._script("plain-otel", 0o644)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+
+    def _script(self, rel: str, mode: int) -> None:
+        path = self.root / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f'#!/bin/sh\necho {rel} >> "{self.log}"\n', encoding="utf-8")
+        path.chmod(mode)
+
+    def _run(self, value: str, **extra: str) -> tuple[int, str, str]:
+        err = io.StringIO()
+        candidates = {"kp-otel": ("fallback/kp-otel",)}
+        with (
+            patch.dict(os.environ, {"KP_OTEL_BIN": value, **extra}),
+            patch.dict(dispatch_mod._REPO_CANDIDATES, candidates),
+            redirect_stderr(err),
+        ):
+            if "KP_RUN_NO_OTEL" not in extra:
+                os.environ.pop("KP_RUN_NO_OTEL", None)
+            code = run_binary(self.root / "tool", [], "kp-recon", self.root)
+        ran = self.log.read_text(encoding="utf-8") if self.log.exists() else ""
+        return code, ran, err.getvalue()
+
+    def test_relative_is_refused_and_nothing_runs(self) -> None:
+        for value in ("bin/kp-otel", "./bin/kp-otel", "kp-otel", "missing/kp-otel"):
+            with self.subTest(value=value):
+                code, ran, err = self._run(value)
+                self.assertEqual((2, ""), (code, ran))
+                self.assertIn("KP_OTEL_BIN deve ser um caminho absoluto", err)
+
+    def test_relative_is_refused_with_telemetry_off(self) -> None:
+        code, ran, err = self._run("bin/kp-otel", KP_RUN_NO_OTEL="1")
+        self.assertEqual((2, ""), (code, ran))
+        self.assertIn("KP_OTEL_BIN", err)
+
+    def test_absolute_not_executable_is_refused(self) -> None:
+        for name in ("plain-otel", "missing", "bin"):
+            with self.subTest(name=name):
+                code, ran, err = self._run(str(self.root / name))
+                self.assertEqual((2, ""), (code, ran))
+                self.assertIn("KP_OTEL_BIN", err)
+
+    def test_absolute_executable_is_used(self) -> None:
+        code, ran, _ = self._run(str(self.root / "bin" / "kp-otel"))
+        self.assertEqual((0, "bin/kp-otel\n"), (code, ran))
+
+    def test_blank_falls_back_to_the_repo_binary(self) -> None:
+        code, ran, _ = self._run("  ")
+        self.assertEqual((0, "fallback/kp-otel\n"), (code, ran))
+
+
+class NativeBinEnvTests(unittest.TestCase):
+    """#457: KP_NATIVE_BIN is absent, or an absolute path to an executable file."""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name).resolve()
+        self.log = self.root / "ran"
+        (self.root / "go" / "kp-recon").mkdir(parents=True)
+        (self.root / "go" / "kp-recon" / "go.mod").write_text("module x\n")
+        for rel, mode in (
+            ("go/kp-recon/kp-recon", 0o755),
+            ("custom", 0o755),
+            ("plain", 0o644),
+        ):
+            path = self.root / rel
+            path.write_text(f'#!/bin/sh\necho {rel} >> "{self.log}"\n')
+            path.chmod(mode)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+
+    def _dispatch(self, value: str) -> tuple[int, str, str]:
+        err = io.StringIO()
+        env = {"KP_NATIVE_BIN": value, "KP_RUN_NO_OTEL": "1", "KP_OTEL_BIN": ""}
+        with patch.dict(os.environ, env), redirect_stderr(err):
+            code = dispatch("kp-recon", [], argv0=str(self.root / "bin" / "kp-recon"))
+        ran = self.log.read_text() if self.log.exists() else ""
+        return code, ran, err.getvalue()
+
+    def test_invalid_is_refused_without_fallback(self) -> None:
+        absolute = [str(self.root / n) for n in ("plain", "missing", "go")]
+        for value in ("go/kp-recon/kp-recon", "custom", "missing", *absolute):
+            with self.subTest(value=value):
+                code, ran, err = self._dispatch(value)
+                self.assertEqual((2, ""), (code, ran))
+                self.assertIn("KP_NATIVE_BIN", err)
+
+    def test_absolute_executable_is_used(self) -> None:
+        code, ran, _ = self._dispatch(str(self.root / "custom"))
+        self.assertEqual((0, "custom\n"), (code, ran))
+
+    def test_blank_uses_the_checkout_candidate(self) -> None:
+        code, ran, _ = self._dispatch(" ")
+        self.assertEqual((0, "go/kp-recon/kp-recon\n"), (code, ran))
+
+
 class RepoBinaryTests(unittest.TestCase):
     def test_finds_executable_and_propagates_exit(self) -> None:
         import tempfile

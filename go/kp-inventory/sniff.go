@@ -7,6 +7,12 @@ import (
 	"unicode/utf8"
 )
 
+// ReadTextFile returns an inventoried file's content. ok is false when the file is unreadable,
+// is not UTF-8, or is larger than MaxFileReadBytes.
+func ReadTextFile(root, rel string) (data []byte, ok bool) {
+	return readSniffUTF8(root, rel)
+}
+
 // readSniffUTF8 reads up to MaxFileReadBytes for content sniffing (LF-normalized checks use raw bytes).
 func readSniffUTF8(root, rel string) ([]byte, bool) {
 	rootAbs, err := filepath.Abs(filepath.Clean(root))

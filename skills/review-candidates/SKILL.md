@@ -9,11 +9,11 @@ The deterministic scanner output and the file diff are already in the prompt. Th
 
 Do not call a tool. Do not run kp-code-review. Do not read a file. Do not write a plan.
 
-Report a defect only when it is discrete, actionable, introduced by this change, and visible in the diff in the prompt. If none is, the whole answer is:
+Report a defect only when it is discrete, actionable, introduced by this change, and visible in the diff in the prompt.
 
-NO_CLAIMS
+When the prompt lists more than one file, you must answer for every file in scope. For each file with no real defect, output exactly one line `NO_CLAIMS|<file>`. When only one file is in scope and it has no defect, you may answer exactly `NO_CLAIMS`.
 
-Otherwise the whole answer is one or more lines, and nothing else:
+When any file has a defect, the whole answer is one or more `CLAIM|...` lines and any needed `NO_CLAIMS|<file>` lines, and nothing else:
 
 CLAIM|<file>:<line>|<LOW|MEDIUM|HIGH|CRITICAL>|<one sentence: what is wrong and why>
 

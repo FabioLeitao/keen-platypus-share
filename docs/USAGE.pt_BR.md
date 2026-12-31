@@ -103,7 +103,7 @@ indica mudança nas `sources` desde o commit do carimbo: `kp: aviso: <ferramenta
 defasado…; rode scripts/build-native-bins.sh`. Use `KP_NO_STALE_WARN=1` para silenciar. Bundles
 pipx e carimbos v1 (só commit/dirty) não recebem esse aviso.
 
-Substitua o binário que o shim usa com `KP_NATIVE_BIN=/path/to/binary`. Guarda-chuva opcional:
+Substitua o binário que o shim usa com `KP_NATIVE_BIN=/path/to/binary` (absoluto e executável, ver §8). Guarda-chuva opcional:
 `kp kp-recon 127.0.0.1` (entrada pipx `kp`).
 
 **Não** documente “execute o antigo bash `bin/kp-recon`”. Esse caminho não existe mais.
@@ -827,11 +827,20 @@ O julgamento LLM / operador sobre esse achado continua em
 `skills/security-recon/SKILL.md`. TUI: **`j`**. Não invente CVEs ou mitigações.
 
 O handoff para `kp-striker` é opt-in. Quando o achado é `stage4.cve-in-scan`, o
-stderr só nomeia o handoff e para. `--confirm-escalate --target HOST` é a
-confirmação do operador: o binário grava a consulta, o texto do scan e os achados,
-depois executa `kp-striker HOST --dast ARQUIVO` (`KP_STRIKER_BIN` troca o binário).
+stderr só nomeia o handoff e para. O portão exige as três condições:
+
+1. a flag `--confirm-escalate` (a confirmação do operador);
+2. um achado ancorado: um id de CVE presente na consulta **e** no texto de `--recon` ou `--vuln`;
+3. um único `--target HOST`: não vazio, sem espaços, sem `-` no início.
+
+Com a flag e sem alguma das outras condições, o `kp-stage4` sai 2 e não inicia o `kp-striker`.
+Com as três, o binário grava a consulta, o texto do scan e os achados,
+depois executa `kp-striker HOST --dast ARQUIVO` (`KP_STRIKER_BIN` troca o binário; absoluto e executável, ver §8).
 O arquivo de ammo sai depois desse handoff, seja exit 0 do striker ou falha ao iniciar.
-Confirmar sem CVE fundamentado sai 2 e não executa. O Estágio 5 não roda por default.
+O Estágio 5 não roda por default.
+
+> ⚠️ **O `kp-striker` chamado direto não tem portão.** As três condições acima só existem no
+> caminho `kp-stage4 --confirm-escalate`. Use-o direto só em alvo autorizado.
 
 ### Estágio 4.5 — Validation Agent (obrigatório antes do Estágio 5 opt-in)
 
@@ -878,6 +887,9 @@ O `kp-striker` é o Estágio 5 documentado. A fase 1 executa recon e correlaçã
 autorizado: ferramentas determinísticas `kp-*` primeiro, depois uma sessão ACP. Não chama
 Strix, Docker nem Caido. A fase 1 não é um pentest concluído. Confirmação de ataque ao vivo,
 passagem CLJ entre estágios e comparação de duas famílias de modelo seguem abertas.
+
+> ⚠️ **O comando abaixo não tem portão:** não pede flag de confirmação nem achado ancorado. O
+> portão fica no caminho `kp-stage4 --confirm-escalate` (Estágio 4). Só em alvo autorizado.
 
 Rode depois dos Estágios 1–3 e do `kp-code-review`, e passe a saída deles como munição:
 
@@ -969,7 +981,7 @@ Isso difere de `kp-review-phased` com `--provider ladder` (padrão): percorre os
 
 **Modelo e tokens de cada chamada (keen-platypus#465):** o `calls[]` do `--json-out` e o log das chamadas dizem qual modelo respondeu, nunca o presumido, como `modelo: X (fonte: sessão|proxy|alias)`. A primeira fonte é o armazenamento de sessão do harness: depois de cada chamada, o KP lê só as linhas `provider_usage` que ela acrescentou (`resolvedModel` e tokens; as outras linhas têm o prompt e nunca são guardadas). O caminho é o ponto único **`KP_HARNESS_SESSION_EVENTS`**, com `{session}` (padrão `${XDG_DATA_HOME:-$HOME/.local/share}/zero/sessions/{session}/events.jsonl`; `off` desliga). Quando a sessão não resolve o modelo, a segunda fonte é o log do proxy FreeLLMAPI, só leitura e só colunas seguras, quando os três pontos **`KP_PROXY_REQUESTS_DB`** (caminho absoluto do banco do proxy), **`KP_PROXY_BASE_URL`** (o `baseUrl` do proxy) e **`KP_PROXY_CLIENT_UA`** (prefixo do user-agent do harness, por exemplo `zero/`) estão definidos e o `baseUrl` do perfil é o do proxy. O join é por user-agent e janela de tempo, com os tokens como desempate; na dúvida sai `ambiguous` e nenhum modelo é gravado. Limite conhecido: sem tokens de outra fonte, uma chamada concorrente do mesmo user-agent dentro da janela não é detectada, então rode uma revisão por vez contra o proxy. O banco do proxy é lido pela `libsqlite3.so.0` carregada em tempo de execução; sem ela o join sai `unavailable` e a revisão segue. Senão, só o alias (`alias não resolvido`). A tabela de famílias (`templates/kp-review-phased/model-families.json`) vem do KP instalado, nunca do checkout revisado. Ela é pré-requisito de toda execução que pode chamar um modelo (keen-platypus#475): ausente, ilegível ou inválida (`schema` diferente de 1, `families` vazia, família sem `id` ou sem nomes, `id` repetido ou `egress` diferente de `external`), o `kp-review-phased` (`--pr` e `--base`), o `kp-issue-triage` e o `kp-validate-phased` recusam antes de qualquer chamada, com saída 1, o motivo e o caminho procurado. A família `auto` (roteador, nome exato) é externa qualquer que seja o host: exige `--allow-external-tier` e prompt redigido (ADR-0019). Para apontar a segunda opinião para um perfil, copie a matriz, ponha `"profile"` na linha `second_opinion` (com `require_different_family: true`) e passe a cópia em `KP_REVIEW_MATRIX`; a regra de família continua valendo. Uma alegação confirmada por uma linha e refutada pela segunda opinião continua `refuted` (ADR-0015); as duas respostas, cada uma com o modelo e a fonte, ficam em `claims[].opinions`, no markdown e no comentário.
 
-**Disjuntor, orçamento da rodada e sonda do tier 1 (keen-platypus#498):** toda chamada que falha recebe uma classe (`usage_limit`, `timeout`, `rate_limit`, `empty_answer`, `no_tools`, `harness_error`, `budget_exhausted`). `rate limit error: The usage limit has been reached` é permanente: o disjuntor do perfil abre na primeira e o perfil é pulado, sem chamada, no resto da rodada (`pulado (disjuntor aberto: <classe>)`). As outras classes abrem depois de **`KP_REVIEW_PHASED_BREAKER_N`** falhas seguidas da mesma classe (1..100, padrão 3); uma resposta zera a contagem. **`KP_REVIEW_PHASED_DEADLINE_S`** é o teto de quem chama, em segundos (1..604800, contado do início da rodada; ausente = sem orçamento), e **`KP_REVIEW_PHASED_BUDGET_PCT`** a parte dele que o LLM pode usar (1..100, padrão 80), contada a partir do fim do estágio 1 determinístico e nunca além do teto (keen-platypus#515). No `--pr`, o estágio 1 roda um `kp-code-review` por arquivo, até **`KP_REVIEW_PHASED_STAGE1_PARALLEL`** ao mesmo tempo (1..32, padrão `min(8, CPUs)`, `1` = em série), juntados na ordem dos arquivos; o teto o limita, e um estágio 1 cortado por ele termina a rodada `partial` (saída 0) sem o estágio 2. Com o estágio 1 completo, uma rodada em que toda chamada ao LLM falhou é `partial` com saída 0, e não `failed`. Com orçamento, cada chamada recebe no máximo o que resta dele; com menos de um segundo, nenhuma chamada é feita, a pergunta falha com `budget_exhausted`, e a rodada fecha com relatório e `- cobertura parcial:` em vez de morrer no timeout de quem chama. `--pr` e `--base` abrem o estágio 2 com uma chamada barata ao 1º perfil da escada (prompt `Responda só com a palavra OK.`), pelos mesmos portões, fora de `calls[]` e de todo contador; **`KP_REVIEW_PHASED_PROBE=0`** a desliga. Logo depois de `- **counters:**`, o relatório mostra, quando se aplicam: `- tier <perfil>: <c> chamada(s), <k> ok, <s>s[; disjuntor aberto (<classe>)]`, `- reserva usada: <perfis>`, `- orçamento: <d>s de <o>s (<pct>% de <teto>s)[; esgotado]` e `- cobertura parcial: <n> pergunta(s) sem resposta (<motivo>=<k>, ...)`. O `--baseline-report` ignora as linhas de tier e de orçamento. **`KP_REVIEW_PHASED_CALL_CAP_PCT`** (1..100, padrão 25) limita cada pergunta a um perfil externo a essa parte do orçamento, no mínimo 1 s, e **`KP_REVIEW_PHASED_PROBE_CAP_PCT`** (1..100, padrão 10) a sonda (keen-platypus#530). O teto só existe com orçamento e nunca para um perfil local (um modelo local frio mantém o timeout longo). Uma chamada cortada por ele é `timeout` para o disjuntor e registra `cortada pelo teto por chamada (<c>s)`; uma pergunta cortada é repetida uma vez no mesmo perfil, numa sessão nova e antes do próximo tier, quando ainda resta um teto inteiro no orçamento (`; nova tentativa no mesmo perfil (2 de 2)`); a sonda nunca é repetida e nunca há uma 3ª tentativa. Sem resposta, a pergunta fica `call_capped`, que põe `budget_exhausted` em `outcome.reasons`. `100` é o comportamento de antes do teto. Numa rodada com corte, a linha `- teto por chamada: <k> chamada(s) cortada(s), <r> repetida(s) (perfil externo <c>s, sonda <p>s)` vem logo depois de `- orçamento:`, e o `--baseline-report` também a ignora.
+**Disjuntor, orçamento da rodada e sonda do tier 1 (keen-platypus#498):** toda chamada que falha recebe uma classe (`usage_limit`, `timeout`, `rate_limit`, `empty_answer`, `no_tools`, `harness_error`, `budget_exhausted`). `rate limit error: The usage limit has been reached` é permanente: o disjuntor do perfil abre na primeira e o perfil é pulado, sem chamada, no resto da rodada (`pulado (disjuntor aberto: <classe>)`). As outras classes abrem depois de **`KP_REVIEW_PHASED_BREAKER_N`** falhas seguidas da mesma classe (1..100, padrão 3); uma resposta zera a contagem. **`KP_REVIEW_PHASED_DEADLINE_S`** é o teto de quem chama, em segundos (1..604800, contado do início da rodada; ausente = sem orçamento), e **`KP_REVIEW_PHASED_BUDGET_PCT`** a parte dele que o LLM pode usar (1..100, padrão 80), contada a partir do fim do estágio 1 determinístico e nunca além do teto (keen-platypus#515). No `--pr`, o estágio 1 roda um `kp-code-review` por arquivo, até **`KP_REVIEW_PHASED_STAGE1_PARALLEL`** ao mesmo tempo (1..32, padrão `min(8, CPUs)`, `1` = em série), juntados na ordem dos arquivos; o teto o limita, e um estágio 1 cortado por ele termina a rodada `partial` (saída 0) sem o estágio 2. Com o estágio 1 completo, uma rodada em que toda chamada ao LLM falhou é `partial` com saída 0, e não `failed`. Com orçamento, cada chamada recebe no máximo o que resta dele; com menos de um segundo, nenhuma chamada é feita, a pergunta falha com `budget_exhausted`, e a rodada fecha com relatório e `- cobertura parcial:` em vez de morrer no timeout de quem chama. `--pr` e `--base` abrem o estágio 2 com uma chamada barata ao 1º perfil da escada (prompt `Responda só com a palavra OK.`), pelos mesmos portões, fora de `calls[]` e de todo contador; **`KP_REVIEW_PHASED_PROBE=0`** a desliga. Logo depois de `- **counters:**`, o relatório mostra, quando se aplicam: `- tier <perfil>: <c> chamada(s), <k> ok, <s>s[; disjuntor aberto (<classe>)]`, `- reserva usada: <perfis>`, `- orçamento: <d>s de <o>s (<pct>% de <teto>s)[; esgotado]` e `- cobertura parcial: <n> pergunta(s) sem resposta (<motivo>=<k>, ...)`. O `--baseline-report` ignora as linhas de tier e de orçamento. **`KP_REVIEW_PHASED_CALL_CAP_PCT`** (1..100, padrão 100 desde a keen-platypus#533; o 25 de antes era suposição sem medição e cortava modelos lentos como o hy3, de 100 a 200 s por pergunta) limita cada pergunta a um perfil externo a essa parte do orçamento, no mínimo 1 s, e **`KP_REVIEW_PHASED_PROBE_CAP_PCT`** (1..100, padrão 10) a sonda (keen-platypus#530). O teto só existe com orçamento e nunca para um perfil local (um modelo local frio mantém o timeout longo). Uma chamada cortada por ele é `timeout` para o disjuntor e registra `cortada pelo teto por chamada (<c>s)`; uma pergunta cortada é repetida uma vez no mesmo perfil, numa sessão nova e antes do próximo tier, quando ainda resta um teto inteiro no orçamento (`; nova tentativa no mesmo perfil (2 de 2)`); a sonda nunca é repetida e nunca há uma 3ª tentativa. Sem resposta, a pergunta fica `call_capped`, que põe `budget_exhausted` em `outcome.reasons`. `100`, o padrão, é o comportamento de antes do teto. Numa rodada com corte, a linha `- teto por chamada: <k> chamada(s) cortada(s), <r> repetida(s) (perfil externo <c>s, sonda <p>s)` vem logo depois de `- orçamento:`, e o `--baseline-report` também a ignora. `KP_REVIEW_PHASED_MAX_OUTPUT_BYTES` (65536..67108864, padrão 8388608) é o teto do stdout e do stderr de cada filho do harness na pool (keen-platypus#533): passou dele, o filho é morto, a saída é descartada sem leitura e a chamada falha como `harness_error` (`saída do harness passou de <teto> bytes`), sem nova tentativa no mesmo perfil; a escada vai para o próximo tier.
 
 **Sinais, resultado e inconclusivo crônico (keen-platypus#499):** o relatório do `--json-out` traz `signals[]` (toda alegação, alegação cortada e achado classificado de scanner, com o estado em que ficou), `unanswered[]` e `outcome` (conclusivo ou não, com os motivos enumerados); veja `docs/PHASED_REVIEW_REPORT_SCHEMA.pt_BR.md`. Cada rodada acrescenta uma linha (`v`, `at`, `mode`, `repo`, `conclusive`, `reason`; nada mais) a **`KP_REVIEW_PHASED_HISTORY`** (padrão `${XDG_STATE_HOME:-$HOME/.local/state}/kp/review-phased-history.jsonl`; `off` desliga). Quando as últimas **`KP_REVIEW_PHASED_CHRONIC_N`** rodadas (2..50, padrão 3) foram não conclusivas pelo mesmo motivo, o stdout diz `- autodiagnóstico: inconclusivo crônico: <reason> nas últimas <N> rodadas; causa provável: <dica>`. Ele só informa: nada roda de novo e o código de saída não muda.
 As rodadas fechadas pelo tier-0 (`llm_not_run`) ficam no histórico mas nunca contam para ele, e fora de UNIX o histórico fica desligado em silêncio, como com `off` (keen-platypus#503).
@@ -1123,9 +1135,29 @@ exit 0.
 kp-lynx-query --query "OpenSSH CVE" [--top-k 5] [--reindex]
 ```
 
+O `kp-lynx-query` e a indexação no fim da rodada do `kp-striker` leem as mesmas duas variáveis:
+
+| Variável            | Valores                                                                                                       |
+| ---                 | ---                                                                                                           |
+| `KP_LYNX_EMBEDDER`  | `mock` (padrão): determinístico, **não semântico**. `candle`: semântico, modelo real. Outro valor: erro       |
+| `KP_LYNX_MODEL_DIR` | Diretório local do modelo. Obrigatório com `candle`; nunca é baixado. Ignorado com `mock`                     |
+
+O KP sempre passa `--embedder` ao `latent-lynx`, cujo padrão próprio é `candle` desde a 0.1.0.
+O `candle` também exige um `latent-lynx` compilado com `--features candle`. Com `mock`, o stderr
+diz que a busca não é semântica, e o JSON do `kp-lynx-query` (`"semantic": false`) e o resumo do
+`kp-striker` também. Configuração inválida é erro antes de o `latent-lynx` rodar e não apaga o
+índice existente.
+
+O índice guarda o embedder que o gravou, e o `latent-lynx` recusa mistura. Depois de trocar o
+`KP_LYNX_EMBEDDER`, rode `kp-lynx-query --reindex`; para o `kp-striker`, aponte o
+`KP_STRIKER_LYNX_DB` para um arquivo novo.
+
+No `kp-striker` a indexação é best-effort: a falha não muda o código de saída, mas vai ao stderr e
+ao resumo como `[lynx] NÃO INDEXADO`.
+
 ## 8. Mudanças de comportamento
 
-Duas mudanças fail-closed. Valor ausente ou relativo é erro.
+Três mudanças fail-closed. Nas duas primeiras, valor ausente ou relativo é erro.
 
 ### `kp-publish` e `KP_PUBLISH_REPO_ALLOWLIST`
 
@@ -1162,3 +1194,21 @@ A mesma regra vale para os outros dois executáveis que o `kp-striker` recebe pe
 ```bash
 export KP_REPO_ROOT='/caminho/absoluto/do/checkout/keen-platypus'
 ```
+
+### Variáveis que nomeiam um executável
+
+Cada variável abaixo fica ausente ou traz o caminho absoluto de um arquivo executável. Valor relativo
+ou nome simples era resolvido a partir do diretório atual, que pode ser um checkout hostil. Agora é
+erro: saída 2, motivo no stderr, e nada roda. Não há troca por outro binário
+([ADR-0025](adr/ADR-0025-helper-binaries-absolute-or-path.md)).
+
+| Variável                      | Quem lê                                | Valor relativo      | Absoluto, mas ausente ou não executável                                                                      |
+| ---                           | ---                                    | ---                 | ---                                                                                                          |
+| `KP_NATIVE_BIN`               | dispatcher Python (`bin/kp-*`)         | saída 2             | saída 2                                                                                                      |
+| `KP_OTEL_BIN`                 | dispatcher Python e `kp-striker`       | saída 2             | dispatcher: saída 2. `kp-striker`: aviso no stderr, e roda sem telemetria                                    |
+| `KP_STRIKER_BIN`              | `kp-stage4 --confirm-escalate`         | saída 2             | saída 2, e o `kp-striker` não é iniciado                                                                     |
+| `KP_TEMPLATE_SCAN_NUCLEI_BIN` | `kp-template-scan`                     | saída 2             | saída 2                                                                                                      |
+
+- `KP_RUN_NO_OTEL=1` não libera um `KP_OTEL_BIN` relativo. O dispatcher então só deixa de conferir se
+  o arquivo é executável.
+- Uma instalação pipx que traz o binário nativo usa esse binário e não lê o `KP_NATIVE_BIN`.

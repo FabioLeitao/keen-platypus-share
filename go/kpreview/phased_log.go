@@ -90,6 +90,8 @@ type phasedLogLine struct {
 	Conclusive bool     `json:"conclusive"`
 	Reasons    []string `json:"reasons"`
 	Tier0      string   `json:"tier0"`
+	Job        int      `json:"job"`
+	Slot       int      `json:"slot"`
 }
 
 // ValidatePhasedRunLog checks every line of a run log against the contract: start first and once, outcome
@@ -242,8 +244,18 @@ func validatePhasedLogCall(l *phasedLogLine, keys map[string]json.RawMessage) ([
 				return nil, nil, errors.New("call model: exit inválido")
 			}
 		}
-		return []string{"reason", "cmd", "exit"}, []string{"kind", "stage", "tier", "profile", "transport", "ms",
-			"result"}, nil
+		_, hasJob := keys["job"]
+		_, hasSlot := keys["slot"]
+		if hasJob != hasSlot {
+			return nil, nil, errors.New("call model: job e slot andam juntos")
+		}
+		if hasJob {
+			if l.Job < 1 || l.Slot < 1 {
+				return nil, nil, errors.New("call model: job ou slot inválido")
+			}
+		}
+		return []string{"reason", "cmd", "exit", "job", "slot"}, []string{"kind", "stage", "tier", "profile",
+			"transport", "ms", "result"}, nil
 	default:
 		return nil, nil, errors.New("call: kind fora do enum")
 	}

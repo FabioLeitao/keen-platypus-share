@@ -107,7 +107,8 @@ begin
 end;
 
 { the exec transport over the zero-phased stub, an external x1/x2 by the host, the redaction a copy
-  (/bin/cat), the budget clock frozen at 0, and the cap variables absent }
+  (/bin/cat), the budget clock frozen at 0; the question cap pinned at 25% (the mechanism under test;
+  the default is 100 since #533) and the probe cap absent }
 procedure CapEnvBegin(var E: TCapEnv; const Extra: array of string);
 begin
   E.Names := nil;
@@ -126,7 +127,7 @@ begin
   CapEnvSet(E, 'KP_ZERO_STUB_SLEEP_PROVIDER', '');
   CapEnvSet(E, 'KP_ZERO_STUB_SLEEP_S', '');
   CapEnvSet(E, 'KP_ZERO_STUB_SLEEP_TIMES', '');
-  CapEnvSet(E, 'KP_REVIEW_PHASED_CALL_CAP_PCT', '');
+  CapEnvSet(E, 'KP_REVIEW_PHASED_CALL_CAP_PCT', '25');
   CapEnvSet(E, 'KP_REVIEW_PHASED_PROBE_CAP_PCT', '');
   CapEnvSet(E, 'ZERO_PROVIDER', '');
   CapEnvSet(E, 'ZERO_RESPONSE_HEADER_TIMEOUT', '');
@@ -151,7 +152,6 @@ begin
   E.Names := nil;
   E.Saved := nil;
   GRedactBin := E.Redact;
-  GLadderProbe := False;
   SetPhasedClock(nil);
   ResetPhasedRunState;
   ResetNoToolsTiers;
@@ -230,7 +230,8 @@ begin
 end;
 
 { one question through RunLadder, external allowed, on the exec transport }
-function CapLadder(const E: TCapEnv; const StageLabel: string; const Names: array of string): TCapRun;
+function CapLadder(const E: TCapEnv; const StageLabel: string; const Names: array of string;
+  IsProbe: Boolean = False): TCapRun;
 var
   N: TStrArr;
   i, Seq, FormatErrors: Integer;
@@ -248,7 +249,7 @@ begin
     T0 := GetTickCount64;
     Result.Ok := RunLadder(StageLabel, N, ParseProviderProfiles(ProvCap), nil, True, KpRootDir,
       'Stage CANDIDATES for a.py', '', '', '', 'new', '', '', 'kp-544', 900, 0, Seq, Log, Result.Res,
-      Result.Used, Own, laAny, FormatErrors);
+      Result.Used, Own, laAny, FormatErrors, IsProbe);
     Result.Ms := GetTickCount64 - T0;
     Result.Log := Log.Text;
   finally
@@ -276,7 +277,6 @@ end;
 
 procedure TTestPhasedCallCap.TearDown;
 begin
-  GLadderProbe := False;
   GCallsOn := False;
   GCalls := nil;
   SetPhasedClock(nil);
@@ -345,15 +345,19 @@ begin
     AssertEquals('sem orçamento, pergunta', 0, PhasedCallCapS(False));
     AssertEquals('sem orçamento, sonda', 0, PhasedCallCapS(True));
     SetPhasedBudgetMs(24000);
-    AssertEquals('pergunta', 6, PhasedCallCapS(False));
+    AssertEquals('pergunta (25 fixado)', 6, PhasedCallCapS(False));
     AssertEquals('sonda', 2, PhasedCallCapS(True));
+    { #533: without the variable the question cap is 100% of the budget, the behaviour before 5.44
+      (the 25% of S5.44-1 was never measured; on data-boar#2436 it cut 20 of 23 questions) }
+    KpSetEnv('KP_REVIEW_PHASED_CALL_CAP_PCT', '');
+    AssertEquals('pergunta, padrão 100', 24, PhasedCallCapS(False));
     KpSetEnv('KP_REVIEW_PHASED_CALL_CAP_PCT', '50');
     AssertEquals('CALL_CAP_PCT=50', 12, PhasedCallCapS(False));
     KpSetEnv('KP_REVIEW_PHASED_PROBE_CAP_PCT', '100');
     AssertEquals('PROBE_CAP_PCT=100', 24, PhasedCallCapS(True));
     KpSetEnv('KP_REVIEW_PHASED_CALL_CAP_PCT', 'abc');
     KpSetEnv('KP_REVIEW_PHASED_PROBE_CAP_PCT', 'abc');
-    AssertEquals('abc na pergunta', 6, PhasedCallCapS(False));
+    AssertEquals('abc na pergunta = padrão 100', 24, PhasedCallCapS(False));
     AssertEquals('abc na sonda', 2, PhasedCallCapS(True));
   finally
     CapEnvEnd(E);
@@ -490,10 +494,10 @@ begin
   CapEnvBegin(E, ['KP_ZERO_STUB_SLEEP_PROVIDER=x1', 'KP_ZERO_STUB_SLEEP_S=5']);
   try
     SetPhasedBudgetMs(8000);
-    GCallsOn := False;
-    GLadderProbe := True;
-    R := CapLadder(E, 'sonda', ['x1']);
-    GLadderProbe := False;
+    { contract 13 (revisão de 03/dez): the probe is marked on its own ladder (RunLadder IsProbe), and GCallsOn
+      stays the switch of the run: the probe never touches it and is still out of calls[] }
+    GCallsOn := True;
+    R := CapLadder(E, 'sonda', ['x1'], True);
     AssertEquals('linha do corte da sonda, sem o sufixo', 1, LinesEqual(R.Log, '  - sonda tier 1 x1' + CutLine + '1s)'));
     AssertEquals('sem nova tentativa', 0, Pos(RetrySuffix, R.Log));
     AssertEquals('x1 uma vez', 1, CountOf(R.Calls, 'x1'));

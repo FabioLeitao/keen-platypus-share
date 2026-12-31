@@ -1,0 +1,54 @@
+# Keen Platypus Linux packages (deb, rpm, archlinux). Do not call nfpm by hand:
+# scripts/release/build-packages.sh runs it from a work directory that holds ./tree,
+# sets KP_PKG_VERSION and appends one /usr/bin symlink per command to `contents`,
+# which must stay the last key.
+name: keen-platypus
+arch: amd64
+platform: linux
+version: "${KP_PKG_VERSION}"
+version_schema: none
+release: "1"
+section: utils
+priority: optional
+maintainer: Data Boar maintainers <contact@databoar.com.br>
+vendor: Data Boar
+homepage: https://github.com/DataBoar/keen-platypus
+license: LicenseRef-Proprietary
+description: |
+  Keen Platypus (KP), local DevSecOps sidecar.
+  Recon and code review commands that run on your own machine.
+umask: 0o022
+
+scripts:
+  preremove: ./preremove.sh
+
+overrides:
+  deb:
+    depends: ["python3 (>= 3.9)", "libc6 (>= 2.34)"]
+    recommends: [nmap, git, curl, openssl]
+    suggests: [gh, nikto, whatweb, testssl.sh, lynis]
+  rpm:
+    depends: ["python3 >= 3.9", "glibc >= 2.34"]
+    recommends: [nmap, git, curl, openssl]
+    # testssl is the Fedora name, testssl.sh the openSUSE one.
+    suggests: [gh, nikto, testssl, testssl.sh, lynis]
+  archlinux:
+    depends: ["python>=3.9", "glibc>=2.34"]
+
+contents:
+  - src: ./tree
+    dst: /usr/lib/keen-platypus
+    type: tree
+  - src: ./tree/LICENSE
+    dst: /usr/share/doc/keen-platypus/copyright
+    packager: deb
+  # rpm removes only the directories a package owns.
+  - dst: /usr/share/licenses/keen-platypus
+    type: dir
+    packager: rpm
+  - src: ./tree/LICENSE
+    dst: /usr/share/licenses/keen-platypus/LICENSE
+    packager: rpm
+  - src: ./tree/LICENSE
+    dst: /usr/share/licenses/keen-platypus/LICENSE
+    packager: archlinux

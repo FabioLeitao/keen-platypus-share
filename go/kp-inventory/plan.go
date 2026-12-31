@@ -9,6 +9,10 @@ import (
 // MissionCodeSecurity is the code-security mission id used by kp-inventory tool planning (#231).
 const MissionCodeSecurity = "code-security"
 
+// wholeTreeSignal is the planning reason for semgrep and gitleaks when the inventory has no signal. Like
+// host.posture, it names a plan decision and is not an entry of Document.Signals.
+const wholeTreeSignal = "tree.files"
+
 // PlanCoverage mirrors receipt tools[].coverage vocabulary for planned adapters (#230 / #232).
 type PlanCoverage string
 
@@ -75,7 +79,11 @@ func adapterSignalIDs(adapter string, signals []Signal, byID map[string]Signal) 
 			ids = append(ids, "host.posture")
 		}
 	case "semgrep", "gitleaks":
+		// Source and secrets can sit in any file, and a secret stays in history after the file is gone.
 		ids = allRepoSignalIDs(signals)
+		if len(ids) == 0 {
+			ids = []string{wholeTreeSignal}
+		}
 	case "hadolint":
 		ids = append(ids, signalIDsWithPrefix(byID, "iac.dockerfile")...)
 	case "kics", "trivy":

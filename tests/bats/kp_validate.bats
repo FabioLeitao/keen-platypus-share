@@ -2,6 +2,20 @@
 
 load test_helper
 
+setup() {
+  kp_bats_common_setup
+  export KP_VALIDATE_SAVED_HARNESS_CMD="${KP_HARNESS_CMD:-}"
+  unset KP_HARNESS_CMD
+}
+
+teardown() {
+  if [[ -n "${KP_VALIDATE_SAVED_HARNESS_CMD:-}" ]]; then
+    export KP_HARNESS_CMD="$KP_VALIDATE_SAVED_HARNESS_CMD"
+  else
+    unset KP_HARNESS_CMD
+  fi
+}
+
 @test "kp-validate missing target is usage failure" {
   export HOME="${BATS_TEST_TMPDIR}/kp-validate-home"
   mkdir -p "$HOME"

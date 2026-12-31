@@ -19,7 +19,7 @@ phased_env() {
     KP_ZERO_STUB_CLAIMS KP_ZERO_STUB_VERDICT KP_ZERO_STUB_FAIL_PROVIDER KP_ZERO_STUB_NO_TOOLS_PROVIDER KP_GH_STUB_DIFF_FAIL \
     KP_ZERO_STUB_PROVIDERS KP_ZERO_STUB_SECOND \
     KP_ZERO_STUB_CLAIMS_BY_PROVIDER KP_ZERO_STUB_CLAIMS_EXCEPT \
-    KP_REVIEW_CLJ_STUB_VERDICT ZERO_PROVIDER KP_GH_STUB_FILES KP_GH_STUB_FILES_FAIL \
+    KP_REVIEW_CLJ_STUB_VERDICT ZERO_PROVIDER KP_GH_STUB_FILES KP_GH_STUB_FILES_FAIL KP_GH_STUB_GRAPHQL KP_GH_STUB_TITLE_FAIL \
     KP_GH_STUB_DIFF_PAYLOAD_FILE \
     ZERO_RESPONSE_HEADER_TIMEOUT ZERO_STREAM_IDLE_TIMEOUT
 }
@@ -316,6 +316,33 @@ EOF
   [ "$(zcount)" -eq 0 ]
 }
 
+@test "kp-review-phased: --pr N of an issue says so, with the title and the PR that closes it (#304)" {
+  phased_env
+  export KP_GH_STUB_FILES_FAIL=1 KP_GH_STUB_TITLE_FAIL=1
+  export KP_GH_STUB_GRAPHQL='{"data":{"repository":{"issueOrPullRequest":{"__typename":"Issue","title":"feat: busca","closedByPullRequestsReferences":{"nodes":[{"number":12,"repository":{"nameWithOwner":"DataBoar/keen-platypus"}}]}}}}}'
+  kp_run "$KP_BIN/kp-review-phased" --pr 11 --repo DataBoar/keen-platypus
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'#11 é uma issue ("feat: busca"), não um PR. PRs que a fecham: #12'* ]]
+  [[ "$output" != *"falhou (PR ou repositório inexistente"* ]]
+  [[ "$output" == *"refused reason=gh_failed"* ]]
+  [ "$(zcount)" -eq 0 ]
+}
+
+@test "kp-review-phased: --pr N that does not exist, or without access, keeps the error and says which (#304)" {
+  phased_env
+  export KP_GH_STUB_FILES_FAIL=1 KP_GH_STUB_TITLE_FAIL=1
+  export KP_GH_STUB_GRAPHQL='{"data":{"repository":{"issueOrPullRequest":null}},"errors":[{"type":"NOT_FOUND"}]}'
+  kp_run "$KP_BIN/kp-review-phased" --pr 99999 --repo DataBoar/keen-platypus
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"falhou (PR ou repositório inexistente, ou sem acesso)"* ]]
+  [[ "$output" == *"#99999 não existe em DataBoar/keen-platypus, nem como PR nem como issue."* ]]
+  export KP_GH_STUB_GRAPHQL='{"data":{"repository":null},"errors":[{"type":"NOT_FOUND"}]}'
+  kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"o repositório DataBoar/keen-platypus não existe, ou é privado e a conta do gh não tem acesso a ele."* ]]
+  [ "$(zcount)" -eq 0 ]
+}
+
 @test "kp-review-phased: a PR that removes a file is still grounded, and nothing is asked about the removed file (#221)" {
   phased_env
   export KP_GH_STUB_FILES='modified\tREADME.md\nremoved\tdocs/removed-in-this-pr.txt'
@@ -387,6 +414,15 @@ assert calls[0]["skill_loaded"] is True
 
 @test "phased ladder aborts a tier that does not support tools (#376)" {
   phased_env
+  export KP_REVIEW_MATRIX="${BATS_TEST_TMPDIR}/matrix-no-tools-${BATS_TEST_NUMBER}.json"
+  python3 - <<'PY' >"$KP_REVIEW_MATRIX"
+import json, os, pathlib
+src = pathlib.Path(os.environ["KP_ROOT"]) / "templates/kp-review-phased/pr.json"
+data = json.loads(src.read_text(encoding="utf-8"))
+data["stages"] = [data["stages"][0]]
+data["stages"][0].setdefault("batch", {})["max_files"] = 1
+print(json.dumps(data))
+PY
   export KP_REVIEW_LADDER_PROFILES="local-a,local-b"
   export KP_ZERO_STUB_NO_TOOLS_PROVIDER="local-a"
   export KP_ZERO_STUB_CLAIMS_BY_PROVIDER='{"local-b":"NO_CLAIMS"}'
@@ -416,7 +452,8 @@ assert calls[0]["skill_loaded"] is True
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only
   [ "$status" -eq 0 ]
   [ "$(zlog 0 -o)" = "stream-json" ]
-  [ "$(zlog 0 --enabled-tools)" = "read_file,grep,glob,skill" ]
+  # PR matrix candidates row uses tools=none → exec carries skill only (keen-platypus#533 / 5.45).
+  [ "$(zlog 0 --enabled-tools)" = "skill" ]
   [[ "$(zlog 0 --enabled-tools)" != *"ask_user"* ]]
   [[ "$(zlog 0 opts)" != *"allow-escalation"* ]]
   [ "$(zlog 0 --no-completion-gate)" = "True" ]
@@ -439,4 +476,46 @@ assert calls[0]["skill_loaded"] is True
   [[ "$output" == *"confirmed 1"* ]]
   [[ "$output" != *"família do confirmador desconhecida"* ]]
   [[ "$output" != *"veredito não confirmado"* ]]
+}
+
+@test "A5.45-1: P=4 exec pool, 40 files, at most 7 candidates calls, overlapping, probe on, within 60 s" {
+  phased_env
+  export KP_REVIEW_PHASED_PARALLEL=4
+  export KP_REVIEW_PHASED_DEADLINE_S=60 KP_REVIEW_PHASED_BUDGET_PCT=100 KP_REVIEW_PHASED_MAX_FILES=40
+  # the probe on (test_helper turns it off for every other test): it is job 0 of the pool (D5.45-20)
+  export KP_REVIEW_PHASED_PROBE=1
+  # a fixed latency on every call of the one tier, so calls that overlap are visible in the stub log
+  export KP_REVIEW_LADDER_PROFILES="local-a" KP_ZERO_STUB_SLEEP_PROVIDER="local-a" KP_ZERO_STUB_SLEEP_S=2
+  # every file is clean, answered in the batch format of contract 12: one NO_CLAIMS|<file> line per file
+  local i files="" claims=""
+  for i in $(seq -w 1 40); do
+    files+="modified\tsrc/f${i}.sh\n"
+    claims+="NO_CLAIMS|src/f${i}.sh\\n"
+  done
+  export KP_GH_STUB_FILES="${files%\\n}"
+  export KP_ZERO_STUB_CLAIMS="${claims%\\n}"
+  local report="${BATS_TEST_TMPDIR}/a545-1-${BATS_TEST_NUMBER}.json"
+  kp_run timeout 60 "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only --json-out "$report"
+  python3 -c '
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+cand = [r for r in rows if r["stage"] == "candidates"]
+# 40 files in batches: one call per batch, never one per file; the cap is ceil(40 / 6) = 7
+assert 2 <= len(cand) <= 7, len(cand)
+probe = [r for r in rows if r["skill_line"].startswith("Responda só com a palavra OK.")]
+assert len(probe) == 1, [r["skill_line"] for r in rows]
+# concurrency: each call sleeps 2 s, so candidates calls that start within 1.5 s of each other overlapped
+starts = sorted(r["t"] for r in cand)
+peak = max(sum(1 for t in starts if s <= t < s + 1.5) for s in starts)
+assert peak >= 3, starts
+' "$KP_ZERO_STUB_LOG"
+  [ "$status" -eq 0 ]
+  [ -s "$report" ]
+  python3 -c '
+import json, sys
+doc = json.load(open(sys.argv[1]))
+assert doc["budget"]["parallel"] == 4, doc.get("budget")
+out = doc.get("outcome", {}).get("llm", {})
+assert out.get("state") == "complete", out
+' "$report"
 }

@@ -9,10 +9,13 @@ Paradas adiadas: ver "Decisões pendentes do operador" abaixo; nenhuma delas blo
 
 Neste modo quem mescla é o operador. O PM coordena e para em cada PR pronto. Push e abertura de
 PR seguem a ordem explícita do operador (regra do briefing: "só o operador mescla; push e PR só
-com o vai dele"). Gate do repo: `./scripts/check-all.sh --fast` verde antes de qualquer push.
+com o vai dele"). Gate do repo: `./scripts/check-all.sh` inteiro verde no SHA exato antes de qualquer push (`--fast` é só para iterar).
 
 ## Regras locais do PM neste repo
 
+- Revisão em duas fases (ADR-2.30.1-2 e 2.30.1-5 do projectAgents), em risco padrão ou alto e nos PRs do QA:
+  cyber, depois o Hermes como adversarial, depois o `revisor-cego` e por fim o `revisor-senior`. O parecer cego
+  fica em `.claude/revisao-cega/` (fora do git). Trilha rápida e risco baixo não têm a fase cega.
 - Um clone só, sem worktree (ordem do operador, 2026-11-12): o trabalho do PM vive em branches
   do clone `~/Projects/dev/keen-platypus`, a partir do `origin/main`. Fica só o worktree
   `kp-wt-main-20261109`, de que o wrapper `kp-review-phased` depende. Nunca `reset --hard`, nunca

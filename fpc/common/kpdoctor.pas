@@ -84,11 +84,6 @@ begin
   end;
 end;
 
-function SamePath(const A, B: string): Boolean;
-begin
-  Result := ExpandFileName(A) = ExpandFileName(B);
-end;
-
 procedure ProbePathShadow(const RepoRoot: string; var Sub: TKpCheckList);
 var
   BinDir, Tool, TName, Resolved: string;
@@ -130,7 +125,7 @@ begin
       Resolved := Which(TName);
       if Resolved = '' then
         AppendCheck(Sub, 'info', 'path ' + TName, 'executável no repo, fora do PATH')
-      else if SamePath(Resolved, Tool) then
+      else if KpSameFile(Resolved, Tool) then
         AppendCheck(Sub, 'ok', 'path ' + TName, Resolved)
       else
         AppendCheck(Sub, 'fail', 'path ' + TName,

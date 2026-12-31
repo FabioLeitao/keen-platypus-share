@@ -21,7 +21,7 @@ claims, verdicts, and counters for the TUI and automation.
 | `repo` | Lowercase `owner/repo` slug. |
 | `head_sha` | 40-char hex commit reviewed (`000…0` if unknown). |
 | `status` | Run outcome (see enum in schema). |
-| `counters` | Files, claim counts, cap skips. Optional `format_errors` counts candidates or verdict answers that missed the contract. |
+| `counters` | Files, claim counts, cap skips. Optional `format_errors` counts candidates or verdict answers that missed the contract. Optional `syntax_false_positives`, `redaction_artifacts` and `syntax_unchecked` (keen-platypus#533) count the confirmed syntax claims the KP refuted because the real Python file of the head compiles, refuted because the cited line reached the model redacted with no parser for the file, and kept without any check of the real file. |
 | `tiers_used` | Sorted unique tier/profile/transport labels used. |
 | `claims` | Per-claim rows (may be empty). |
 
@@ -76,6 +76,14 @@ All optional; an older report stays valid.
   `refuted`, `unverifiable`, `unparseable` or `call_failed`. `verdict`, `tier` and `profile` of the
   claim still follow ADR-0015: a claim confirmed by `validate` and refuted by `second_opinion` is
   `refuted`/`second_opinion`, and `opinions` keeps both answers.
+- `claims[].kp_check` (optional, keen-platypus#533): `{kind, reason}`, the KP's own check of a
+  syntax claim, apart from the model's note. `kind` is `falso_positivo_sintaxe` (refuted: the real
+  Python file of the head compiles), `redaction_artifact` (refuted: the cited line reached the model
+  redacted), `sintaxe_nao_checada` (confirmed: the real file was not checked) or
+  `sintaxe_citada_arquivo_compila` (confirmed: the claim only mentions syntax next to another effect
+  and the real Python file compiles; the KP notes it and never discards it). Only the whole claim in
+  the closed grammar of contract 17 of `docs/desenho/5.45.md` is refuted; the last kind counts in
+  `confirmed` and in none of `syntax_false_positives`, `redaction_artifacts` and `syntax_unchecked`.
 
 ## Round budget, breaker and probe (keen-platypus#498)
 
@@ -91,12 +99,22 @@ All optional and additive; present only in a report of a run whose stage 2 ran.
   `KP_REVIEW_PHASED_DEADLINE_S` turned the round budget on. Since 5.44 (keen-platypus#530) it also
   carries, optional and written whenever `budget` is: `call_cap_s` and `probe_cap_s` (≥ 1, the
   per-call cap of a question and of the probe to an external profile, `KP_REVIEW_PHASED_CALL_CAP_PCT`
-  and `KP_REVIEW_PHASED_PROBE_CAP_PCT` of the budget), `capped_calls` (≥ 0, calls cut by the cap,
+  and `KP_REVIEW_PHASED_PROBE_CAP_PCT` of the budget; since keen-platypus#533 the question cap
+  defaults to 100%, so `call_cap_s` equals `budget_s` unless the operator lowers it), `capped_calls` (≥ 0, calls cut by the cap,
   the probe and the retries included) and `retried_calls` (≥ 0, retries of a cut question that
   reached the profile; never above `capped_calls`). A retry is one more `calls[]` entry.
   Since 5.36, a `--pr` or `--base` run whose LLM budget starts at the end of stage 1 also writes
   `stage1_s` (≥ 0, seconds of stage 1, outside the budget) and `llm_elapsed_s` (≥ 0, seconds since
   the LLM budget started); `elapsed_s` stays the whole run. Both are optional, so older reports stay valid.
+  Since 5.45 (keen-platypus#533), `parallel` (≥ 1, integer, optional) records
+  `KP_REVIEW_PHASED_PARALLEL` for the run. Absent means an older report or serial behaviour.
+  Since keen-platypus#553, `top_call` (optional) names the call that spent the most seconds, only when
+  the budget or the per-call cap cut something: `{profile, stage, call, calls, secs, outcome}`. `stage`
+  is the matrix stage, `probe` or `unknown`; `call` is its position among the `calls` of the run (the
+  probe and the retries included); `outcome` is `ok` or the failure class. It never names the file. The
+  stdout shows it as `- maior gasto do prazo: perfil <profile>, <stage>, chamada <call> de <calls>, <secs>s (<outcome>)`.
+- `calls[].files` (≥ 1, integer, optional): how many diff files the `candidates` batch covered in
+  that call. Omitted when the call was not a batch (defaults to 1 in consumers that need a number).
 - `reserve_used`: the profiles that answered some question from a tier other than the first of
   its ladder (the stdout line `- reserva usada:`).
 - `calls[].ok` (answered within the contract) and, with `ok` false, `calls[].failure` (the class).
@@ -144,6 +162,8 @@ The KP does not emit a verdict: `outcome` is its own result, and the verdict
   `max_file_bytes`; as with a lockfile, a binary does not count — 5.38) and `files_isolated`. A status other than
   `ok` with none of them gets `harness_error`. `reason` is `reasons[0]` or `null`; `conclusive` is
   true exactly when `reasons` is empty, and then `status` is `ok` and `unanswered` is empty.
+  A file of stage 2 in `unanswered` never leaves the `status` `ok`: it is `partial` when a call answered
+  (5.45, contract 12).
 
   | Issue name (pt) | `outcome.reason` |
   |---|---|
@@ -290,7 +310,9 @@ not change. `kp-phased-report-validate --log <file>` checks a log.
 
 Every run that computes an `outcome` appends one line to a local history:
 `{"v":1,"at":"<UTC>","mode":"pr|base","repo":"<owner/repo or empty>","conclusive":<bool>,"reason":<enum or null>}`.
-Nothing else: no PR text, no model text, no path. The file is
+Nothing else: no PR text, no model text, no path. Since keen-platypus#553, a run cut by the budget or
+by the per-call cap also has `"budget_s":<int>` and `"top_call":{…}`, the object of `budget.top_call`;
+`v` stays 1, and older lines stay valid. The file is
 `KP_REVIEW_PHASED_HISTORY` (`off` turns history and autodiagnosis off), default
 `${XDG_STATE_HOME:-$HOME/.local/state}/kp/review-phased-history.jsonl`, one per user and machine.
 Directories are created `0700`, the file `0600`, opened with `O_NOFOLLOW` (a link is refused) and

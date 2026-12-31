@@ -6,8 +6,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cat <<'EOF'
 kp-inventory public corpus (operator-only, never CI)
 
-1. Clone six public repositories (one per stack) into subdirectories of one parent:
-     go/ python/ node/ java/ rust/ iac/
+1. Clone seven public repositories (one per stack) into subdirectories of one parent:
+     go/ python/ node/ java/ rust/ iac/ clj/
+   For clj/, #442 names penpot/penpot (deps.edn, shadow-cljs.edn).
    Upstreams are your choice; see corpus_test.go for expected signal checks.
 
 2. Export:

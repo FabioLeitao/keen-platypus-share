@@ -96,3 +96,6 @@ go/kp-striker/kp-striker
 pipelock.yaml
 
 
+
+# Blind review reports (two-phase review), local only
+.claude/revisao-cega/

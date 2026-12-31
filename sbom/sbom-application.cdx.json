@@ -541,11 +541,11 @@
       "version": "1.0.229"
     },
     {
-      "bom-ref": "pkg:cargo/serde_json@1.0.151",
+      "bom-ref": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
-      "purl": "pkg:cargo/serde_json@1.0.151",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "type": "library",
-      "version": "1.0.151"
+      "version": "1.0.157"
     },
     {
       "bom-ref": "pkg:cargo/serde_urlencoded@0.7.1",
@@ -1012,7 +1012,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:generic/keen-platypus@0.0.1",
+      "bom-ref": "pkg:generic/keen-platypus@0.1.0",
       "description": "Polyglot sidecar (Go/Rust/FPC + Python dispatch). License proprietary (root LICENSE / pywrap license text), not an OSI SPDX id.",
       "licenses": [
         {
@@ -1023,7 +1023,7 @@
       ],
       "name": "keen-platypus",
       "type": "application",
-      "version": "0.0.1"
+      "version": "0.1.0"
     },
     "properties": [
       {

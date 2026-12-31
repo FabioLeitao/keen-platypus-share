@@ -1,0 +1,6 @@
+#!/bin/sh
+# xbps runs this from the target root as: REMOVE <action> <pkgname> <version> ...
+# Python writes __pycache__ when root runs a command; xbps does not own those files.
+case "$1" in
+pre) rm -rf usr/lib/keen-platypus/pywrap/src/keen_platypus/__pycache__ ;;
+esac

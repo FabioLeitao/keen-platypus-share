@@ -36,7 +36,7 @@ uses
   BaseUnix,
 {$ENDIF}
   fpjson, jsonparser, DateUtils, kpcommon, kpreviewtier0, kpsecuretemp, kpsqlitero, kpphasedlog,
-  kpphasedrefusal, kpphasedargs, kpphasedstage1;
+  kpphasedrefusal, kpphasedargs, kpphasedstage1, kpphasedrunstate, kpphasedspend;
 
 const
   HistoryRotateBytes = 1024 * 1024;
@@ -90,6 +90,28 @@ begin
     Result := Result + 'null}'
   else
     Result := Result + '"' + HistoryField(Reason) + '"}';
+end;
+
+{ #553: Line plus budget_s and top_call when the budget or the per-call cap cut something; v stays 1, because the
+  autodiagnosis reads v, conclusive and reason only }
+function WithTopCall(const Line: string): string;
+var
+  Top: TTopCall;
+  J: TJSONObject;
+begin
+  Result := Line;
+  Top := PhasedTopCall;
+  if not Top.Found then
+    Exit;
+  Top.Profile := HistoryField(Top.Profile);
+  J := TopCallJson(Top);
+  try
+    J.CompressedJSON := True;
+    Result := Copy(Line, 1, Length(Line) - 1) + ',"budget_s":' + IntToStr(GBudgetMs div 1000) + ',"top_call":' +
+      J.AsJSON + '}';
+  finally
+    J.Free;
+  end;
 end;
 
 {$IFDEF UNIX}
@@ -387,8 +409,8 @@ begin
   RepoTxt := '';
   if IsRepoSlug(Repo) then
     RepoTxt := Repo;
-  if not AppendHistoryLine(Path, HistoryLine(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss"Z"',
-    LocalTimeToUniversal(Now)), ModeTxt, RepoTxt, O.Conclusive, O.Reason), Why) then
+  if not AppendHistoryLine(Path, WithTopCall(HistoryLine(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss"Z"',
+    LocalTimeToUniversal(Now)), ModeTxt, RepoTxt, O.Conclusive, O.Reason)), Why) then
   begin
     TextErr := TextErr + 'kp-review-phased: histórico do autodiagnóstico indisponível: ' + Why + LineEnding;
     Exit;

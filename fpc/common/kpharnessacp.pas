@@ -64,7 +64,7 @@ function ParseAcpResponseLine(const Line: string; out Resp: TJSONObject; out Err
 implementation
 
 uses
-  kpcommon, kpjsonutf8;
+  kpcommon, kpjsonutf8, kpsigpipe;
 
 const
   HelperName = 'kp-acp';
@@ -206,6 +206,7 @@ function TAcpHelper.Call(Req: TJSONObject; TimeoutMs: Integer; out Resp: TJSONOb
   out Err: string): Boolean;
 var
   Line, Text: string;
+  Guard: TKpSigPipeGuard;
 begin
   Resp := nil;
   Err := '';
@@ -221,7 +222,13 @@ begin
   Text := Req.AsJSON + #10;
   Req.Free;
   try
-    FProc.Input.WriteBuffer(Text[1], Length(Text));
+    { #548: a helper that closed its stdin makes this write an EPIPE error, never the death of the run }
+    KpSigPipeGuardBegin(Guard);
+    try
+      FProc.Input.WriteBuffer(Text[1], Length(Text));
+    finally
+      KpSigPipeGuardEnd(Guard);
+    end;
   except
     on E: Exception do
     begin

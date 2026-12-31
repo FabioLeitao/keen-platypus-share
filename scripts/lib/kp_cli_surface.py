@@ -126,7 +126,7 @@ COMMANDS: dict[str, Command] = {
     "kp-stage4": Command(
         "kp-stage4",
         "kp-stage4 --cve FILE --evidence RELATIVE_PATH [--recon FILE] [--vuln FILE] [--snapshot-sha HEX] [--confirm-escalate --target HOST]",
-        "Stage 4 join of CVE ids already present in the lookup file. Emits kp-finding.v1. Does not judge exploitability. kp-striker runs only with --confirm-escalate.",
+        "Stage 4 join of CVE ids already present in the lookup file. Emits kp-finding.v1. Does not judge exploitability. The gate to kp-striker needs all three: the --confirm-escalate flag, a grounded finding (a CVE id present in the lookup and in the --recon or --vuln text), and one --target host. A confirmed run that misses any of them exits 2 and does not start kp-striker. kp-striker called directly has no gate: use it only on an authorized target.",
         (
             Flag("-h"),
             Flag("--help"),

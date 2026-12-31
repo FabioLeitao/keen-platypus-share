@@ -174,6 +174,12 @@ a524_5() {
   [ "$BK_SECS" -lt 25 ]
   [ "$(bk_count_line '^- cobertura parcial: 3 pergunta\(s\) sem resposta \(budget_exhausted=3\)$')" -eq 1 ]
   [ "$(bk_count_line '^- orçamento: .*esgotado$')" -eq 1 ]
+  # keen-platypus#553: quem gastou o prazo, sem o nome do arquivo
+  [ "$(bk_count_line '^- maior gasto do prazo: perfil p1, [a-z_-]+, chamada 4 de 4, [0-9]+s \(budget_exhausted\)$')" -eq 1 ]
+  ra_json "$RA_REPORT" '
+t = doc["budget"]["top_call"]
+assert (t["profile"], t["call"], t["calls"], t["outcome"]) == ("p1", 4, 4, "budget_exhausted"), t
+assert "FAKE_SLOW" not in str(t), t'
   # as perguntas do 4º e do 5º arquivo não chegaram ao fake; as dos 3 primeiros sim
   [ "$(bk_prompt_mentions d.py)" -eq 0 ]
   [ "$(bk_prompt_mentions e.py)" -eq 0 ]

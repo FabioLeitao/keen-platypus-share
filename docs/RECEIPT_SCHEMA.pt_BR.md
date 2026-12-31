@@ -192,6 +192,21 @@ Não emitir até um minor futuro documentar:
 `tools[].version` é obrigatória quando a cobertura é `completed` ou `failed` (a ferramenta rodou). Pode ficar
 vazia para `not_installed`, `not_authorized`, `not_applicable` ou `not_configured`.
 
+### Linhas de cobertura sem adaptador
+
+O `kp-code-security` acrescenta estas linhas em `tools[]` a partir do inventário. Elas usam só campos
+que já existem (`coverage_reason` e `module`, `schema_version` ≥ `1.4`), então não há minor novo.
+
+| Linha | Cobertura | Significado |
+| --- | --- | --- |
+| `kp-base-image-eol` | `not_run` | Um `FROM` de Dockerfile usa imagem base fora de suporte. O `coverage_reason` começa com `advisory data may be incomplete: base image EOL`. **`Verdict()` é `incomplete`, nunca `clean`** (#443). |
+| `kp-base-image-eol` | `not_applicable` | Nenhuma imagem EOL foi achada, mas alguma não pôde ser avaliada, ou a tabela de EOL está vencida. O motivo diz qual. O veredito não muda. |
+| `kp-language-coverage` | `not_applicable` | Há arquivos-fonte das linguagens listadas, vistos pela extensão, sem sinal no inventário (#442). O veredito não muda. |
+
+O `tools[].version` de `kp-base-image-eol` é o dia da última conferência da tabela de EOL. Sem nada a
+declarar, nenhuma linha é escrita. `report.md` e `report.sarif` repetem cada linha em inglês e pt-BR.
+Regras e limites: [CODE_SECURITY_KNOWN_LIMITS.pt_BR.md](CODE_SECURITY_KNOWN_LIMITS.pt_BR.md) item 11.
+
 ## Egress (`egress`)
 
 | Estado | Regras |

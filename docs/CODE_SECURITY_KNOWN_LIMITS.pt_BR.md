@@ -31,3 +31,14 @@ Esta página descreve o que a release atual de `kp-code-security` pre-PR **não*
 10. **Questões em aberto (F3.4 / #242, fora deste slice).**
    - **Roteador de skills:** se `skills/code-security` (ou entrada equivalente no harness) passa a ser o ponto de operador para runs por módulo — sem alterar `SKILL.md` até a decisão.
    - **Inventário agente / arquivos de prompt (recon 242-5):** sinais de quais prompts e papéis de agente entram em módulos com LLM ficam em trabalho separado; não documentados aqui.
+
+11. **Imagens base fora de suporte (#443).** Nenhum adaptador varre imagem. O `kp-code-security` só compara cada `FROM` de Dockerfile com `go/kp-inventory/baseimage/eol_table.json`, sem rede.
+   - **Data usada:** o último dia de suporte público e gratuito de segurança, que no Debian é o fim do LTS. Suporte pago (ESM, ELTS) não conta. Cada distribuição da tabela traz a URL e a data da fonte.
+   - **Avaliadas:** Docker Official Images e os repositórios das próprias distribuições, inclusive tags que citam a distribuição (`python:3.8-slim-buster`). Todos os estágios contam. O valor padrão de `ARG` declarado antes do primeiro `FROM` é expandido; o valor de `--build-arg` não é conhecido.
+   - **Não avaliadas:** outras imagens, digest sem tag, `ARG` sem valor e `COPY --from=<imagem>`. As três primeiras são declaradas no recibo. Com tag e digest, vale a tag.
+   - **Tags móveis** (`debian:stable`, `latest`) contam como suportadas, mesmo que a imagem em cache local seja antiga.
+   - **Tabela vencida:** passados 180 dias sem nova conferência, uma execução com Dockerfile avisa no `coverage_reason`. Para renovar, confira de novo cada `source` e atualize `verified_at`.
+
+12. **Dependências Clojure (#442).** `osv-scanner` e `grype` não leem `deps.edn`, `project.clj`, `bb.edn` nem `shadow-cljs.edn`. Quando só há esses manifestos e nenhum lockfile, o `osv-scanner` fica `failed` e o `grype` fica `not_run`, então a execução é `incomplete`. Quando há outro manifesto ou lockfile, o recibo não avisa que as dependências Clojure ficaram de fora.
+
+13. **Segredos fora dos commits (#442).** `gitleaks git` lê só commits. Um segredo em arquivo não rastreado, modificado ou no stage não é achado, e a execução ainda pode terminar `clean`, **sem aviso**. O escopo `git-tracked-and-untracked-not-ignored` não vale para o gitleaks. Faça o commit antes de uma execução em cujo veredito você vai confiar, ou rode também `gitleaks dir .`.

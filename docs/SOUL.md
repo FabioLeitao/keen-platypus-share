@@ -81,6 +81,7 @@ enters where real reasoning is needed.
 | 2   | Blue-team vuln scan                     | deterministic          | `kp-vuln-scan <target>` — whatweb/curl/nikto                                     |
 | 3   | CVE lookup                              | deterministic          | `kp-cve-lookup` — real NVD API, cpeName match                                    |
 | 4   | Exploitability + mitigation correlation | **LLM, real judgment** | `kp-stage4` emits `kp-finding.v1` from CVE ids already in the inputs; it does not judge exploitability. Judgment stays with the operator and the skill, and never assumes mitigation without proof |
+| 4.5 | Validation Agent                        | deterministic + **LLM** | `kp-stage45` — Layer C (`kp-layer-c`, mechanical flags, never a verdict), then Layer A (`kp-layer-a`, one harness pass over the flags); `--layer-c-only` skips the LLM |
 | 5   | Red-team deep-test (deep dive)          | **LLM, OPT-IN only**   | never runs by default; the gate is `kp-stage4 --confirm-escalate` (passes the scan to `kp-striker` as `--dast`). Direct `kp-striker` has no gate |
 
 > 🎨 **Color legend (security jargon, explained for non-industry readers):**
@@ -105,6 +106,11 @@ enters where real reasoning is needed.
 > code-review/PR comments). No pipeline stage is **white**, **orange**, or **purple**.
 > **yellow** and **green** exist in broader jargon but are **not**
 > adopted in KP for now.
+
+**Where 4.5 fits:** the five stages stay five. `kp-stage45` is a check on the Stage 4 output
+([ADR-0006](adr/ADR-0006-validation-agent-stage-4-5.md)), to run before the opt-in Stage 5. It has
+no team color: it reads findings and does not touch the target. The order is procedure, not a
+lock: `kp-stage4 --confirm-escalate` does not check that `kp-stage45` ran.
 
 **2026-09-08 — handoff 1→2 became deliberately deterministic**, taken out of the LLM: v1 of
 `kp-vuln-scan` always hit fixed port 80; real recon found web on 8088/8089/3000

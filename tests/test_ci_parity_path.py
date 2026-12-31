@@ -67,5 +67,59 @@ class CiParityPath(unittest.TestCase):
         self.assertNotIn("gitleaks", names)
 
 
+class ImageAlternatives(unittest.TestCase):
+    def test_a_link_joins_the_room_when_any_hop_of_its_chain_is_there(self) -> None:
+        """The runner has cc -> alternatives/cc -> gcc -> gcc-13, and the room lists gcc and gcc-14.
+
+        Asking only for the last hop left cc out on ubuntu-24.04 and kept it on a gcc-14 host.
+        """
+        script = (REPO / "scripts/ci-parity.sh").read_text(encoding="utf-8")
+        start = script.index("chain_meets_room() {")
+        function = script[start : script.index("\n}\n", start) + 3]
+        with tempfile.TemporaryDirectory() as tmp:
+            host, alt, room = (Path(tmp, d) for d in ("bin", "alternatives", "room"))
+            for directory in (host, alt, room):
+                directory.mkdir()
+            for name in ("gcc-13", "vim.basic"):
+                (host / name).touch(mode=0o755)
+            (host / "gcc").symlink_to("gcc-13")
+            (alt / "cc").symlink_to(host / "gcc")
+            (host / "cc").symlink_to(alt / "cc")
+            (alt / "vi").symlink_to(host / "vim.basic")
+            (host / "vi").symlink_to(alt / "vi")
+            (room / "gcc").symlink_to(host / "gcc")
+            for name, code in (("cc", 0), ("vi", 1), ("gcc-13", 1)):
+                proc = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        function + 'chain_meets_room "$1" "$2"',
+                        "_",
+                        str(room),
+                        str(host / name),
+                    ],
+                    check=False,
+                )
+                self.assertEqual(code, proc.returncode, name)
+
+
+class PrintPathArguments(unittest.TestCase):
+    def test_print_path_rejects_an_extra_argument(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = os.environ.copy()
+            env["TMPDIR"] = tmp
+            proc = subprocess.run(
+                ["bash", "scripts/ci-parity.sh", "--print-path", "go-rewrite", "extra"],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("argumento inesperado: extra", proc.stderr)
+            self.assertIn("Uso:", proc.stderr)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

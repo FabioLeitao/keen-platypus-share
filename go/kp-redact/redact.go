@@ -14,11 +14,27 @@ var (
 	rCookieHdr = regexp.MustCompile(`(?im)^((?:set-)?cookie\s*:\s*)(.*)$`)
 	rBearer    = regexp.MustCompile(`\bBearer\s+[A-Za-z0-9\-._~+/=]+`)
 	rBasic     = regexp.MustCompile(`\bBasic\s+[A-Za-z0-9+/=]{8,}`)
-	rKVSecret  = regexp.MustCompile(
-		`(?i)\b(api[_-]?key|apikey|secret|passwd|password|pwd|token` +
-			`|access[_-]?token|auth[_-]?token|client[_-]?secret)\b["']?` +
-			`(\s*[:=]\s*)["']?\S+`,
+	// rKVKey: the key (with a prefix and a suffix joined by _ or -: DB_PASSWORD, aws_secret_access_key,
+	// x-api-key), the key's closing quote and the separator. The value after it is read by kvValue.
+	rKVKey = regexp.MustCompile(
+		`(?i)\b((?:[a-z0-9]+[_-])*(?:api[_-]?key|apikey|secret|passwd|password|pwd|token` +
+			`|access[_-]?token|auth[_-]?token|client[_-]?secret|authorization|private[_-]?key)` +
+			`(?:[_-](?:access[_-]?)?key)?)\b(["']?)` +
+			`(\s*(?:=>|==|:=|[:=])\s*)`,
 	)
+	// rTypeAnn: a type annotation between the key's ':' and the '=' of the value (Python, TS, Kotlin)
+	// (identifiers only, inside brackets too; each name is checked by typeAnnName)
+	rTypeAnn = regexp.MustCompile(
+		`^[A-Za-z_][\w.]*(?:\[[\w., ]*\]|<[\w., ]*>)?\??(?:\s*\|\s*[A-Za-z_][\w.]*(?:\[[\w., ]*\]|<[\w., ]*>)?\??)*\s+=\s*`)
+	rAnnName    = regexp.MustCompile(`[A-Za-z_][\w.]*`)
+	rMarkerHead = regexp.MustCompile(`^\[REDACTED:[a-z-]+\]`)
+	// a strict boundary at column 0 that ends a string opened by a secret (continueOpenString)
+	rBoundary  = regexp.MustCompile("^(?:@@ -\\d+(?:,\\d+)? \\+\\d+(?:,\\d+)? @@|diff --git |~{3,}[A-Za-z]*\\s*$|`{3,}[A-Za-z]*\\s*$)")
+	rStrPrefix = regexp.MustCompile(`^(?i:rb|br|fr|rf|[rbfu])["'\x60]`)
+	// a value that is already a marker stays as it is (redacting twice gives the same text)
+	rMarkerValue = regexp.MustCompile(`^(?:(?:Bearer|Basic) )?\[REDACTED:[a-z-]+\]$`)
+	// the prefix a continuation line keeps: indentation, the "<n>|" of an excerpt, the diff mark
+	rContPrefix  = regexp.MustCompile(`^\s*(?:\d+\|\s?)?[+\-]?\s*`)
 	rKnownPrefix = regexp.MustCompile(
 		`\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}` +
 			`|github_pat_[A-Za-z0-9_]{20,}|xox[bpas]-[A-Za-z0-9\-]+` +
@@ -50,14 +66,16 @@ func redactCookieValue(value string) string {
 	return strings.Join(parts, "; ")
 }
 
-func redactLine(line string) string {
+const secretMark = "[REDACTED:secret]"
+
+func redactLine(line string, st *lineState) string {
 	line = rAuthHdr.ReplaceAllString(line, "${1} [REDACTED:auth]")
 	if m := rCookieHdr.FindStringSubmatch(line); m != nil {
 		line = m[1] + redactCookieValue(m[2])
 	}
 	line = rBearer.ReplaceAllString(line, "Bearer [REDACTED:auth]")
 	line = rBasic.ReplaceAllString(line, "Basic [REDACTED:auth]")
-	line = rKVSecret.ReplaceAllString(line, "${1}${2}[REDACTED:secret]")
+	line = redactKVSecrets(line, st)
 	line = rKnownPrefix.ReplaceAllString(line, "[REDACTED:token]")
 	line = rNiktoEcho.ReplaceAllString(line, "${1}[REDACTED:nikto-echo]")
 	return line
@@ -65,12 +83,12 @@ func redactLine(line string) string {
 
 func redactStream(in io.Reader, out io.Writer) error {
 	reader := bufio.NewReader(in)
-	inKey := false
+	var st lineState
 	for {
 		raw, err := reader.ReadString('\n')
 		if raw != "" {
 			line := strings.TrimSuffix(raw, "\n")
-			if werr := writeRedactedLine(out, line, &inKey); werr != nil {
+			if werr := writeRedactedLine(out, line, &st); werr != nil {
 				return werr
 			}
 		}
@@ -83,21 +101,29 @@ func redactStream(in io.Reader, out io.Writer) error {
 	}
 }
 
-func writeRedactedLine(out io.Writer, line string, inKey *bool) error {
-	if *inKey {
+func writeRedactedLine(out io.Writer, line string, st *lineState) error {
+	if st.inKey {
 		if rPEMEnd.FindStringIndex(line) != nil {
-			*inKey = false
+			st.inKey = false
 		}
 		return nil
+	}
+	if st.openQ != "" {
+		if head, rest, ok := continueOpenString(line, st); ok {
+			if rest != "" {
+				head += redactLine(rest, st)
+			}
+			return writeOut(out, head+"\n")
+		}
 	}
 	if rPEMBegin.FindStringIndex(line) != nil {
 		if err := writeOut(out, "[REDACTED:key-block]\n"); err != nil {
 			return err
 		}
-		*inKey = true
+		st.inKey = true
 		return nil
 	}
-	return writeOut(out, redactLine(line)+"\n")
+	return writeOut(out, redactLine(line, st)+"\n")
 }
 
 func writeOut(out io.Writer, s string) error {

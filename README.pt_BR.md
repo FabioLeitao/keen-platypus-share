@@ -15,6 +15,23 @@ inglês canônico mais espelhos `*.pt_BR.md` onde existir par. Arquivos de runti
 (`AGENTS.md`, `skills/*/SKILL.md`) permanecem somente em inglês conforme
 [ADR-0007](docs/adr/ADR-0007-runtime-docs-english-only.md).
 
+## Escopo da v0.1
+
+> **DevSecOps sidecar, BYO-LLM / harness-agnóstico**
+
+A versão 0.1.0 cobre dois trabalhos: **recon** de um alvo autorizado e **code review**. O deep-test é
+opt-in, com um Strix que você mesmo instala (`kp-deep-test`). O KP não traz modelo, harness nem
+scanner externo: você escolhe e instala.
+
+- **Roda em:** Linux x86_64, glibc 2.34 ou mais nova, Python 3.9 ou mais novo. Windows só via WSL2.
+- **Instalação:** PyPI, deb, rpm, Arch ou Void glibc, a partir da publicação da 0.1.0. Passos por canal
+  em [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-010).
+- **Fora da 0.1.0:** pacotes para Windows nativo, macOS, Alpine e Void musl, e o `kp-striker` como
+  comando instalado. A tabela de missões abaixo descreve o código-fonte, que é mais amplo que o pacote.
+- **Não é:** substituto de pentest ou revisor humano, nem permissão para escanear um alvo.
+
+O que faz, o roadmap e os limites: [CHANGELOG.pt_BR.md](CHANGELOG.pt_BR.md).
+
 ## Identidade e origem
 
 > *“Nosso primeiro passo pro nosso próprio strix+metatron+greptile (sidecar plugin do databoar,
@@ -58,7 +75,7 @@ Interface principal hoje: **`kp-tui`** (Go + Bubble Tea, `tui/`): missão (`secu
 `code-review`), stages 1–6. O Estágio 5 documentado é o `kp-striker` (fase 1). Fluxo, flags e CLI:
 [`docs/USAGE.md`](docs/USAGE.md).
 
-Instalação via **`pipx install ./pywrap`** (console scripts) ou checkout + shims Python em `bin/kp-*` — ver
+Instalação por pacote: [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-010). A partir do código: **`pipx install ./pywrap`** (console scripts) ou checkout + shims Python em `bin/kp-*` — ver
 [`docs/deploy/DEPLOY.md`](docs/deploy/DEPLOY.md) e USAGE §1.
 
 ## Camadas opcionais (Stage 5 / consentimento)
@@ -124,8 +141,9 @@ Runtime para agentes (`AGENTS.md`, `skills/*/SKILL.md`) permanece **somente em i
 
 ## Licença e posição no ecossistema
 
-Sidecar via `data-boar-sdk`, mesma Golden Key Ed25519 do operador, open-core (padrão do resto do
-bestiário). Contratos de publicação e assinatura devem continuar explícitos e auditáveis; nenhum modo de
+O Keen Platypus é **software proprietário**: uso só para avaliação, todos os direitos reservados. Leia
+a [LICENSE](LICENSE). É um sidecar via `data-boar-sdk`, com a mesma Golden Key Ed25519 do operador.
+Contratos de publicação e assinatura devem continuar explícitos e auditáveis; nenhum modo de
 pentest ou gate de merge é implícito.
 
 ---

@@ -80,7 +80,8 @@ entra onde precisa raciocinar de verdade.
 | 1   | Blue-team recon                      | determinístico           | `kp-recon <alvo>` — nmap -sV --open                                            |
 | 2   | Blue-team vuln scan                  | determinístico           | `kp-vuln-scan <alvo>` — whatweb/curl/nikto                                     |
 | 3   | CVE lookup                           | determinístico           | `kp-cve-lookup` — NVD API real, cpeName match                                  |
-| 4   | Correlação explorabilidade+mitigação | **LLM, julgamento real** | sem script — raciocínio sobre evidência real, nunca assume mitigação sem prova |
+| 4   | Correlação explorabilidade+mitigação | **LLM, julgamento real** | `kp-stage4` emite `kp-finding.v1` a partir de ids de CVE já presentes nas entradas; não julga explorabilidade. O julgamento fica com o operador e a skill, e nunca assume mitigação sem prova |
+| 4.5 | Validation Agent                     | determinístico + **LLM** | `kp-stage45` — Layer C (`kp-layer-c`, flags mecânicas, nunca um veredito) e depois Layer A (`kp-layer-a`, uma passada do harness sobre as flags); `--layer-c-only` pula o LLM |
 | 5   | Red-team deep-test (deep dive)       | **LLM, OPT-IN só**       | nunca roda por default; o portão é `kp-stage4 --confirm-escalate` (leva o scan ao `kp-striker` como `--dast`). `kp-striker` direto não tem portão |
 
 > 🎨 **Legenda das cores (jargão de segurança, explicado pra quem não é da indústria):**
@@ -105,6 +106,11 @@ entra onde precisa raciocinar de verdade.
 > advisory de code-review/PR). Nenhum estágio do pipeline é **white**, **orange** nem **purple**.
 > **yellow** e **green** existem no jargão mais amplo mas **não**
 > são adotados no KP por enquanto.
+
+**Onde entra o 4.5:** os cinco estágios continuam cinco. O `kp-stage45` é uma checagem da saída do
+Estágio 4 ([ADR-0006](adr/ADR-0006-validation-agent-stage-4-5.md)), para rodar antes do Estágio 5
+opt-in. Não tem cor de time: lê achados e não toca o alvo. A ordem é procedimento, não trava: o
+`kp-stage4 --confirm-escalate` não confere se o `kp-stage45` rodou.
 
 **2026-09-08 — handoff 1→2 virou determinístico de propósito**, tirado do LLM: a v1 do
 `kp-vuln-scan` batia sempre em porta 80 fixa; recon real achou web em 8088/8089/3000

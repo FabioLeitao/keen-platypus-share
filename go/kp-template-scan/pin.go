@@ -41,6 +41,27 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// nucleiBinFromEnv é KP_TEMPLATE_SCAN_NUCLEI_BIN: ausente ("") ou o caminho absoluto de um
+// arquivo executável, mesma regra do envAbsPath do kp-striker (#457).
+func nucleiBinFromEnv() (string, error) {
+	const name = "KP_TEMPLATE_SCAN_NUCLEI_BIN"
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(v) {
+		return "", fmt.Errorf("%s deve ser um caminho absoluto: %q", name, v)
+	}
+	st, err := os.Stat(v) //#nosec G703 -- operator-named absolute path; only its mode is read here
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", name, err)
+	}
+	if !st.Mode().IsRegular() || (runtime.GOOS != "windows" && st.Mode().Perm()&0o111 == 0) {
+		return "", fmt.Errorf("%s não é um arquivo executável: %q", name, v)
+	}
+	return filepath.Clean(v), nil
+}
+
 func verifyNucleiPin(bin, lockPath string) error {
 	if os.Getenv("KP_TEMPLATE_SCAN_SKIP_BIN_PIN") == "1" {
 		fmt.Fprintln(os.Stderr, "kp-template-scan: AVISO — pin do binario nuclei DESLIGADO por KP_TEMPLATE_SCAN_SKIP_BIN_PIN=1")

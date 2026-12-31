@@ -3,7 +3,7 @@
 
 Speaks the subset of the harness CLI that KP uses: `providers list --json` and
 `exec -f FILE -o stream-json ...`. Env driven, never touches a network.
-  KP_ZERO_STUB_LOG            append one JSON line per exec call
+  KP_ZERO_STUB_LOG            append one JSON line per exec call (with "pid" and the start time "t")
   KP_ZERO_STUB_PROVIDERS      override the providers JSON
   KP_ZERO_STUB_CLAIMS         answer of a CANDIDATES question ("\\n" = newline)
   KP_ZERO_STUB_VERDICT        answer of a VALIDATE question
@@ -84,14 +84,19 @@ if log:
         fh.write(json.dumps({
             "stage": stage,
             "provider": provider,
+            "pid": os.getpid(),
+            "t": time.time(),
             "header_timeout": os.environ.get("ZERO_RESPONSE_HEADER_TIMEOUT", ""),
             "stream_idle_timeout": os.environ.get("ZERO_STREAM_IDLE_TIMEOUT", ""),
             "skill_body": "<skill-body>" in prompt,
             "skill_line": prompt.splitlines()[0] if prompt else "",
+            # 5.45 (#533, A5.45-6): whether the prompt carries KP_ZERO_STUB_GREP (a sentinel line)
+            "grep_hit": bool(os.environ.get("KP_ZERO_STUB_GREP")) and os.environ["KP_ZERO_STUB_GREP"] in prompt,
             "opts": logged,
         }) + "\n")
 
-emit({"type": "run_start", "model": "stub", "provider": "openai-compatible"})
+RUN_START = {"type": "run_start", "model": "stub", "provider": "openai-compatible"}
+emit(RUN_START)
 if provider and provider == os.environ.get("KP_ZERO_STUB_NO_TOOLS_PROVIDER"):
     emit({
         "type": "error",
@@ -141,9 +146,42 @@ def sleep_now():
     return seen < int(times)
 
 
+# 5.45 (#533, contract 13): a child that floods its stdout, then sleeps; for the per-child output cap of the pool.
+# Floods when its provider is KP_ZERO_STUB_FLOOD_PROVIDER or KP_ZERO_STUB_FLOOD_MATCH is in the prompt.
+flood_n = int(os.environ.get("KP_ZERO_STUB_FLOOD_BYTES") or "0")
+flood_prov = os.environ.get("KP_ZERO_STUB_FLOOD_PROVIDER", "")
+flood_match = os.environ.get("KP_ZERO_STUB_FLOOD_MATCH", "")
+# KP_ZERO_STUB_FLOOD_AFTER=1: the flood comes after a valid final answer (the truncated output is never read).
+flood_on = flood_n > 0 and ((flood_prov and provider == flood_prov) or (flood_match and flood_match in prompt))
+flood_after = os.environ.get("KP_ZERO_STUB_FLOOD_AFTER", "") == "1"
+
+
+def flood():
+    left = flood_n
+    while left > 0:
+        k = min(left, 4096)
+        sys.stdout.write("x" * k)
+        left -= k
+    sys.stdout.flush()
+    time.sleep(float(os.environ.get("KP_ZERO_STUB_FLOOD_SLEEP_S") or "30"))
+
+
+if flood_on and not flood_after:
+    flood()
+
 if sleep_now():
     sys.stdout.flush()
     time.sleep(float(os.environ.get("KP_ZERO_STUB_SLEEP_S") or "0"))
+
+# 5.45 (#533): a latency per prompt, [[substring, seconds], ...], the first substring found in the prompt wins
+# (the probe prompt, a file name of a batch). Independent of KP_ZERO_STUB_SLEEP_PROVIDER.
+sleep_map = os.environ.get("KP_ZERO_STUB_SLEEP_MAP", "")
+if sleep_map:
+    for needle, secs in json.loads(sleep_map):
+        if needle in prompt:
+            sys.stdout.flush()
+            time.sleep(float(secs))
+            break
 
 if stage == "candidates":
     answer = os.environ.get("KP_ZERO_STUB_CLAIMS", "CLAIM|README.md:1|MEDIUM|stub claim")
@@ -170,8 +208,24 @@ elif stage == "triage":
 else:
     answer = "OK"
 answer = answer.replace("\\n", "\n")
-emit({"type": "reasoning", "delta": "thinking that must never be the answer"})
-emit({"type": "text", "delta": "draft"})
-emit({"type": "usage", "prompt_tokens": 100, "cached_input_tokens": 60, "completion_tokens": 7})
-emit({"type": "final", "text": answer})
-emit({"type": "done", "exit_code": 0})
+lines = [json.dumps({"type": "reasoning", "delta": "thinking that must never be the answer"}),
+         json.dumps({"type": "text", "delta": "draft"}),
+         json.dumps({"type": "usage", "prompt_tokens": 100, "cached_input_tokens": 60, "completion_tokens": 7}),
+         json.dumps({"type": "final", "text": answer}),
+         json.dumps({"type": "done", "exit_code": 0})]
+# 5.45 (#533): KP_ZERO_STUB_PAD_TO=N makes the whole stdout exactly N bytes (a reasoning event of padding), for
+# the edge of the output cap of the pool.
+pad_to = int(os.environ.get("KP_ZERO_STUB_PAD_TO") or "0")
+if pad_to > 0:
+    # the run_start line already went out
+    base = (len(json.dumps(RUN_START)) + 1 + sum(len(x.encode()) + 1 for x in lines) +
+            len(json.dumps({"type": "reasoning", "delta": ""})) + 1)
+    lines.insert(0, json.dumps({"type": "reasoning", "delta": "y" * max(0, pad_to - base)}))
+sys.stdout.write("".join(x + "\n" for x in lines))
+sys.stdout.flush()
+if flood_on and flood_after:
+    flood()
+# 5.45: the end of each call, beside the start in KP_ZERO_STUB_LOG, so a test sees how long calls overlapped
+if log:
+    with open(log + ".end", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"pid": os.getpid(), "t": time.time()}) + "\n")

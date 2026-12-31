@@ -17,7 +17,8 @@ store permissions).
 
 - Git clone of [DataBoar/keen-platypus](https://github.com/FabioLeitao/keen-platypus-share) (pipx installs
 
-  from `./pywrap` in that clone today; there is no separate PyPI release documented here).
+  from `./pywrap` in that clone). This page covers the source build. For the 0.1.0 packages, valid once
+  published, see [`SETUP.md`](../../SETUP.md#install-keen-platypus-010).
 
 - Python ≥ 3.9 and [pipx](https://pipx.pypa.io/).
 - Compilers for the natives you will call (or artifacts from `./scripts/build-native-bins.sh` /

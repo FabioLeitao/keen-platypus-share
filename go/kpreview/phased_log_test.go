@@ -91,6 +91,22 @@ func TestValidatePhasedRunLogRefusals(t *testing.T) {
 	}
 }
 
+func TestD54522ValidateModelJobSlot(t *testing.T) {
+	start := `{"v":1,"ev":"start","t_ms":0,"at":"2026-11-24T12:00:00Z","entry":"pr","pid":1}` + "\n"
+	withJob := `{"v":1,"ev":"call","t_ms":1,"kind":"model","stage":"cand","tier":1,"profile":"p1","transport":"exec","ms":1,"result":"ok","job":1,"slot":2}` + "\n"
+	plain := `{"v":1,"ev":"call","t_ms":1,"kind":"model","stage":"cand","tier":1,"profile":"p1","transport":"exec","ms":1,"result":"ok"}` + "\n"
+	if err := ValidatePhasedRunLog(strings.NewReader(start + withJob)); err != nil {
+		t.Fatalf("com job/slot: %v", err)
+	}
+	if err := ValidatePhasedRunLog(strings.NewReader(start + plain)); err != nil {
+		t.Fatalf("sem job/slot: %v", err)
+	}
+	jobOnly := strings.Replace(withJob, `,"slot":2`, ``, 1)
+	if err := ValidatePhasedRunLog(strings.NewReader(start + jobOnly)); err == nil {
+		t.Fatal("job sem slot aceito")
+	}
+}
+
 func logSchemaDefEnum(t *testing.T, def string) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(repoSchemasDir(t), "kp-phased-run-log.v1.schema.json"))

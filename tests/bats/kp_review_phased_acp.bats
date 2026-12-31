@@ -18,6 +18,8 @@ acp_env() {
   : >"$KP_GH_STUB_LOG"
   export KP_GH_STUB_PR_FILE="README.md"
   export KP_HARNESS_CMD="zero-phased"
+  # 5.45: keep P=1 so ACP stays the default transport until A5.45-* exercises the pool.
+  export KP_REVIEW_PHASED_PARALLEL=1
   export KP_ACP_BIN="${BATS_FILE_TMPDIR}/kp-acp"
   export KP_HARNESS_ACP_CMD="${BATS_FILE_TMPDIR}/fakeagent"
   export FAKE_ACP_LOG="${BATS_TEST_TMPDIR}/fake-acp.jsonl"
@@ -367,13 +369,17 @@ EOS
   [[ "$output" == *"out_of_diff 0"* ]]
 }
 
-@test "acp: claim citing a file not in the PR diff is out_of_diff (#287)" {
+# 5.45, contrato 12 de docs/desenho/5.45.md: a alegação de um arquivo fora do lote (aqui, fora do PR) é
+# descartada com a linha "fora do lote"; antes (#287) ela ficava como out_of_diff. A alegação numa linha fora do
+# hunk de um arquivo do PR continua out_of_diff (o teste acima).
+@test "acp: claim citing a file not in the PR diff is dropped as outside the batch (5.45 contract 12; was out_of_diff, #287)" {
   acp_env
   export FAKE_ACP_CLAIMS="CLAIM|not_in_pr.py:1|HIGH|wrong file"
   kp_run "$KP_BIN/kp-review-phased" --pr 1 --repo DataBoar/keen-platypus --diff-only
   [ "$status" -eq 0 ]
-  [[ "$output" == *"[fora do diff — pré-existente]"* ]]
-  [[ "$output" == *"out_of_diff 1"* ]]
+  [[ "$output" == *"1 linha(s) descartada(s) (fora do lote)"* ]]
+  [[ "$output" != *"wrong file"* ]]
+  [[ "$output" == *"out_of_diff 0"* ]]
   [[ "$output" == *"in_diff 0"* ]]
 }
 

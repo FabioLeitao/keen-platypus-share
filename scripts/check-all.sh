@@ -8,8 +8,8 @@
 #
 set -Eeuo pipefail
 
-# Minimum Go toolchain for the local gates. The host Go 1.27.2 stdlib has GO-2026-6859 (net/http, fixed in 1.27.4) and GO-2026-6809 (crypto/x509, fixed in 1.27.3), so govulncheck fails. '+auto' keeps a newer host Go and switches only when the host is older. A GOTOOLCHAIN set by the operator wins.
-KP_GO_MIN_TOOLCHAIN="${KP_GO_MIN_TOOLCHAIN:-go1.27.4}"
+# Minimum Go toolchain for the local gates. The host Go 1.27.2 stdlib has GO-2026-6859 (net/http, fixed in 1.27.4) and GO-2026-6809 (crypto/x509, fixed in 1.27.3), so govulncheck fails. GO-2026-7038 (encoding/json) is fixed in 1.27.5. '+auto' keeps a newer host Go and switches only when the host is older. A GOTOOLCHAIN set by the operator wins.
+KP_GO_MIN_TOOLCHAIN="${KP_GO_MIN_TOOLCHAIN:-go1.27.5}"
 export GOTOOLCHAIN="${GOTOOLCHAIN:-${KP_GO_MIN_TOOLCHAIN}+auto}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

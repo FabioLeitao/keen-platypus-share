@@ -27,3 +27,5 @@
 | [0022](ADR-0022-phased-run-log-refusals-and-optional-tier0.md) | Phased review: per-run call log, enumerated refusals and optional tier-0 | Proposed |
 | [0023](ADR-0023-phased-units-and-source-size-limit.md) | Phased review split into units; 1,200-line source size limit | Accepted |
 | [0024](ADR-0024-phased-review-in-minutes.md) | Phased review in minutes: deterministic first, set scanners once, bounded parallelism | Proposed |
+| [0025](ADR-0025-helper-binaries-absolute-or-path.md) | A helper binary comes from an absolute path or from PATH, never from the working directory | Proposed |
+| [0026](ADR-0026-finding-identity-and-sdk-contract-versions.md) | Finding identity and SDK contract versions at the KP edges | Proposed |

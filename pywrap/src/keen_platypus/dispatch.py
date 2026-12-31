@@ -182,15 +182,18 @@ def platform_tag(system: str | None = None, machine: str | None = None) -> str |
     return f"{os_id}-{arch}"
 
 
-def _exe_name(tool: str, tag: str) -> str:
-    name = tool
-    if tag.startswith("windows-"):
-        name += ".exe"
-    return name
+def _candidate_in(tool: str, root: Path) -> Path | None:
+    for rel in _REPO_CANDIDATES.get(tool, ()):
+        p = root / rel
+        if p.is_file() and (os.name == "nt" or os.access(p, os.X_OK)):
+            return p
+    return None
 
 
-def bundled_binary(tool: str, tag: str, package_dir: Path) -> Path:
-    return package_dir / "payloads" / tag / _exe_name(tool, tag)
+def bundled_binary(tool: str, tag: str, package_dir: Path) -> Path | None:
+    # The payload is the same tree the system packages install (scripts/release/stage-tree.sh):
+    # repo-relative paths, so each native tool finds its siblings, skills and rules by itself.
+    return _candidate_in(tool, package_dir / "payloads" / tag)
 
 
 def _read_build_stamp_v2(root: Path) -> dict | None:
@@ -352,18 +355,32 @@ def _maybe_warn_stale_native(tool: str, root: Path, binary: Path) -> None:
     _STALE_WARN_EMITTED = True
 
 
+def _abs_path_from_env(name: str) -> Path | None:
+    # Mesma regra do envAbsPath do kp-striker (#456/#457): ausente ou absoluto. Relativo
+    # seria resolvido pelo diretório corrente.
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return None
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError(f"{name} deve ser um caminho absoluto: {value!r}")
+    return path
+
+
+def _executable_from_env(name: str) -> Path | None:
+    path = _abs_path_from_env(name)
+    if path is not None and not (path.is_file() and os.access(path, os.X_OK)):
+        raise ValueError(f"{name} não é um arquivo executável: {str(path)!r}")
+    return path
+
+
 def find_repo_binary(tool: str, root: Path) -> Path | None:
-    env = os.environ.get("KP_NATIVE_BIN")
-    if env:
-        p = Path(env)
-        if p.is_file():
-            return p
-    for rel in _REPO_CANDIDATES.get(tool, ()):
-        p = root / rel
-        if p.is_file() and os.access(p, os.X_OK):
-            return p
-        if p.is_file() and os.name == "nt":
-            return p
+    env = _executable_from_env("KP_NATIVE_BIN")
+    if env is not None:
+        return env
+    found = _candidate_in(tool, root)
+    if found is not None:
+        return found
     dist = root / "dist" / "native" / tool
     if dist.is_file():
         return dist
@@ -375,9 +392,10 @@ def resolve_binary(tool: str, *, argv0: Path | None = None) -> Path | None:
     pkg = Path(__file__).resolve().parent
     if tag:
         bundled = bundled_binary(tool, tag, pkg)
-        if bundled.is_file():
+        if bundled is not None:
             return bundled
-    start = argv0.parent if argv0 is not None else pkg
+    # resolve() first: system packages expose /usr/bin/kp-* as symlinks into the tree.
+    start = argv0.resolve().parent if argv0 is not None else pkg
     root = repo_root_from(start)
     if root is not None:
         return find_repo_binary(tool, root)
@@ -391,9 +409,10 @@ def _resolve_repo_root_and_binary(
     pkg = Path(__file__).resolve().parent
     if tag:
         bundled = bundled_binary(tool, tag, pkg)
-        if bundled.is_file():
+        if bundled is not None:
             return None, bundled
-    start = argv0.parent if argv0 is not None else pkg
+    # resolve() first: system packages expose /usr/bin/kp-* as symlinks into the tree.
+    start = argv0.resolve().parent if argv0 is not None else pkg
     root = repo_root_from(start)
     if root is None:
         return None, None
@@ -416,22 +435,15 @@ def _find_kp_otel_binary(root: Path | None, pkg: Path) -> Path | None:
     # processo) — reusá-las aqui faria um KP_NATIVE_BIN setado pra outra tool (ex. kp-striker)
     # ser lido como se fosse o binário do kp-otel, por acidente. kp-otel tem sua própria var
     # (KP_OTEL_BIN), separada de propósito.
-    env = os.environ.get("KP_OTEL_BIN")
-    if env:
-        p = Path(env)
-        if p.is_file():
-            return p
+    env = _executable_from_env("KP_OTEL_BIN")
+    if env is not None:
+        return env
     tag = platform_tag()
     if tag:
         bundled = bundled_binary("kp-otel", tag, pkg)
-        if bundled.is_file():
+        if bundled is not None:
             return bundled
-    if root is not None:
-        for rel in _REPO_CANDIDATES.get("kp-otel", ()):
-            p = root / rel
-            if p.is_file() and os.access(p, os.X_OK):
-                return p
-    return None
+    return _candidate_in("kp-otel", root) if root is not None else None
 
 
 # KP_RUN_NO_OTEL=1 é a ÚNICA saída (opt-OUT explícito) — nunca opt-in. Todo kp-* dispatchado
@@ -442,8 +454,15 @@ def _find_kp_otel_binary(root: Path | None, pkg: Path) -> Path | None:
 # ausência/erro do collector.
 def run_binary(binary: Path, args: list[str], tool: str, root: Path | None) -> int:
     pkg = Path(__file__).resolve().parent
-    if os.environ.get("KP_RUN_NO_OTEL") != "1":
-        otel_bin = _find_kp_otel_binary(root, pkg)
+    no_otel = os.environ.get("KP_RUN_NO_OTEL") == "1"
+    try:
+        # Relativo é recusado mesmo sem telemetria, como no kp-striker (D-k).
+        _abs_path_from_env("KP_OTEL_BIN")
+        otel_bin = None if no_otel else _find_kp_otel_binary(root, pkg)
+    except ValueError as exc:
+        sys.stderr.write(f"{tool}: {exc}; nada foi executado\n")
+        return 2
+    if not no_otel:
         if otel_bin is not None:
             env = dict(os.environ)
             env.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318")
@@ -467,7 +486,11 @@ def dispatch(
     if args is None:
         args = sys.argv[1:]
     origin = Path(argv0) if argv0 else Path(sys.argv[0])
-    root, binary = _resolve_repo_root_and_binary(tool, argv0=origin)
+    try:
+        root, binary = _resolve_repo_root_and_binary(tool, argv0=origin)
+    except ValueError as exc:
+        sys.stderr.write(f"{tool}: {exc}; nada foi executado\n")
+        return 2
     if binary is None:
         tag = platform_tag() or f"{platform.system()}/{platform.machine()}"
         sys.stderr.write(
@@ -496,6 +519,11 @@ def main_kp() -> None:
         sys.stderr.write(f"uso: kp <ferramenta> [args...]\nferramentas: {names}\n")
         raise SystemExit(0 if len(sys.argv) > 1 else 2)
     tool = sys.argv[1]
+    if tool == "--version":
+        from keen_platypus import __version__
+
+        print(f"keen-platypus {__version__}")
+        raise SystemExit(0)
     if tool not in _REPO_CANDIDATES:
         sys.stderr.write(f"kp: ferramenta desconhecida: {tool}\n")
         raise SystemExit(2)

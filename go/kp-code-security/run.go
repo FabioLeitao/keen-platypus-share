@@ -22,7 +22,7 @@ import (
 	"github.com/DataBoar/keen-platypus/go/kpreview"
 )
 
-const driverVersion = "0.1.0-dev"
+const driverVersion = "0.1.0"
 
 // armTrustedReview copies ruff, bandit, shellcheck, gitleaks, semgrep,
 // osv-scanner, grype, zizmor, trivy, hadolint, and kics config from baseSHA onto opts.
@@ -317,6 +317,10 @@ func Run(ctx context.Context, opts RunOptions) (RunResult, error) {
 		if err := attachConfigGuard(receipt, opts.Root, opts.BaseRef); err != nil {
 			return RunResult{}, err
 		}
+	}
+	denyVacuousClojureSCA(receipt)
+	if err := attachInventoryCoverage(receipt, opts.Root, doc); err != nil {
+		return RunResult{}, err
 	}
 	if offlineBundle != nil {
 		ages, err := offlineBundle.SnapshotAges(receipt.Timings.FinishedAt)

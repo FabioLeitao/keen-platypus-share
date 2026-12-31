@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -22,6 +23,11 @@ func tsharkExfilIfaces() []string {
 		return []string{v}
 	}
 	// DNS for template-update / GitHub is not loopback-only; try any, then lo.
+	if runtime.GOOS != "linux" {
+		if iface := kpscan.CaptureIface("default"); iface != "" {
+			return []string{iface}
+		}
+	}
 	return []string{"any", "lo"}
 }
 
@@ -45,7 +51,13 @@ func startExfilCapture() (cap *exec.Cmd, pcapPath string, ok bool) {
 			continue
 		}
 		time.Sleep(200 * time.Millisecond)
-		if !exfilCaptureStillActive(cmd, pcapPath) {
+		active := exfilCaptureStillActive(cmd, pcapPath)
+		// Without /proc the proof is a non-empty pcap; tshark took 300 to 500 ms to write it on FreeBSD.
+		for i := 0; !active && runtime.GOOS != "linux" && i < 20; i++ {
+			time.Sleep(100 * time.Millisecond)
+			active = exfilCaptureStillActive(cmd, pcapPath)
+		}
+		if !active {
 			// os.Stderr matches scan.go, which also writes this path on the process stderr.
 			fmt.Fprintln(os.Stderr, "kp-template-scan: [tshark exfil] captura NAO ativa: sem evidencia (nao e ausencia de exfiltracao)")
 			return cmd, pcapPath, false

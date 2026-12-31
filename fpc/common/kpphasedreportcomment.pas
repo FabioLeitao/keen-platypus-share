@@ -15,6 +15,7 @@ type
 
   TPhasedReportClaim = record
     ID, Severity, FilePath, Line, Verdict, Claim, Evidence, Refutation, Tier, Profile: string;
+    KpCheck, KpReason: string;  { claims[].kp_check (keen-platypus#533) }
     InDiff: Boolean;
     Opinions: array of TPhasedReportOpinion;
   end;
@@ -42,7 +43,7 @@ function PhasedModelText(const Source, Alias, ProxyJoin: string; const Models: a
 implementation
 
 uses
-  fpjson, jsonparser, kpjsonutf8;
+  fpjson, jsonparser, kpjsonutf8, kpphasedsyntaxcheck;
 
 { strings come back as the report's UTF-8 bytes; a plain AsString loses every accent (keen-platypus#464) }
 function JsonStr(Obj: TJSONObject; const Key: string): string; forward;
@@ -165,6 +166,13 @@ begin
         Doc.ClaimRows[i].Claim := JsonStr(Item, 'claim');
         Doc.ClaimRows[i].Evidence := JsonStr(Item, 'evidence');
         Doc.ClaimRows[i].Refutation := JsonStr(Item, 'refutation');
+        Doc.ClaimRows[i].KpCheck := '';
+        Doc.ClaimRows[i].KpReason := '';
+        if Item.Find('kp_check') is TJSONObject then
+        begin
+          Doc.ClaimRows[i].KpCheck := JsonStr(TJSONObject(Item.Find('kp_check')), 'kind');
+          Doc.ClaimRows[i].KpReason := JsonStr(TJSONObject(Item.Find('kp_check')), 'reason');
+        end;
         Doc.ClaimRows[i].Tier := JsonStr(Item, 'tier');
         Doc.ClaimRows[i].Profile := JsonStr(Item, 'profile');
         Doc.ClaimRows[i].InDiff := Item.Get('in_diff', False);
@@ -336,8 +344,26 @@ begin
   end;
   Refuted := TStringList.Create;
   try
+    NDiv := 0;
     for i := 0 to High(Doc.ClaimRows) do
-      if Doc.ClaimRows[i].Verdict = 'refuted' then
+      if (Doc.ClaimRows[i].Verdict = 'refuted') and KpCheckDiscards(Doc.ClaimRows[i].KpCheck) then
+        Inc(NDiv);
+    if NDiv > 0 then
+    begin
+      Result := Result + '<details><summary>Descartadas pelo KP (' + IntToStr(NDiv) + ')</summary>' +
+        LineEnding + LineEnding;
+      for i := 0 to High(Doc.ClaimRows) do
+        if (Doc.ClaimRows[i].Verdict = 'refuted') and KpCheckDiscards(Doc.ClaimRows[i].KpCheck) then
+        begin
+          Result := Result + '- `' + Doc.ClaimRows[i].FilePath + ':' + Doc.ClaimRows[i].Line + '` — ' +
+            Doc.ClaimRows[i].Claim + LineEnding;
+          if Trim(Doc.ClaimRows[i].KpReason) <> '' then
+            Result := Result + '  ' + Doc.ClaimRows[i].KpReason + LineEnding;
+        end;
+      Result := Result + LineEnding + '</details>' + LineEnding + LineEnding;
+    end;
+    for i := 0 to High(Doc.ClaimRows) do
+      if (Doc.ClaimRows[i].Verdict = 'refuted') and not KpCheckDiscards(Doc.ClaimRows[i].KpCheck) then
         Refuted.Add('- `' + Doc.ClaimRows[i].FilePath + ':' + Doc.ClaimRows[i].Line + '` — ' +
           Doc.ClaimRows[i].Claim);
     if Refuted.Count > 0 then
@@ -352,7 +378,7 @@ begin
   Div_ := '';
   NDiv := 0;
   for i := 0 to High(Doc.ClaimRows) do
-    if ClaimIsDivergent(Doc.ClaimRows[i]) then
+    if ClaimIsDivergent(Doc.ClaimRows[i]) and not KpCheckDiscards(Doc.ClaimRows[i].KpCheck) then
     begin
       Inc(NDiv);
       Div_ := Div_ + '- `' + Doc.ClaimRows[i].FilePath + ':' + Doc.ClaimRows[i].Line + '` — ' +

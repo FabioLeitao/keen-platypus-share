@@ -32,6 +32,10 @@ type
     WhenMinPrior: Integer; { per_file: claims already raised on this file by earlier rows }
     WhenClaimHas: string;  { per_claim: substrings of the claim text, any of, comma list }
     RequireDifferentFamily: Boolean; { second opinion: another model family, never the confirmer }
+    { 5.45: tools none|read (default read); batch only on per_file rows }
+    Tools: string;
+    BatchMaxBytes: Integer; { 0 = per-file singles, as today }
+    BatchMaxFiles: Integer;
   end;
   TStageList = array of TStage;
 
@@ -373,6 +377,47 @@ begin
       St.WhenMinPrior := 0;
       St.WhenClaimHas := '';
       St.RequireDifferentFamily := Item.Get('require_different_family', False);
+      St.Tools := LowerCase(Trim(Item.Get('tools', 'read')));
+      St.BatchMaxBytes := 0;
+      St.BatchMaxFiles := 0;
+      if Item.Find('batch', jtObject) <> nil then
+      begin
+        if St.Scope <> 'per_file' then
+        begin
+          Err := 'matriz de perguntas: "' + St.Id + '": batch só vale em per_file';
+          Exit;
+        end;
+        if not (Item.Find('batch', jtObject) is TJSONObject) then
+        begin
+          Err := 'matriz de perguntas: "' + St.Id + '": batch deve ser objeto';
+          Exit;
+        end;
+        with TJSONObject(Item.Find('batch', jtObject)) do
+        begin
+          St.BatchMaxBytes := Get('max_bytes', 0);
+          St.BatchMaxFiles := Get('max_files', 0);
+        end;
+        if St.BatchMaxFiles = 0 then
+        begin
+          Err := 'matriz de perguntas: "' + St.Id + '": batch.max_files deve ser ≥ 1';
+          Exit;
+        end;
+        if (St.BatchMaxBytes < 1000) or (St.BatchMaxBytes > 200000) then
+        begin
+          Err := 'matriz de perguntas: "' + St.Id + '": batch.max_bytes fora de 1000..200000';
+          Exit;
+        end;
+        if (St.BatchMaxFiles < 1) or (St.BatchMaxFiles > 16) then
+        begin
+          Err := 'matriz de perguntas: "' + St.Id + '": batch.max_files fora de 1..16';
+          Exit;
+        end;
+      end;
+      if (St.Tools <> 'none') and (St.Tools <> 'read') then
+      begin
+        Err := 'matriz de perguntas: "' + St.Id + '": tools deve ser none ou read';
+        Exit;
+      end;
       WhenObj := Item.Find('when', jtObject) as TJSONObject;
       if WhenObj <> nil then
       begin

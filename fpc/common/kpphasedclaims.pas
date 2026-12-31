@@ -30,7 +30,9 @@ type
   TVerdict = record
     Kind: string;
     Loc: string;
-    Note: string;
+    Note: string;      { the model's note, as the model wrote it }
+    KpCheck: string;   { a deterministic check of the KP that marked this verdict ('' = none) }
+    KpReason: string;  { why, in the KP's words }
   end;
 
   { a claim cut by KP_REVIEW_PHASED_MAX_CLAIMS: over the limit of one answer, or over the total budget }
@@ -52,6 +54,10 @@ function ParseClaims(const Text: string; MaxClaims: Integer): TClaims;
 function ParseClaimsEx(const Text: string; MaxClaims: Integer; out Dropped: Integer): TClaims;
 function ClaimFileOf(const Loc: string): string;
 function AnswerSaysNoClaims(const Text: string): Boolean;
+{ a NO_CLAIMS|<file> line of a batch answer (contract 12, 5.45): True with the path, never with an empty one }
+function ParseNoClaimsFileLine(const Line: string; out FilePath: string): Boolean;
+{ the answer has at least one NO_CLAIMS|<file> line }
+function AnswerHasFileNoClaims(const Text: string): Boolean;
 function ParseVerdict(const Text: string): TVerdict;
 function SeverityRank(const Sev: string): Integer;
 function ParseClaimsCapped(const Text: string; MaxClaims: Integer; out Dropped: Integer;
@@ -403,6 +409,48 @@ begin
         ((P = 0) or not (Line[P] in ['A'..'Z', 'a'..'z', '0'..'9', '_'])) then
         Exit(True);
     end;
+  finally
+    SL.Free;
+  end;
+end;
+
+function ParseNoClaimsFileLine(const Line: string; out FilePath: string): Boolean;
+var
+  L, Rest: string;
+  P: Integer;
+begin
+  Result := False;
+  FilePath := '';
+  L := Trim(Line);
+  while (Length(L) > 0) and (L[Length(L)] in ['.', ' ', #9]) do
+    Delete(L, Length(L), 1);
+  { contract 12: only a line that starts with NO_CLAIMS| answers a file, and the rest is exactly one path (no
+    blank, no pipe). A NO_CLAIMS| quoted inside a claim or after prose never answers the neighbour of a batch. }
+  if Copy(L, 1, Length('NO_CLAIMS|')) <> 'NO_CLAIMS|' then
+    Exit;
+  Rest := Trim(Copy(L, Length('NO_CLAIMS|') + 1, MaxInt));
+  if Rest = '' then
+    Exit;
+  for P := 1 to Length(Rest) do
+    if Rest[P] in [' ', #9, '|'] then
+      Exit;
+  FilePath := Rest;
+  Result := True;
+end;
+
+function AnswerHasFileNoClaims(const Text: string): Boolean;
+var
+  SL: TStringList;
+  i: Integer;
+  F: string;
+begin
+  Result := False;
+  SL := TStringList.Create;
+  try
+    SL.Text := Text;
+    for i := 0 to SL.Count - 1 do
+      if ParseNoClaimsFileLine(SL[i], F) then
+        Exit(True);
   finally
     SL.Free;
   end;

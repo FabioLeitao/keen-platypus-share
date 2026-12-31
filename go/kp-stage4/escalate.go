@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -26,16 +28,17 @@ func maybeEscalate(opt options, findings []stage4Finding, cveText, reconText, vu
 		fmt.Fprintln(os.Stderr, "kp-stage4: --confirm-escalate requires one --target")
 		return 2
 	}
+	bin, err := strikerBin()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "kp-stage4: %v. kp-striker was not started.\n", err)
+		return 2
+	}
 	ammo, err := writeAmmo(cveText, reconText, vulnText, findings)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "kp-stage4: %v\n", err)
 		return 1
 	}
-	bin := os.Getenv("KP_STRIKER_BIN")
-	if bin == "" {
-		bin = "kp-striker"
-	}
-	cmd := exec.Command(bin, opt.target, "--dast", ammo) //#nosec G204 G702 -- target validated above: non-empty, no leading hyphen, no whitespace; bin is KP_STRIKER_BIN or the fixed name
+	cmd := exec.Command(bin, opt.target, "--dast", ammo) //#nosec G204 G702 -- target validated above: non-empty, no leading hyphen, no whitespace; bin is an absolute executable KP_STRIKER_BIN or the fixed name (#457)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	err = cmd.Run()
@@ -50,6 +53,27 @@ func maybeEscalate(opt options, findings []stage4Finding, cveText, reconText, vu
 		return 1
 	}
 	return 0
+}
+
+// strikerBin is KP_STRIKER_BIN when set, which must be an absolute path to an
+// executable file (#457, same rule as envAbsPath in kp-striker). When it is
+// absent, the fixed name is resolved through PATH.
+func strikerBin() (string, error) {
+	v := strings.TrimSpace(os.Getenv("KP_STRIKER_BIN"))
+	if v == "" {
+		return "kp-striker", nil
+	}
+	if !filepath.IsAbs(v) {
+		return "", fmt.Errorf("KP_STRIKER_BIN must be an absolute path: %q", v)
+	}
+	st, err := os.Stat(v)
+	if err != nil {
+		return "", fmt.Errorf("KP_STRIKER_BIN: %w", err)
+	}
+	if !st.Mode().IsRegular() || (runtime.GOOS != "windows" && st.Mode().Perm()&0o111 == 0) {
+		return "", fmt.Errorf("KP_STRIKER_BIN is not an executable file: %q", v)
+	}
+	return filepath.Clean(v), nil
 }
 
 func writeAmmo(cveText, reconText, vulnText string, findings []stage4Finding) (string, error) {

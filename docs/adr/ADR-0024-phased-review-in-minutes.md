@@ -11,6 +11,7 @@
   #515 (dev repo issues #515)), items 1 to 5. Slices 1 and 2 (item 1, stage 1 in
   parallel, LLM budget from the end of stage 1) shipped in PR #517 (`e30cac3a`).
 - **2026-12-02:** Items 6 to 9 added (`docs/desenho/5.36.md`, Part II), after the measurement of 2026-12-01.
+- **2026-12-03:** Items 10 to 17 from `docs/desenho/5.45.md` (#533); item 12 states the `status` rule for an omitted file; the per-call ceiling default is 100 % by the operator's decision (ADR-0021, 2026-12-03).
 
 ## Context
 
@@ -50,6 +51,20 @@ Measured on 2026-12-01, `docs/desenho/5.36.md`, Part II:
 8. **Every entry point that runs stage 1 (`--pr` and `--base`) uses the same routine.** In both, the LLM budget
    starts at the end of stage 1, and a run with stage 1 complete and the LLM partial ends `partial` with exit 0.
 9. **The report separates the two clocks.** `budget` gains `stage1_s` and `llm_elapsed_s` (additive, optional).
+
+10. **A parte do LLM do `--pr` roda numa pool de P canais exec** (`KP_REVIEW_PHASED_PARALLEL`; o padrão S22 vale no `--pr`, e 1 nos outros modos). Um coordenador único, sem threads, decide todo o estado: tier, disjuntor, orçamento, teto da 5.44, consentimento e log. Os canais só executam a chamada. O coordenador e o `RunLadder` usam a mesma máquina de passos (`LadderNext`/`LadderApply`). P = 1 é o caminho de hoje, byte a byte.
+11. **Na pool, toda chamada abre sessão nova e vai pelo exec,** qualquer que seja o `KP_HARNESS_TRANSPORT`: o `kp-acp` é serial e tem um agente por perfil. O `ZERO_PROVIDER` vai no ambiente de cada filho, nunca no do processo.
+12. **O `candidates` pergunta por lote** (`batch {max_bytes, max_files}` na matriz), na ordem do diff, e cada arquivo do lote precisa de resposta própria: um `CLAIM` com o caminho ou um `NO_CLAIMS|<arquivo>`. O arquivo omitido fica sem resposta (`format_error`) e nunca conta como revisado sem defeito, e a rodada com um arquivo do Estágio 2 sem resposta nunca sai `status: ok` (sai `partial`), mesmo quando a chamada do lote respondeu (revisão de 03/dez). Um lote que falha deixa todos os seus arquivos sem resposta.
+13. **O risco de injeção entre os arquivos de um lote é aceito,** com o limite de 8 arquivos e a cobertura por arquivo. O `batch` é opcional: quem não aceitar o risco tira o campo da matriz.
+14. **As linhas da `pr.json` vão sem as tools de leitura** (`tools: none`, `max_turns: 2`): o prompt já leva os hunks e o trecho numerado. No ACP, que não restringe tools, o efeito só existe pela pool.
+15. **(revisão de 03/dez, aprovada pelo operador na #533) Uma alegação CONFIRMED só vira REFUTED por sintaxe** (`falso_positivo_sintaxe` ou `redaction_artifact`) **se o texto inteiro casar a gramática fechada de "o arquivo não parseia"** (desenho 5.45, contrato 17). Fora dela, a alegação que só menciona sintaxe continua CONFIRMED, com a nota `sintaxe_citada_arquivo_compila` quando o arquivo Python compila. Não há mais lista de palavras de vulnerabilidade: depois de três rodadas, uma lista aberta continuava refutando achado real.
+16. **(revisão de 03/dez) O estado de uma chamada mora na escada, nunca num global do processo.** A sonda é marcada por `TLadderContext.IsProbe`, ocupa o canal P enquanto vive e nunca muda o teto, a nova tentativa nem o `calls[]` das perguntas. O `job`, o `slot`, o prompt enviado e o "fez chamada" vêm da escada que terminou.
+17. **(revisão de 03/dez) A saída de cada filho da pool tem teto** (`KP_REVIEW_PHASED_MAX_OUTPUT_BYTES`, 8 MiB por padrão, de 64 KiB a 64 MiB). Se estoura, o filho morre, a saída é descartada sem ser lida e a chamada falha como `harness_error`, que não é timeout e não ganha a nova tentativa da 5.44.
+
+**Consequência medida (passo 0 da 5.45):** a latência do tier `freellmapi-auto` depende do modelo que o roteador sorteia, não do tamanho da entrada. Com um modelo cuja espera pelo primeiro byte passa do teto por chamada (60 s com o 25 % da 5.44; desde 03/dez o padrão é 100 %, o orçamento inteiro) ou do limite do próprio harness (120 s), nenhuma chamada termina, e o paralelismo e os lotes não mudam isso. Fixar no perfil do cano um modelo grátis rápido é decisão do operador, fora desta ADR.
+
+**Medida com o hy3 (`opencode-go`, 02/dez):** a espera é de 3 a 4 s, mas a geração, quase toda raciocínio, a ~49 tokens/s, cresce com o lote: 107 s com 5 arquivos, 209 s com 6, e mais de 240 s com 10. Com esse modelo, o teto de 60 s por chamada (o 25 %, hoje opcional) só comporta perguntas de um arquivo, e o orçamento de 240 s não comporta uma PR de ~27 arquivos com P = 4. Lotes e paralelismo só fecham a conta junto com um limite ao raciocínio (o `effort` chegando ao modelo, ou um teto de tokens de saída), que fica como premissa a confirmar (P11) da 5.45.
+
    The `- orçamento: ` stdout line shows both, and `elapsed_s` keeps its meaning.
 
 ## Consequences

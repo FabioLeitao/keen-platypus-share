@@ -63,7 +63,7 @@ begin
   Hex := '';
   for i := 0 to 15 do
   begin
-    Hex := HexDigits[N and 15] + Hex;
+    Hex := HexDigits[(N and 15) + 1] + Hex; { a string counts from 1 }
     N := N shr 4;
   end;
   Result := IncludeTrailingPathDelimiter(GetTempDir) + Prefix + '.' + Hex;

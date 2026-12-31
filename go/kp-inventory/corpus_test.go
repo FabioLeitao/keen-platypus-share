@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Operator-only corpus (never runs in check-all). Clone six public repositories of distinct
+// Operator-only corpus (never runs in check-all). Clone seven public repositories of distinct
 // stacks into subdirectories of KP_INVENTORY_CORPUS_DIR, then:
 //
 //   export KP_INVENTORY_CORPUS_DIR=/path/to/corpus-parent
@@ -23,6 +23,7 @@ import (
 //   java/   — e.g. Maven or Gradle project
 //   rust/   — e.g. Cargo.toml workspace or crate
 //   iac/    — e.g. Dockerfile, Terraform, or Kubernetes manifests
+//   clj/    — e.g. penpot/penpot (deps.edn, shadow-cljs.edn; #442)
 //
 // No network I/O in this test: missing clones skip with a message.
 
@@ -36,6 +37,7 @@ var publicCorpusStacks = []struct {
 	{"java", "lang.java"},
 	{"rust", "lang.rust"},
 	{"iac", "iac.dockerfile"},
+	{"clj", "lang.clojure"},
 }
 
 func TestInventoryPublicCorpus(t *testing.T) {

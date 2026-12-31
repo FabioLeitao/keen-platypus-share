@@ -41,6 +41,9 @@ function ScapContentResolved: string;
 function ScapPackageInstallWanted: Boolean;
 procedure AppendHostPosture(var Sub: TKpCheckList; Enforce: Boolean);
 
+{ the same file, also through a symlink: a system package links its commands into the installed tree }
+function KpSameFile(const A, B: string): Boolean;
+
 implementation
 
 uses
@@ -762,6 +765,20 @@ begin
     AppendCheck(Sub, 'fail', 'oscap-declared', 'declarado e incompleto: ' + DeclaredGap)
   else
     AppendCheck(Sub, 'info', 'oscap-declared', 'declarado e incompleto: ' + DeclaredGap);
+end;
+
+function KpSameFile(const A, B: string): Boolean;
+{$IFDEF UNIX}
+var
+  SA, SB: stat;
+{$ENDIF}
+begin
+  Result := ExpandFileName(A) = ExpandFileName(B);
+{$IFDEF UNIX}
+  if not Result then
+    Result := (FpStat(A, SA) = 0) and (FpStat(B, SB) = 0) and (SA.st_dev = SB.st_dev) and
+      (SA.st_ino = SB.st_ino);
+{$ENDIF}
 end;
 
 end.

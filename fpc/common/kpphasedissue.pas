@@ -21,7 +21,7 @@ implementation
 uses
   fpjson, jsonparser, DateUtils, kpcommon, kpharnessacp, kpreviewtier0, kpsecuretemp, kpsqlitero, kpphasedlog,
   kpphasedrefusal, kpphasedclaims, kpphasedargs, kpphasedprofiles, kpphasedmatrix, kpphasedcall,
-  kpphasedreport, kpphasedrun, kpphasedpr;
+  kpphasedreport, kpphasedrun, kpphasedpr, kpphasedllmpool;
 
 { kp-issue-triage: the issue text is UNTRUSTED data (KP #215). Everything that parses it and
   confines a path stays in Go (kp-issue-prep, RE2); the questions go through the harness. }
@@ -131,6 +131,11 @@ begin
     SetPhasedRefusal(RefConfigError);
     ExitCode := ExitPhasedUsage;
     Exit(False);
+  end;
+  if PhasedParallelPrepareTransport(KpGetenv('KP_REVIEW_PHASED_PARALLEL'), False, Transport, Msg) > 1 then
+  begin
+    if Msg <> '' then
+      TextErr := TextErr + 'kp-issue-triage: ' + Msg + LineEnding;
   end;
   TimeoutS := EnvInt('KP_REVIEW_PHASED_TIMEOUT', 900);
   MaxTurns := EnvInt('KP_REVIEW_PHASED_MAX_TURNS', 12);
@@ -522,6 +527,11 @@ begin
     TextErr := 'kp-validate-phased: ' + Msg + LineEnding;
     ExitCode := ExitPhasedUsage;
     Exit(False);
+  end;
+  if PhasedParallelPrepareTransport(KpGetenv('KP_REVIEW_PHASED_PARALLEL'), False, Transport, Msg) > 1 then
+  begin
+    if Msg <> '' then
+      TextErr := TextErr + 'kp-validate-phased: ' + Msg + LineEnding;
   end;
   TimeoutS := EnvInt('KP_VALIDATE_PHASED_TIMEOUT', EnvInt('KP_REVIEW_PHASED_TIMEOUT', 900));
   MaxTurns := EnvInt('KP_REVIEW_PHASED_MAX_TURNS', 12);

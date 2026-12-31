@@ -26,6 +26,13 @@
   with the same ceiling, before the next tier, only while more than one ceiling of budget remains and the breaker
   is closed; never a third attempt, and never for the probe or other timeouts. After that the question moves to
   the next tier; unanswered, its reason is `call_capped`, which adds `budget_exhausted` to `outcome.reasons`.
+- **2026-12-03:** The operator decided assumption S5.44-1: the default of `KP_REVIEW_PHASED_CALL_CAP_PCT` is
+  **100 %**, with no percentage floor (range 1..100, the 1 s minimum stays); whoever wants a lower ceiling sets it
+  (#533 (dev repo issues #533), issuecomment-7388938778, "100 is my request"; the
+  no-floor rule and the reason came through the project manager's dispatch of the same day, quoting the operator).
+  The 25 % above was an unmeasured assumption; the operator's reason is usage experience across his projects, not a controlled
+  measurement. With 100 the question ceiling equals the budget, so by default there is no cut, no retry and no
+  `call_capped`, and the remaining budget is the only limit, as before 5.44. The probe ceiling (10 %) is unchanged.
 
 ## Context
 

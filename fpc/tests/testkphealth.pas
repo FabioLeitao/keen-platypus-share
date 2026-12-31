@@ -121,7 +121,7 @@ begin
   AssertEquals('', SkillHashFromLock('{}', 'code-review'));
 end;
 
-procedure PrepareHealthEnv(out Root, StubDir, OldPath, OldHome: string);
+procedure PrepareHealthEnv(out Root, StubDir, OldPath, OldHome, OldHarness: string);
 begin
   Root := IncludeTrailingPathDelimiter(GetTempDir) + 'kp-hlth-' + IntToStr(GetProcessID);
   StubDir := Root + '-bin';
@@ -151,7 +151,9 @@ begin
     '#!/bin/sh' + LineEnding + 'exit 0' + LineEnding);
   OldPath := KpGetenv('PATH');
   OldHome := KpGetenv('HOME');
+  OldHarness := KpGetenv('KP_HARNESS_CMD');
   KpSetEnv('PATH', StubDir + PathSeparator + OldPath);
+  KpSetEnv('KP_HARNESS_CMD', IncludeTrailingPathDelimiter(StubDir) + 'zero-phased');
   KpSetEnv('KP_HEALTH_STATE_DIR', Root + '-state');
 end;
 
@@ -161,9 +163,9 @@ var
   Opt: THealthOptions;
   OutT, ErrT, OldSub: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   OldSub := KpGetenv('KP_HARNESS_EXEC_SUBCOMMAND');
   try
     { this zero lists its tools only under "run" }
@@ -183,6 +185,7 @@ begin
     KpSetEnv('KP_HARNESS_EXEC_SUBCOMMAND', OldSub);
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -195,9 +198,9 @@ var
   Opt: THealthOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', Root + '/no.lock');
     Opt := ParseHealthArgs([]);
@@ -207,6 +210,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -219,10 +223,10 @@ var
   Opt: THealthOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
   SL: TStringList;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   SL := TStringList.Create;
   try
     SL.Text := '{}' + LineEnding;
@@ -235,6 +239,7 @@ begin
   finally
     SL.Free;
     KpSetEnv('PATH', OldPath);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -247,10 +252,10 @@ var
   Opt: THealthOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
   SL: TStringList;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   SL := TStringList.Create;
   try
     SL.Text := '{"code-review": {"hash": "sha256:0000"}}' + LineEnding;
@@ -263,6 +268,7 @@ begin
   finally
     SL.Free;
     KpSetEnv('PATH', OldPath);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -275,10 +281,10 @@ var
   Opt: THealthOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome, Hex: string;
+  Root, StubDir, OldPath, OldHome, OldHarness, Hex: string;
   SL: TStringList;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   Hex := FileSHA256Hex(IncludeTrailingPathDelimiter(Root) + 'skills/code-review/SKILL.md');
   SL := TStringList.Create;
   try
@@ -292,6 +298,7 @@ begin
   finally
     SL.Free;
     KpSetEnv('PATH', OldPath);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -367,10 +374,10 @@ end;
 procedure TTestHealth.TestBuildStampMissingIsInfo;
 var
   Sub: TKpCheckList;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
   Section: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     PrepareKpTreeMarker(Root);
     WriteGitHeadStub(StubDir, TestHeadCommit);
@@ -381,6 +388,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
     RemoveTestTree(Root + '-state');
@@ -390,10 +398,10 @@ end;
 procedure TTestHealth.TestBuildStampMatchNoWarn;
 var
   Sub: TKpCheckList;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
   Section: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     PrepareKpTreeMarker(Root);
     WriteGitHeadStub(StubDir, TestHeadCommit);
@@ -404,6 +412,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
     RemoveTestTree(Root + '-state');
@@ -413,10 +422,10 @@ end;
 procedure TTestHealth.TestBuildStampMismatchWarns;
 var
   Sub: TKpCheckList;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
   Section: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     PrepareKpTreeMarker(Root);
     WriteGitHeadStub(StubDir, TestHeadCommit);
@@ -429,6 +438,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
     RemoveTestTree(Root + '-state');
@@ -600,9 +610,9 @@ var
   Opt: THealthOptions;
   OutT, ErrT: string;
   Code: Integer;
-  Root, StubDir, OldPath, OldHome: string;
+  Root, StubDir, OldPath, OldHome, OldHarness: string;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     PrepareKpTreeMarker(Root);
     WriteGitHeadStub(StubDir, TestHeadCommit);
@@ -615,6 +625,7 @@ begin
   finally
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('KP_HEALTH_ZERO_SKILLS_LOCK', '');
     RemoveTestTree(Root);
     RemoveTestTree(StubDir);
@@ -630,11 +641,10 @@ const
     '"baseUrl":"http://127.0.0.1:8092/v1","model":"auto","active":true,"apiKeySet":false}]}';
 var
   Sub: TKpCheckList;
-  Root, StubDir, OldPath, OldHome, OldCmd, Section, Tbl: string;
+  Root, StubDir, OldPath, OldHome, OldHarness, Section, Tbl: string;
   P: TProfileList;
 begin
-  PrepareHealthEnv(Root, StubDir, OldPath, OldHome);
-  OldCmd := KpGetenv('KP_HARNESS_CMD');
+  PrepareHealthEnv(Root, StubDir, OldPath, OldHome, OldHarness);
   try
     WriteExec(IncludeTrailingPathDelimiter(StubDir) + 'zero',
       '#!/bin/sh' + LineEnding +
@@ -670,7 +680,7 @@ begin
     AssertFalse(ProfileIsExternal('auto-loc', P));
     AssertTrue(Tbl <> '');
   finally
-    KpSetEnv('KP_HARNESS_CMD', OldCmd);
+    KpSetEnv('KP_HARNESS_CMD', OldHarness);
     KpSetEnv('PATH', OldPath);
     KpSetEnv('HOME', OldHome);
     RemoveTestTree(Root);

@@ -55,7 +55,9 @@ Um build do latent-lynx anterior ao envelope de query (`c919a8a`) imprime um arr
 
 `KP_LYNX_DB` seleciona o arquivo de banco. Sem definir, a ferramenta usa `~/.cache/kp-lynx/kp.db`. Se o arquivo não existir, `kp-lynx-query` tenta construí-lo (JSONL do Quati via `pwsh`, depois `latent-lynx --input`). `--reindex` força rebuild. Banco já construído com os comandos abaixo é consultado como está quando o arquivo existe e `--reindex` está ausente.
 
-Embedder: `KP_LYNX_EMBEDDER`, padrão `mock`.
+Embedder: `KP_LYNX_EMBEDDER`, padrão `mock`, que não é semântico (o `kp-lynx-query` avisa no stderr). `candle` é semântico e exige `KP_LYNX_MODEL_DIR`, um diretório local do modelo que nunca é baixado, e um `latent-lynx` compilado com `--features candle`. Sem o diretório, `available` é false antes de o `latent-lynx` rodar, e o índice existente fica. O `kp-striker` lê as mesmas duas variáveis ao indexar o relatório.
+
+O JSON também traz `embedder` e `semantic` (true só com `candle`). Ele é ASCII: caractere acentuado sai como escape `\uXXXX`.
 
 ## 4. Reprodução mínima
 
@@ -77,7 +79,7 @@ latent-lynx --query "OpenSSH" --db ./lynx.db --top-k 3 --embedder mock 2>/dev/nu
 # stdout (medido em 2026-10-06, latent-lynx bc77a56, envelope de c919a8a, embedder mock):
 #   {"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[{"id":"notes/ssh.md","excerpt":"OpenSSH 9.6 on port 22","locator":{"path":"notes/ssh.md","chunk_index":0},"score":0.061013876465077894,"distance":15.389714241027832,"chunk_index":0}]}
 KP_LYNX_DB=./lynx.db KP_LYNX_BIN=latent-lynx kp-lynx-query --query "OpenSSH" --top-k 3
-# stdout (mesma execução, após correção #259):
+# stdout (mesma execução, após correção #259 e antes dos campos `embedder` e `semantic`; sem as quebras de linha):
 #   {"available":true,"hits":[{"path":"notes/ssh.md","distance":15.389714241027832,"excerpt":"OpenSSH 9.6 on port 22","score":0.061013876465077894}]}
 ```
 

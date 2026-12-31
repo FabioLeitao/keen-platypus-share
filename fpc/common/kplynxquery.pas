@@ -29,7 +29,7 @@ function RunLynxQuery(const Opt: TLynxOptions; const RepoRoot: string;
 implementation
 
 uses
-  fpjson, jsonparser, kpcommon, kpsecuretemp;
+  fpjson, kpcommon, kpjsonutf8, kpsecuretemp;
 
 const
   UsageLine = 'uso: kp-lynx-query --query TEXTO [--top-k N] [--reindex]';
@@ -95,7 +95,35 @@ begin
     Result.UsageError := True;
 end;
 
-function EmitJson(Available: Boolean; const Reason: string; Hits: TJSONArray): string;
+{ Appends --embedder, always explicit (the latent-lynx default is candle since 0.1.0), and
+  --model-dir only for candle. kp-striker reads the same two variables (go/kp-striker/lynx_index.go,
+  #545), so the index and the query do not diverge. False = invalid configuration, see Reason. }
+function LynxEmbedderArgs(Args: TStrings; out Embedder, Reason: string): Boolean;
+var
+  ModelDir: string;
+begin
+  Reason := '';
+  Embedder := Trim(KpGetenv('KP_LYNX_EMBEDDER'));
+  if Embedder = '' then
+    Embedder := 'mock';
+  Args.Add('--embedder');
+  Args.Add(Embedder);
+  if Embedder = 'candle' then
+  begin
+    ModelDir := Trim(KpGetenv('KP_LYNX_MODEL_DIR'));
+    if ModelDir = '' then
+      Reason := 'KP_LYNX_EMBEDDER=candle exige KP_LYNX_MODEL_DIR (diretório local do modelo)'
+    else if not DirectoryExists(ModelDir) then
+      Reason := 'KP_LYNX_MODEL_DIR não é um diretório: ' + ModelDir;
+    Args.Add('--model-dir');
+    Args.Add(ModelDir);
+  end
+  else if Embedder <> 'mock' then
+    Reason := 'KP_LYNX_EMBEDDER deve ser mock ou candle, recebido "' + Embedder + '"';
+  Result := Reason = '';
+end;
+
+function EmitJson(Available: Boolean; const Reason, Embedder: string; Hits: TJSONArray): string;
 var
   Root: TJSONObject;
 begin
@@ -103,12 +131,14 @@ begin
   try
     Root.Add('available', Available);
     if Reason <> '' then
-      Root.Add('reason', Reason);
+      Root.Add('reason', KpJsonStr(Reason));
+    Root.Add('embedder', KpJsonStr(Embedder));
+    Root.Add('semantic', Embedder = 'candle');
     if Hits <> nil then
       Root.Add('hits', Hits.Clone)
     else
       Root.Add('hits', TJSONArray.Create);
-    Result := Root.AsJSON + LineEnding;
+    Result := KpJsonAsciiText(Root);
   finally
     Root.Free;
   end;
@@ -287,9 +317,9 @@ begin
   end;
 end;
 
-function ReindexDb(const Db, RepoRoot: string; out Reason: string): Boolean;
+function ReindexDb(const Db, RepoRoot: string; EmbedderArgs: TStrings; out Reason: string): Boolean;
 var
-  Quati, Pwsh, Tmp, Combined, Embedder, OutBase, Candidate, Src, Capture, CrateHint: string;
+  Quati, Pwsh, Tmp, Combined, OutBase, Candidate, Src, Capture, CrateHint: string;
   Sources, LynxCmd, PwshCmd, IndexCmd: TStringList;
   i, Code: Integer;
 begin
@@ -378,16 +408,12 @@ begin
           Exit;
         end;
       end;
-      Embedder := Trim(KpGetenv('KP_LYNX_EMBEDDER'));
-      if Embedder = '' then
-        Embedder := 'mock';
       IndexCmd.Assign(LynxCmd);
       IndexCmd.Add('--input');
       IndexCmd.Add(Combined);
       IndexCmd.Add('--db');
       IndexCmd.Add(Db);
-      IndexCmd.Add('--embedder');
-      IndexCmd.Add(Embedder);
+      IndexCmd.AddStrings(EmbedderArgs);
       if not RunCmdList(IndexCmd, 300000, Capture, Code) then
       begin
         Reason := 'latent-lynx index falhou: ';
@@ -418,6 +444,8 @@ function LynxJsonText(D: TJSONData): string;
 begin
   if D = nil then
     Result := ''
+  else if D.JSONType = jtString then
+    Result := Trim(KpJsonValueUtf8(D))
   else
     Result := Trim(D.AsString);
 end;
@@ -435,11 +463,11 @@ begin
     Result := LynxJsonText(Item.Find('id'));
 end;
 
-function QueryLynx(const Db, Query: string; TopK: Integer; out Reason: string;
-  out Hits: TJSONArray): Boolean;
+function QueryLynx(const Db, Query: string; TopK: Integer; EmbedderArgs: TStrings;
+  out Reason: string; out Hits: TJSONArray): Boolean;
 var
   LynxCmd, QCmd: TStringList;
-  Embedder, StdOut, StdErr, CrateHint, Ver, Kind, PathStr: string;
+  StdOut, StdErr, CrateHint, Ver, Kind, PathStr: string;
   j, Code: Integer;
   Data: TJSONData;
   Root, Item, Hit: TJSONObject;
@@ -461,9 +489,6 @@ begin
       Reason := 'latent-lynx não encontrado (KP_LYNX_BIN / ' + CrateHint + ')';
       Exit;
     end;
-    Embedder := Trim(KpGetenv('KP_LYNX_EMBEDDER'));
-    if Embedder = '' then
-      Embedder := 'mock';
     QCmd.Assign(LynxCmd);
     QCmd.Add('--query');
     QCmd.Add(Query);
@@ -471,8 +496,7 @@ begin
     QCmd.Add(Db);
     QCmd.Add('--top-k');
     QCmd.Add(IntToStr(TopK));
-    QCmd.Add('--embedder');
-    QCmd.Add(Embedder);
+    QCmd.AddStrings(EmbedderArgs);
     if not RunCmdListStreams(QCmd, 120000, StdOut, StdErr, Code) then
     begin
       Reason := 'latent-lynx query falhou: ';
@@ -492,7 +516,7 @@ begin
       Exit;
     end;
     try
-      Data := GetJSON(StdOut);
+      Data := KpJsonParseUtf8(StdOut);
     except
       on E: Exception do
       begin
@@ -539,11 +563,11 @@ begin
         if (PathStr = '') or (DistD = nil) then
           Continue;
         Hit := TJSONObject.Create;
-        Hit.Add('path', PathStr);
+        Hit.Add('path', KpJsonStr(PathStr));
         Hit.Add('distance', DistD.AsFloat);
         ExcerptD := Item.Find('excerpt');
         if ExcerptD <> nil then
-          Hit.Add('excerpt', ExcerptD.AsString);
+          Hit.Add('excerpt', KpJsonStr(KpJsonValueUtf8(ExcerptD)));
         ScoreD := Item.Find('score');
         if ScoreD <> nil then
           Hit.Add('score', ScoreD.AsFloat);
@@ -562,7 +586,8 @@ end;
 function RunLynxQuery(const Opt: TLynxOptions; const RepoRoot: string;
   out TextOut, TextErr: string; out ExitCode: Integer): Boolean;
 var
-  Db, Reason: string;
+  Db, Embedder, Reason: string;
+  EmbedderArgs: TStringList;
   Hits: TJSONArray;
   Ok: Boolean;
 begin
@@ -573,7 +598,9 @@ begin
   if Opt.Help then
   begin
     TextErr := UsageLine + LineEnding + LineEnding +
-      'Saída (stdout): JSON {"available":bool,"reason"?:str,"hits":[{path,distance,excerpt?,score?},...]}' +
+      'Saída (stdout): JSON {"available":bool,"reason"?:str,"embedder":str,"semantic":bool,"hits":[{path,distance,excerpt?,score?},...]}' +
+      LineEnding +
+      'Embedder: KP_LYNX_EMBEDDER=mock (padrão, não semântico) ou candle, que exige KP_LYNX_MODEL_DIR.' +
       LineEnding +
       'Entrada do latent-lynx: envelope {"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[...]}.' +
       LineEnding;
@@ -599,21 +626,30 @@ begin
     Db := ExpandTildePath(Db);
 
   Hits := nil;
-  if Opt.Reindex or (not FileExists(Db)) then
-  begin
-    if not ReindexDb(Db, RepoRoot, Reason) then
+  EmbedderArgs := TStringList.Create;
+  try
+    { Before ReindexDb: a bad configuration must not delete the existing index. }
+    if not LynxEmbedderArgs(EmbedderArgs, Embedder, Reason) then
     begin
-      TextOut := EmitJson(False, Reason, nil);
+      TextOut := EmitJson(False, Reason, Embedder, nil);
       Exit;
     end;
-  end;
-  Ok := QueryLynx(Db, Opt.Query, Opt.TopK, Reason, Hits);
-  try
+    if Embedder = 'mock' then
+      TextErr := 'kp-lynx-query: aviso: embedder=mock não é semântico; para busca semântica use ' +
+        'KP_LYNX_EMBEDDER=candle e KP_LYNX_MODEL_DIR' + LineEnding;
+    if (Opt.Reindex or (not FileExists(Db))) and
+      (not ReindexDb(Db, RepoRoot, EmbedderArgs, Reason)) then
+    begin
+      TextOut := EmitJson(False, Reason, Embedder, nil);
+      Exit;
+    end;
+    Ok := QueryLynx(Db, Opt.Query, Opt.TopK, EmbedderArgs, Reason, Hits);
     if not Ok then
-      TextOut := EmitJson(False, Reason, Hits)
+      TextOut := EmitJson(False, Reason, Embedder, Hits)
     else
-      TextOut := EmitJson(True, '', Hits);
+      TextOut := EmitJson(True, '', Embedder, Hits);
   finally
+    EmbedderArgs.Free;
     Hits.Free;
   end;
 end;

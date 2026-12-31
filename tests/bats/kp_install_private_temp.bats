@@ -2,6 +2,22 @@
 
 load test_helper
 
+# Host shells often export KP_HARNESS_CMD as an absolute zero-phased path (#533).
+# ResolveHarnessExe accepts absolute paths, so --install-deps never runs curl.
+setup() {
+  kp_bats_common_setup
+  export KP_INSTALL_SAVED_HARNESS_CMD="${KP_HARNESS_CMD:-}"
+  unset KP_HARNESS_CMD
+}
+
+teardown() {
+  if [[ -n "${KP_INSTALL_SAVED_HARNESS_CMD:-}" ]]; then
+    export KP_HARNESS_CMD="$KP_INSTALL_SAVED_HARNESS_CMD"
+  else
+    unset KP_HARNESS_CMD
+  fi
+}
+
 install_stub_path() {
   local stubdir="${BATS_TEST_TMPDIR}/kp-install-curl-stub"
   local out_log="${stubdir}/curl-out.log"

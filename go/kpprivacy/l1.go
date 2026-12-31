@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/DataBoar/keen-platypus/go/kpreceipt"
 )
 
-// pinnedL1ContractVersion matches data-boar docs/sdk/metadata_manifest.pin.json (probe 2026-09-26).
-const pinnedL1ContractVersion = "1.0.0"
+// l1ContractVersions are the reviewed versions of the SDK metadata_manifest schema. data-boar pins
+// 1.1.0 since 2026-12-10 (docs/sdk/metadata_manifest.pin.json); it only adds the optional
+// co_columns to 1.0.0. Any other version is refused until someone reviews its schema.
+var l1ContractVersions = []string{"1.0.0", "1.1.0"}
 
 var l1ForbiddenFields = []string{"sample_value", "sample_content", "raw_sample", "value"}
 
@@ -42,8 +45,8 @@ func findingsFromL1(raw []byte, repoRoot string, snapshotSHA string, syntheticGl
 	if doc.Kind != "metadata_manifest" || doc.Plane != "L1" {
 		return nil, fmt.Errorf("kp-privacy: l1 kind/plane mismatch")
 	}
-	if doc.ContractVersion != pinnedL1ContractVersion {
-		return nil, fmt.Errorf("kp-privacy: l1 contract_version %q want %q", doc.ContractVersion, pinnedL1ContractVersion)
+	if !slices.Contains(l1ContractVersions, doc.ContractVersion) {
+		return nil, fmt.Errorf("kp-privacy: l1 contract_version %q want one of %q", doc.ContractVersion, l1ContractVersions)
 	}
 	if snapshotSHA == "" {
 		return nil, fmt.Errorf("kp-privacy: missing snapshot sha")

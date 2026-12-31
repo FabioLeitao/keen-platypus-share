@@ -91,6 +91,10 @@ type PhasedReviewCounters struct {
 	Unverified    int  `json:"unverified"`
 	SkippedByCap  int  `json:"skipped_by_cap"`
 	FormatErrors  *int `json:"format_errors,omitempty"`
+	// keen-platypus#533: the syntax claims the KP refuted or could not check against the real file
+	RedactionArtifacts   *int `json:"redaction_artifacts,omitempty"`
+	SyntaxFalsePositives *int `json:"syntax_false_positives,omitempty"`
+	SyntaxUnchecked      *int `json:"syntax_unchecked,omitempty"`
 }
 
 // PhasedSkippedFile is one file stage 2 left out, with the stdout reason and its stable code.
@@ -189,6 +193,8 @@ type PhasedReviewCall struct {
 	TotalTokens        *int     `json:"total_tokens,omitempty"`
 	Ok                 *bool    `json:"ok,omitempty"`
 	Failure            *string  `json:"failure,omitempty"`
+	// 5.45: files covered by one candidates batch call (optional; absent means 1)
+	Files *int `json:"files,omitempty"`
 }
 
 // PhasedOpinion is one answer to one claim, with the model and its source (keen-platypus#465).
@@ -200,6 +206,11 @@ type PhasedOpinion struct {
 	ModelAlias      string   `json:"model_alias"`
 	Kind            string   `json:"kind"`
 	Note            string   `json:"note"`
+}
+
+type PhasedKpCheck struct {
+	Kind   string `json:"kind"`
+	Reason string `json:"reason"`
 }
 
 type PhasedReviewClaim struct {
@@ -214,6 +225,7 @@ type PhasedReviewClaim struct {
 	Refutation string          `json:"refutation"`
 	Tier       string          `json:"tier"`
 	Profile    string          `json:"profile"`
+	KpCheck    *PhasedKpCheck  `json:"kp_check,omitempty"`
 	Opinions   []PhasedOpinion `json:"opinions,omitempty"`
 }
 
@@ -448,6 +460,10 @@ type PhasedBudget struct {
 	// 5.36: stage 1 and the LLM apart, written when the LLM budget started after stage 1
 	Stage1S     *int `json:"stage1_s,omitempty"`
 	LlmElapsedS *int `json:"llm_elapsed_s,omitempty"`
+	// 5.45: KP_REVIEW_PHASED_PARALLEL for this run (optional)
+	Parallel *int `json:"parallel,omitempty"`
+	// #553: the largest call, written when the budget or the per-call cap cut something
+	TopCall *PhasedTopCall `json:"top_call,omitempty"`
 }
 
 var phasedHeadSHAPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -610,8 +626,17 @@ func validatePhasedRunFields(r *PhasedReviewReport) error {
 		if (b.Stage1S != nil && *b.Stage1S < 0) || (b.LlmElapsedS != nil && *b.LlmElapsedS < 0) {
 			return fmt.Errorf("budget: stage1_s or llm_elapsed_s negative")
 		}
+		if b.Parallel != nil && *b.Parallel < 1 {
+			return fmt.Errorf("budget: parallel out of range")
+		}
+		if err := b.TopCall.validate(); err != nil {
+			return err
+		}
 	}
 	for i, c := range r.Calls {
+		if c.Files != nil && *c.Files < 1 {
+			return fmt.Errorf("calls[%d].files: out of range", i)
+		}
 		if !optEnum(c.Failure, AllPhasedFailureClasses()) {
 			return fmt.Errorf("calls[%d].failure: not allowed", i)
 		}
@@ -708,6 +733,31 @@ func validatePhasedSkippedAndCapped(r *PhasedReviewReport) error {
 	}
 	if r.Counters.SkippedByCap < 0 {
 		return fmt.Errorf("counters.skipped_by_cap: negative")
+	}
+	return validatePhasedSyntaxCounters(r)
+}
+
+// validatePhasedSyntaxCounters: the optional counters of keen-platypus#533 are never negative, the two
+// refuting ones never exceed counters.refuted, and syntax_unchecked never exceeds counters.confirmed.
+func validatePhasedSyntaxCounters(r *PhasedReviewReport) error {
+	val := func(p *int) int {
+		if p == nil {
+			return 0
+		}
+		return *p
+	}
+	c := r.Counters
+	for name, p := range map[string]*int{"redaction_artifacts": c.RedactionArtifacts,
+		"syntax_false_positives": c.SyntaxFalsePositives, "syntax_unchecked": c.SyntaxUnchecked} {
+		if val(p) < 0 {
+			return fmt.Errorf("counters.%s: negative", name)
+		}
+	}
+	if val(c.RedactionArtifacts)+val(c.SyntaxFalsePositives) > c.Refuted {
+		return fmt.Errorf("counters.redaction_artifacts + syntax_false_positives: above counters.refuted")
+	}
+	if val(c.SyntaxUnchecked) > c.Confirmed {
+		return fmt.Errorf("counters.syntax_unchecked: above counters.confirmed")
 	}
 	return nil
 }

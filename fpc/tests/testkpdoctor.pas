@@ -15,6 +15,7 @@ type
     procedure TestMissingTagFails;
     procedure TestDuplicateTagOneLine;
     procedure TestPathShadowFails;
+    procedure TestPathLinkToTheSameFileIsOk;
     procedure TestStatusTargetIsUsage;
     procedure TestStatusExitZero;
     procedure TestPipelockRequiredFailsWhenAbsent;
@@ -277,6 +278,29 @@ begin
     Opt := ParseDoctorArgs([]);
     AssertFalse(RunDoctor(Root, Opt, OutT, ErrT, Code));
     AssertTrue(Pos('PATH resolve', OutT) > 0);
+  finally
+    Restore(OldPath, OldHome);
+  end;
+end;
+
+procedure TTestDoctor.TestPathLinkToTheSameFileIsOk;
+var
+  Opt: TDoctorOptions;
+  OutT, ErrT: string;
+  Code: Integer;
+  Root, StubDir, OldPath, OldHome: string;
+begin
+  Prepare(Root, StubDir, OldPath, OldHome);
+  try
+    { a system package: /usr/bin/kp-health links to the file in the installed tree }
+    if fpSymlink(PChar(IncludeTrailingPathDelimiter(Root) + 'bin/kp-health'),
+      PChar(IncludeTrailingPathDelimiter(StubDir) + 'kp-health')) <> 0 then
+      Fail('symlink');
+    KpSetEnv('PATH', StubDir);
+    Opt := ParseDoctorArgs([]);
+    RunDoctor(Root, Opt, OutT, ErrT, Code);
+    AssertTrue(OutT, Pos('[ok] path kp-health', OutT) > 0);
+    AssertEquals(OutT, 0, Pos('PATH resolve', OutT));
   finally
     Restore(OldPath, OldHome);
   end;
