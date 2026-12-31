@@ -22,7 +22,7 @@ import (
 	"github.com/DataBoar/keen-platypus/go/kpreview"
 )
 
-const driverVersion = "0.1.0"
+const driverVersion = "0.10.1"
 
 // armTrustedReview copies ruff, bandit, shellcheck, gitleaks, semgrep,
 // osv-scanner, grype, zizmor, trivy, hadolint, and kics config from baseSHA onto opts.

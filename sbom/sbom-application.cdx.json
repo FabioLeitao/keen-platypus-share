@@ -324,11 +324,11 @@
       "version": "0.3.105"
     },
     {
-      "bom-ref": "pkg:cargo/kp-buildstamp@0.1.0",
+      "bom-ref": "pkg:cargo/kp-buildstamp@0.10.1",
       "name": "kp-buildstamp",
-      "purl": "pkg:cargo/kp-buildstamp@0.1.0",
+      "purl": "pkg:cargo/kp-buildstamp@0.10.1",
       "type": "library",
-      "version": "0.1.0"
+      "version": "0.10.1"
     },
     {
       "bom-ref": "pkg:cargo/libc@0.2.189",
@@ -1012,7 +1012,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:generic/keen-platypus@0.1.0",
+      "bom-ref": "pkg:generic/keen-platypus@0.10.1",
       "description": "Polyglot sidecar (Go/Rust/FPC + Python dispatch). License proprietary (root LICENSE / pywrap license text), not an OSI SPDX id.",
       "licenses": [
         {
@@ -1023,7 +1023,7 @@
       ],
       "name": "keen-platypus",
       "type": "application",
-      "version": "0.1.0"
+      "version": "0.10.1"
     },
     "properties": [
       {

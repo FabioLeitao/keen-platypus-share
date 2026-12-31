@@ -18,8 +18,8 @@ modelos Ollama no Linux: [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) ·
 
 - Clone git de [DataBoar/keen-platypus](https://github.com/FabioLeitao/keen-platypus-share) (pipx instala
 
-  de `./pywrap` nesse clone). Esta página cobre a compilação do código. Para os pacotes da 0.1.0,
-  válidos a partir da publicação, veja [`SETUP.pt_BR.md`](../../SETUP.pt_BR.md#instalar-o-keen-platypus-010).
+  de `./pywrap` nesse clone). Esta página cobre a compilação do código. Para os pacotes
+  publicados, veja [`SETUP.pt_BR.md`](../../SETUP.pt_BR.md#instalar-o-keen-platypus-0101).
 
 - Python ≥ 3.9 e [pipx](https://pipx.pypa.io/).
 - Compiladores para os nativos que você vai chamar (ou artefatos de `./scripts/build-native-bins.sh` /

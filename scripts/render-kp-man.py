@@ -80,6 +80,8 @@ def man1(cmd) -> str:
         ".BR \\-h ,\\  \\-\\-help",
         "Print usage on stderr and exit.",
     ]
+    if cmd.name == "kp-tui":
+        lines.append("Any other argument is refused with exit status 2.")
     for f in cmd.flags:
         if f.name in ("-h", "--help"):
             continue

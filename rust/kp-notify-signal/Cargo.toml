@@ -1,6 +1,6 @@
 [package]
 name = "kp-notify-signal"
-version = "0.1.0"
+version = "0.10.1"
 edition = "2021"
 license-file = "../../LICENSE"
 description = "Faithful rewrite of bin/kp-notify-signal (Keen Platypus, ADR-0008)"

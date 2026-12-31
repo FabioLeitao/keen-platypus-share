@@ -53,6 +53,7 @@ build() { run "$BUILD" --stage "$STAGE" --out "$OUT"; }
 }
 
 @test "build-packages: modes do not depend on the umask and bytecode stays out" {
+  umask 077
   build
   [ "$status" -eq 0 ]
   [ "$(stat -c %a "$SEEN/tree-deb/LICENSE")" = 644 ]

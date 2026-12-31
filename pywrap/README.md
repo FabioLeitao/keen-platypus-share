@@ -4,7 +4,7 @@ DevSecOps sidecar, BYO-LLM and harness-agnostic: recon of one authorized target 
 from the command line. Deep-test is opt-in and uses a Strix you install yourself.
 
 ```bash
-pipx install 'keen-platypus==0.1.0'
+pipx install 'keen-platypus==0.10.1'
 kp --version
 kp-health --help
 ```

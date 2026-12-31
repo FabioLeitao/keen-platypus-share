@@ -403,11 +403,11 @@ dependencies = [
 
 [[package]]
 name = "kp-buildstamp"
-version = "0.1.0"
+version = "0.10.1"
 
 [[package]]
 name = "kp-notify-signal"
-version = "0.1.0"
+version = "0.10.1"
 dependencies = [
  "kp-buildstamp",
  "reqwest",

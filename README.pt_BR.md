@@ -19,14 +19,15 @@ inglês canônico mais espelhos `*.pt_BR.md` onde existir par. Arquivos de runti
 
 > **DevSecOps sidecar, BYO-LLM / harness-agnóstico**
 
-A versão 0.1.0 cobre dois trabalhos: **recon** de um alvo autorizado e **code review**. O deep-test é
+A versão 0.10.1 cobre dois trabalhos: **recon** de um alvo autorizado e **code review**. O deep-test é
 opt-in, com um Strix que você mesmo instala (`kp-deep-test`). O KP não traz modelo, harness nem
 scanner externo: você escolhe e instala.
 
-- **Roda em:** Linux x86_64, glibc 2.34 ou mais nova, Python 3.9 ou mais novo. Windows só via WSL2.
-- **Instalação:** PyPI, deb, rpm, Arch ou Void glibc, a partir da publicação da 0.1.0. Passos por canal
-  em [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-010).
-- **Fora da 0.1.0:** pacotes para Windows nativo, macOS, Alpine e Void musl, e o `kp-striker` como
+- **Roda em:** Linux x86_64 com glibc 2.34 ou mais nova, ou FreeBSD 15 amd64; Python 3.9 ou mais novo.
+  Windows só via WSL2.
+- **Instalação:** PyPI, deb, rpm, Arch, Void glibc ou pkg do FreeBSD. Passos por canal
+  em [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-0101).
+- **Fora da 0.10.1:** pacotes para Windows nativo, macOS, Alpine e Void musl, e o `kp-striker` como
   comando instalado. A tabela de missões abaixo descreve o código-fonte, que é mais amplo que o pacote.
 - **Não é:** substituto de pentest ou revisor humano, nem permissão para escanear um alvo.
 
@@ -75,7 +76,7 @@ Interface principal hoje: **`kp-tui`** (Go + Bubble Tea, `tui/`): missão (`secu
 `code-review`), stages 1–6. O Estágio 5 documentado é o `kp-striker` (fase 1). Fluxo, flags e CLI:
 [`docs/USAGE.md`](docs/USAGE.md).
 
-Instalação por pacote: [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-010). A partir do código: **`pipx install ./pywrap`** (console scripts) ou checkout + shims Python em `bin/kp-*` — ver
+Instalação por pacote: [SETUP.pt_BR.md](SETUP.pt_BR.md#instalar-o-keen-platypus-0101). A partir do código: **`pipx install ./pywrap`** (console scripts) ou checkout + shims Python em `bin/kp-*` — ver
 [`docs/deploy/DEPLOY.md`](docs/deploy/DEPLOY.md) e USAGE §1.
 
 ## Camadas opcionais (Stage 5 / consentimento)

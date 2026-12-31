@@ -74,7 +74,10 @@ echo "run-kp-tests: cargo build --release (kp-otel)" >&2
 # run's TMPDIR, so if one flakes, KP_BATS_JOBS=1 runs serially. The cap of 4 keeps a many-core host from starving its other work.
 # shellcheck source=scripts/lib/kp-bats-verify.sh
 source "$ROOT/scripts/lib/kp-bats-verify.sh"
-BATS_JOBS="${KP_BATS_JOBS:-$(nproc 2>/dev/null || echo 1)}"
+# 2026-12-31: the default was nproc, so 2 on the GitHub runner. The same tree took 341 s in one run and
+# 378 s in the next, over the 360 s cap with no failed test: single files spend up to 80 s waiting on
+# simulated deadlines, not on the CPU. Four files at a time overlap those waits. The cap did not change.
+BATS_JOBS="${KP_BATS_JOBS:-4}"
 if (( BATS_JOBS > 4 )); then BATS_JOBS=4; fi
 bats_args=(-r --formatter tap)
 if (( BATS_JOBS > 1 )); then

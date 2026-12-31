@@ -38,13 +38,13 @@ dele desde sage-remora#74. Uso e arquitetura: [docs/USAGE.md](docs/USAGE.md) ·
 [docs/USAGE.pt_BR.md](docs/USAGE.pt_BR.md) e [docs/TECH_GUIDE.md](docs/TECH_GUIDE.md) ·
 [docs/TECH_GUIDE.pt_BR.md](docs/TECH_GUIDE.pt_BR.md).
 
-## Instalar o Keen Platypus 0.1.0
+## Instalar o Keen Platypus 0.10.1
 
-> **Válido a partir da publicação da 0.1.0.** Nada foi publicado ainda. Até lá, use o checkout do
-> código, em [§3](#3-skill-e-scripts-do-repositório).
+A versão 0.10.1 saiu em 31/12/2026. Para trabalhar a partir do código, veja a
+[§3](#3-skill-e-scripts-do-repositório).
 
-Requisitos de todos os canais: Linux x86_64, **glibc 2.34 ou mais nova** e **Python 3.9 ou mais novo**.
-Confira os dois antes:
+Todos os canais exigem **Python 3.9 ou mais novo**. Os canais Linux exigem x86_64 e **glibc 2.34 ou
+mais nova**; o pacote do FreeBSD exige FreeBSD 15 em amd64. No Linux, confira os dois antes:
 
 ```bash
 ldd --version | head -n 1
@@ -58,12 +58,13 @@ python3 --version
 | rpm   | Fedora, família RHEL e WSL2 | Pacote nativo |
 | Arch  | Arch Linux | Pacote nativo |
 | xbps  | Void Linux com glibc | Pacote nativo |
+| pkg   | FreeBSD 15 (amd64) | Pacote nativo |
 
 Os pacotes nativos instalam em `/usr/lib/keen-platypus`, com symlinks em `/usr/bin`. Use um canal por
 máquina: com dois, a ordem do `PATH` decide qual cópia roda.
 
 O repositório do código é privado, então a página de GitHub Releases dele não serve de download
-público. Os pacotes nativos e os checksums ficarão na página de Releases do snapshot público,
+público. Os pacotes nativos e os checksums estão na página de Releases do snapshot público,
 <https://github.com/FabioLeitao/keen-platypus-share/releases>. Os comandos abaixo
 supõem que você já baixou o arquivo do seu sistema e conferiu o SHA-256. Troque cada `<...>` pelo nome
 real do arquivo.
@@ -71,7 +72,7 @@ real do arquivo.
 ### PyPI
 
 ```bash
-pipx install 'keen-platypus==0.1.0'
+pipx install 'keen-platypus==0.10.1'
 ```
 
 Mantenha a versão fixada. A `0.0.0` no PyPI só reserva o nome e não traz programa nenhum.
@@ -79,19 +80,19 @@ Mantenha a versão fixada. A `0.0.0` no PyPI só reserva o nome e não traz prog
 ### deb (Debian, Ubuntu, LMDE)
 
 ```bash
-sudo apt install ./<arquivo-keen-platypus-0.1.0>.deb
+sudo apt install ./<arquivo-keen-platypus-0.10.1>.deb
 ```
 
 ### rpm (Fedora, família RHEL)
 
 ```bash
-sudo dnf install ./<arquivo-keen-platypus-0.1.0>.rpm
+sudo dnf install ./<arquivo-keen-platypus-0.10.1>.rpm
 ```
 
 ### Arch Linux
 
 ```bash
-sudo pacman -U ./<arquivo-keen-platypus-0.1.0>.pkg.tar.zst
+sudo pacman -U ./<arquivo-keen-platypus-0.10.1>.pkg.tar.zst
 ```
 
 ### Void Linux (glibc)
@@ -99,7 +100,7 @@ sudo pacman -U ./<arquivo-keen-platypus-0.1.0>.pkg.tar.zst
 Rode na pasta em que está o arquivo `.xbps` baixado:
 
 ```bash
-xbps-rindex -a ./<arquivo-keen-platypus-0.1.0>.xbps
+xbps-rindex -a ./<arquivo-keen-platypus-0.10.1>.xbps
 sudo xbps-install --repository="$PWD" keen-platypus
 ```
 
@@ -111,7 +112,7 @@ siga nela os passos do deb ou do rpm.
 ### FreeBSD 15 (amd64)
 
 ```bash
-sudo pkg install ./keen-platypus-0.1.0.pkg
+sudo pkg install ./keen-platypus-0.10.1.pkg
 ```
 
 O `kp-template-scan` recusa o scan no FreeBSD, porque não há hash do nuclei fixado para ele. O FreeBSD
@@ -126,7 +127,7 @@ kp-health --help
 
 O pacote traz só o KP. O harness, os modelos e os scanners externos vêm das seções abaixo.
 
-### Fora da 0.1.0
+### Fora da 0.10.1
 
 - Alpine e Void musl: ficam para depois.
 - macOS (Homebrew): em estudo, sem data.
@@ -139,7 +140,8 @@ de recon são limitados e não autorizam explorar, persistir, pivotar ou alterar
 coloque tokens, chaves, relatórios privados ou dados de alvo neste repositório.
 
 As ferramentas de apoio abaixo estão documentadas para Linux (Ubuntu/Debian ou Fedora/RHEL) e macOS.
-Isso não torna o KP disponível no macOS: a 0.1.0 só tem pacote para Linux x86_64.
+Isso não torna o KP disponível no macOS: a 0.10.1 só tem pacote para Linux x86_64 e
+FreeBSD 15 amd64.
 Windows pode executar `zero` e Ollama nativamente, mas os comandos de recon (`nmap`, `whatweb`,
 `nikto`) devem ser instalados no WSL2 Ubuntu para manter o mesmo comportamento dos scripts.
 

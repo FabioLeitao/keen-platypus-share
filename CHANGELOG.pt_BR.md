@@ -5,10 +5,16 @@
 As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Antes da 1.0.0, uma
 versão menor pode mudar comandos ou formatos de saída.
 
-## [0.1.0] - Não publicada
+## [0.10.1] - 2026-12-31
+
+É a versão seguinte à 0.1.0. Nenhuma versão foi publicada entre as duas.
+
+- O `kp-tui` recusa argumento desconhecido com código de saída 2, em vez de abrir a interface.
+
+## [0.1.0] - 2026-12-31
 
 Primeiro corte. **DevSecOps sidecar, BYO-LLM / harness-agnóstico.** A missão é estreita: recon e code
-review. O deep-test é opt-in. A data entra no lugar de "Não publicada" quando o operador publicar.
+review. O deep-test é opt-in.
 
 ### O que faz
 

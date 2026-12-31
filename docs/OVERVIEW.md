@@ -17,14 +17,15 @@ English canonical plus `*.pt_BR.md` mirrors where pairs exist. Runtime agent fil
 
 > **DevSecOps sidecar, BYO-LLM / harness-agnostic**
 
-Version 0.1.0 covers two jobs: **recon** of one authorized target and **code review**. Deep-test is
+Version 0.10.1 covers two jobs: **recon** of one authorized target and **code review**. Deep-test is
 opt-in, through a Strix you install yourself (`kp-deep-test`). KP brings no model, no harness and no
 external scanner: you choose and install them.
 
-- **Runs on:** Linux x86_64, glibc 2.34 or newer, Python 3.9 or newer. Windows only through WSL2.
-- **Install:** PyPI, deb, rpm, Arch or Void glibc, once 0.1.0 is published. Steps per channel in
-  [SETUP.md](SETUP.md#install-keen-platypus-010).
-- **Not in 0.1.0:** native Windows, macOS, Alpine and Void musl packages, and `kp-striker` as an
+- **Runs on:** Linux x86_64 with glibc 2.34 or newer, or FreeBSD 15 amd64; Python 3.9 or newer.
+  Windows only through WSL2.
+- **Install:** PyPI, deb, rpm, Arch, Void glibc or FreeBSD pkg. Steps per channel in
+  [SETUP.md](SETUP.md#install-keen-platypus-0101).
+- **Not in 0.10.1:** native Windows, macOS, Alpine and Void musl packages, and `kp-striker` as an
   installed command. The mission table below describes the source tree, which is wider than the package.
 - **Is not:** a substitute for a human pentest or reviewer, or permission to scan a target.
 
@@ -73,7 +74,7 @@ Main interface today: **`kp-tui`** (Go + Bubble Tea, `tui/`): pick mission (`sec
 `code-review`), navigate stages 1–6. Documented Stage 5 is `kp-striker` (phase 1). Flow, flags, CLI:
 [`docs/USAGE.md`](docs/USAGE.md).
 
-Packaged install: [SETUP.md](SETUP.md#install-keen-platypus-010). From source: **`pipx install ./pywrap`** (console scripts) or checkout + `bin/kp-*` Python shims — see
+Packaged install: [SETUP.md](SETUP.md#install-keen-platypus-0101). From source: **`pipx install ./pywrap`** (console scripts) or checkout + `bin/kp-*` Python shims — see
 [`docs/deploy/DEPLOY.md`](docs/deploy/DEPLOY.md) and USAGE §1.
 
 ## Optional layers (Stage 5 / consent)

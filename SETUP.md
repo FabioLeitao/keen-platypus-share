@@ -37,13 +37,13 @@ and never a public key. Sage Remora verifies with its embedded anchor since sage
 architecture: [docs/USAGE.md](docs/USAGE.md) · [docs/USAGE.pt_BR.md](docs/USAGE.pt_BR.md) and
 [docs/TECH_GUIDE.md](docs/TECH_GUIDE.md) · [docs/TECH_GUIDE.pt_BR.md](docs/TECH_GUIDE.pt_BR.md).
 
-## Install Keen Platypus 0.1.0
+## Install Keen Platypus 0.10.1
 
-> **Valid once 0.1.0 is published.** Nothing is published yet. Until then, use the source checkout in
-> [§3](#3-repository-skill-and-scripts).
+Version 0.10.1 came out on 2026-12-31. To work from the source instead, see
+[§3](#3-repository-skill-and-scripts).
 
-Requirements for every channel: Linux x86_64, **glibc 2.34 or newer** and **Python 3.9 or newer**.
-Check both first:
+Every channel needs **Python 3.9 or newer**. The Linux channels need x86_64 and **glibc 2.34 or
+newer**; the FreeBSD package needs FreeBSD 15 on amd64. On Linux, check both first:
 
 ```bash
 ldd --version | head -n 1
@@ -57,12 +57,13 @@ python3 --version
 | rpm     | Fedora, RHEL family and WSL2 | Native package |
 | Arch    | Arch Linux | Native package |
 | xbps    | Void Linux with glibc | Native package |
+| pkg     | FreeBSD 15 (amd64) | Native package |
 
 The native packages install into `/usr/lib/keen-platypus`, with symlinks in `/usr/bin`. Use one
 channel per machine: with two, `PATH` order decides which copy runs.
 
 The source repository is private, so its GitHub Releases page is not a public download. The native
-packages and their checksums will be on the Releases page of the public snapshot,
+packages and their checksums are on the Releases page of the public snapshot,
 <https://github.com/FabioLeitao/keen-platypus-share/releases>. The commands below assume that
 you already downloaded the file for your system and checked its SHA-256. Replace each `<...>` with the
 real file name.
@@ -70,7 +71,7 @@ real file name.
 ### PyPI
 
 ```bash
-pipx install 'keen-platypus==0.1.0'
+pipx install 'keen-platypus==0.10.1'
 ```
 
 Keep the version pin. The `0.0.0` on PyPI is a name placeholder with no program in it.
@@ -78,19 +79,19 @@ Keep the version pin. The `0.0.0` on PyPI is a name placeholder with no program 
 ### deb (Debian, Ubuntu, LMDE)
 
 ```bash
-sudo apt install ./<keen-platypus-0.1.0-file>.deb
+sudo apt install ./<keen-platypus-0.10.1-file>.deb
 ```
 
 ### rpm (Fedora, RHEL family)
 
 ```bash
-sudo dnf install ./<keen-platypus-0.1.0-file>.rpm
+sudo dnf install ./<keen-platypus-0.10.1-file>.rpm
 ```
 
 ### Arch Linux
 
 ```bash
-sudo pacman -U ./<keen-platypus-0.1.0-file>.pkg.tar.zst
+sudo pacman -U ./<keen-platypus-0.10.1-file>.pkg.tar.zst
 ```
 
 ### Void Linux (glibc)
@@ -98,7 +99,7 @@ sudo pacman -U ./<keen-platypus-0.1.0-file>.pkg.tar.zst
 Run this in the directory that holds the downloaded `.xbps` file:
 
 ```bash
-xbps-rindex -a ./<keen-platypus-0.1.0-file>.xbps
+xbps-rindex -a ./<keen-platypus-0.10.1-file>.xbps
 sudo xbps-install --repository="$PWD" keen-platypus
 ```
 
@@ -110,7 +111,7 @@ and follow the deb or the rpm steps inside it.
 ### FreeBSD 15 (amd64)
 
 ```bash
-sudo pkg install ./keen-platypus-0.1.0.pkg
+sudo pkg install ./keen-platypus-0.10.1.pkg
 ```
 
 `kp-template-scan` refuses to scan on FreeBSD, because no nuclei hash is pinned for it. FreeBSD 14 is
@@ -126,7 +127,7 @@ kp-health --help
 The package brings KP only. The harness, the models and the external scanners come from the sections
 below.
 
-### Not available in 0.1.0
+### Not available in 0.10.1
 
 - Alpine and Void musl: planned for later.
 - macOS (Homebrew): under study, with no date.
@@ -139,7 +140,7 @@ and do not authorize exploring, persisting, pivoting, or altering a target. Do n
 keys, private reports, or target data in this repository.
 
 The companion tools below are documented for Linux (Ubuntu/Debian or Fedora/RHEL) and macOS. That does
-not make KP itself available on macOS: 0.1.0 is packaged for Linux x86_64 only.
+not make KP itself available on macOS: 0.10.1 is packaged for Linux x86_64 and FreeBSD 15 amd64.
 Windows can run `zero` and Ollama natively, but recon commands (`nmap`, `whatweb`, `nikto`) must
 be installed in WSL2 Ubuntu to keep the same behavior as the scripts.
 

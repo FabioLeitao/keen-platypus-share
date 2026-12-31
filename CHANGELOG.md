@@ -5,10 +5,16 @@
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0, a minor version may
 change commands or output formats.
 
-## [0.1.0] - Unreleased
+## [0.10.1] - 2026-12-31
+
+The release right after 0.1.0. No version was published between the two.
+
+- `kp-tui` refuses an unknown argument with exit status 2 instead of opening the interface.
+
+## [0.1.0] - 2026-12-31
 
 First cut. **DevSecOps sidecar, BYO-LLM / harness-agnostic.** The mission is narrow: recon and code
-review. Deep-test is opt-in. The release date replaces "Unreleased" when the operator publishes.
+review. Deep-test is opt-in.
 
 ### What it does
 

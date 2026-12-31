@@ -1,6 +1,6 @@
 [package]
 name = "kp-otel"
-version = "0.1.0"
+version = "0.10.1"
 edition = "2021"
 license-file = "../../LICENSE"
 description = "Faithful rewrite of bin/kp-otel (Keen Platypus, ADR-0008, issue #180)"
