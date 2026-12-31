@@ -1,0 +1,107 @@
+# PyPI upload by OIDC Trusted Publishing: no API token. Adapted from data-boar publish-pypi.yml.
+# The wheel is the tested asset of the GitHub Release, checked against its SHA256SUMS; nothing is rebuilt.
+# Default target is TestPyPI. Production refuses a file that TestPyPI does not already hold, byte for byte.
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        type: string
+        required: true
+      target:
+        description: "Where to publish"
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+
+permissions: {}
+
+concurrency:
+  group: publish-pypi
+  cancel-in-progress: false
+
+jobs:
+  wheel:
+    name: Wheel from the Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Download, verify and check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected tag"; exit 1; }
+          version="${TAG#v}"
+          mkdir -p work dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.whl' --pattern SHA256SUMS --dir work
+          cd work
+          shopt -s nullglob
+          wheels=(keen_platypus-"$version"-*.whl)
+          all=(*.whl)
+          [[ ${#wheels[@]} -gt 0 && ${#wheels[@]} -eq ${#all[@]} ]] || { echo "::error::wheels do not match $TAG"; exit 1; }
+          for wheel in "${wheels[@]}"; do
+            grep -F "  $wheel" SHA256SUMS | sha256sum --check --strict -
+          done
+          if [[ "$TARGET" == pypi ]]; then
+            curl -fsS "https://test.pypi.org/pypi/keen-platypus/$version/json" -o testpypi.json ||
+              { echo "::error::$version is not on TestPyPI; publish there first"; exit 1; }
+            for wheel in "${wheels[@]}"; do
+              sum="$(sha256sum "$wheel" | cut -d' ' -f1)"
+              jq -e --arg f "$wheel" --arg s "$sum" 'any(.urls[]; .filename == $f and .digests.sha256 == $s)' testpypi.json >/dev/null ||
+                { echo "::error::$wheel on TestPyPI is missing or different"; exit 1; }
+            done
+          fi
+          cp -- "${wheels[@]}" ../dist/
+          cd ..
+          pipx run twine==7.0.0 check --strict dist/*
+      - name: Keep the wheel for the upload job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  testpypi:
+    name: Publish to TestPyPI
+    if: inputs.target == 'testpypi'
+    needs: wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true # a later platform wheel joins the same version
+
+  pypi:
+    name: Publish to PyPI
+    if: inputs.target == 'pypi'
+    needs: wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
